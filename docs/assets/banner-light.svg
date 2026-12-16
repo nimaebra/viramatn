@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340" fill="none">
+  <defs>
+    <linearGradient id="bg-light" x1="0" y1="0" x2="1280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6FBFA"/>
+      <stop offset="52%" stop-color="#EEF8F6"/>
+      <stop offset="100%" stop-color="#F1F4FF"/>
+    </linearGradient>
+    <radialGradient id="glow-teal" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(260 60) rotate(28) scale(520 260)">
+      <stop offset="0%" stop-color="#0D9488" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0D9488" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-indigo" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1060 280) rotate(-18) scale(460 220)">
+      <stop offset="0%" stop-color="#4F46E5" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="badge-grad" x1="0" y1="0" x2="88" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="55%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="border-light" x1="0" y1="0" x2="1280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D9488" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#0F172A" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0.20"/>
+    </linearGradient>
+    <pattern id="grid-light" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#0F172A" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="card-shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0F766E" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="340" rx="24" fill="url(#bg-light)"/>
+  <rect width="1280" height="340" rx="24" fill="url(#grid-light)"/>
+  <rect width="1280" height="340" rx="24" fill="url(#glow-teal)"/>
+  <rect width="1280" height="340" rx="24" fill="url(#glow-indigo)"/>
+  <rect x="0.75" y="0.75" width="1278.5" height="338.5" rx="23.25" stroke="url(#border-light)" stroke-width="1.5"/>
+
+  <!-- Subtle Persian Editorial Geometric Accent (Right) -->
+  <g opacity="0.14" stroke="#0D9488" stroke-width="1.2">
+    <circle cx="1145" cy="170" r="112"/>
+    <circle cx="1145" cy="170" r="80" stroke-dasharray="4 6"/>
+    <rect x="1066" y="91" width="158" height="158" rx="24" transform="rotate(45 1145 170)"/>
+  </g>
+
+  <!-- Floating Glass Tag Pills (Top Left & Right) -->
+  <g transform="translate(88 46)">
+    <rect width="196" height="28" rx="14" fill="#FFFFFF" fill-opacity="0.82" stroke="#0D9488" stroke-opacity="0.24"/>
+    <circle cx="16" cy="14" r="4" fill="#059669"/>
+    <text x="28" y="18.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif" font-size="12" font-weight="600" fill="#0F766E">Persian Editorial Glass</text>
+  </g>
+
+  <!-- Brand Emblem -->
+  <g transform="translate(88 104)" filter="url(#card-shadow)">
+    <rect width="92" height="92" rx="22" fill="url(#badge-grad)"/>
+    <rect x="1" y="1" width="90" height="90" rx="21" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5"/>
+    <!-- Document + Checkmark Emblem -->
+    <rect x="24" y="22" width="36" height="44" rx="7" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
+    <path d="M32 34H52M32 43H46M32 52H41" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="62" cy="60" r="14" fill="#0F766E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <path d="M56.5 60.2L60.2 63.8L68 56" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Title & Bilingual Tagline -->
+  <text x="204" y="144" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2" fill="#0F172A">
+    ViraMatn
+  </text>
+  <text x="458" y="144" font-family="'Vazirmatn', 'Geeza Pro', 'Tahoma', sans-serif" font-size="44" font-weight="700" fill="#0D9488">
+    · ویرامتن
+  </text>
+
+  <text x="204" y="184" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif" font-size="20" font-weight="500" fill="#334155">
+    Privacy-first Persian AI writing assistant for macOS &amp; Chrome
+  </text>
+
+  <!-- Feature Pills Row -->
+  <g transform="translate(88 242)">
+    <rect x="0" y="0" width="212" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.86" stroke="#0F172A" stroke-opacity="0.08"/>
+    <text x="16" y="23" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="13" font-weight="600" fill="#0F766E">⚡ &lt;5 ms Offline ZWNJ</text>
+
+    <rect x="226" y="0" width="224" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.86" stroke="#0F172A" stroke-opacity="0.08"/>
+    <text x="242" y="23" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="13" font-weight="600" fill="#334155">✨ Tone, Pronoun &amp; Ta'arof</text>
+
+    <rect x="464" y="0" width="194" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.86" stroke="#0F172A" stroke-opacity="0.08"/>
+    <text x="480" y="23" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="13" font-weight="600" fill="#4338CA">🔀 RTL + BiDi Diff</text>
+
+    <rect x="672" y="0" width="228" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.86" stroke="#0F172A" stroke-opacity="0.08"/>
+    <text x="688" y="23" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="13" font-weight="600" fill="#334155">🔒 Keychain BYOK &amp; Ollama</text>
+
+    <rect x="914" y="0" width="190" height="36" rx="10" fill="#FFFFFF" fill-opacity="0.86" stroke="#0F172A" stroke-opacity="0.08"/>
+    <text x="930" y="23" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="13" font-weight="600" fill="#334155">🌐 macOS 14+ &amp; MV3</text>
+  </g>
+</svg>

@@ -1,0 +1,42 @@
+name: "🐛 Bug Report"
+description: Report a bug in the macOS app or Chrome/Edge/Brave extension
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Target
+      options:
+        - macOS App
+        - Chrome / Edge / Brave Extension
+        - Shared Core / Build Scripts
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ViraMatn Version
+      placeholder: "e.g. v1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS / Browser Version
+      placeholder: "e.g. macOS 15.2 (Apple Silicon) or Chrome 131"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true

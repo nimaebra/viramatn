@@ -1,0 +1,13 @@
+{
+  "name": "@viramatn/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared zero-dependency Persian normalization, BiDi diff, prompt, and LLM client core for ViraMatn.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  }
+}

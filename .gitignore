@@ -1,0 +1,15 @@
+.build/
+.swiftpm/
+build/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+.DS_Store
+*.xcuserdatad
+*.xcuserstate
+node_modules/
+extension/dist/
+extension/src/generated/
+dist/
+ViraMatn/App/Resources/Fonts/*.ttf
+ViraMatn/App/Resources/Fonts/*.otf

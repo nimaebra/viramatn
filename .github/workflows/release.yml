@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to package and release (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Verify & Publish Release
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Resolve release metadata
+        id: meta
+        run: |
+          TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          VERSION="${TAG_NAME#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify version parity & shared artifacts
+        run: |
+          node scripts/bump-version.mjs --check --tag "${{ steps.meta.outputs.tag }}"
+          node scripts/sync-shared.mjs --check
+
+      - name: Run TypeScript core & golden parity tests
+        run: node --test packages/core/test/*.test.ts
+
+      - name: Run Swift unit & golden parity tests
+        run: |
+          if swift test; then
+            echo "swift test passed"
+          else
+            bash scripts/test-direct.sh
+          fi
+
+      - name: Fetch Vazirmatn OFL fonts
+        run: bash scripts/fetch-fonts.sh
+
+      - name: Build universal macOS app, DMG, ZIP, Extension & Checksums
+        env:
+          BUILD_UNIVERSAL: "1"
+        run: bash scripts/package-release.sh
+
+      - name: Verify universal binary architectures
+        run: lipo -info build/ViraMatn.app/Contents/MacOS/ViraMatn
+
+      - name: Build release notes header
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## 📥 Downloads
+
+          | Platform | Artifact | Notes |
+          | --- | --- | --- |
+          | **macOS 14+ (Apple Silicon & Intel)** | `ViraMatn-${{ steps.meta.outputs.version }}-macOS.dmg` | Drag & drop installer (recommended — used by in-app auto-updater) |
+          | **macOS 14+ (Archive)** | `ViraMatn-${{ steps.meta.outputs.version }}-macOS.zip` | Portable `.app` archive |
+          | **Chrome / Edge / Brave** | `ViraMatn-Extension-${{ steps.meta.outputs.version }}.zip` | Unzip and load unpacked via `chrome://extensions` |
+          | **Checksums** | `SHA256SUMS.txt` | SHA-256 verification hashes |
+
+          > **First Launch on macOS (Gatekeeper):** ViraMatn is open-source and ad-hoc signed without a paid Apple Developer certificate. If macOS shows *"cannot be opened because it is from an unidentified developer"*, right-click **ViraMatn.app** → **Open**, or run:
+          > ```bash
+          > xattr -cr /Applications/ViraMatn.app
+          > ```
+
+          ---
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ViraMatn ${{ steps.meta.outputs.tag }}
+          body_path: release-notes.md
+          generate_release_notes: true
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
+          files: |
+            dist/ViraMatn-${{ steps.meta.outputs.version }}-macOS.dmg
+            dist/ViraMatn-${{ steps.meta.outputs.version }}-macOS.zip
+            dist/ViraMatn-Extension-${{ steps.meta.outputs.version }}.zip
+            dist/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

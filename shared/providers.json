@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "gemini",
+      "displayNameEn": "Google Gemini",
+      "displayNameFa": "Google Gemini",
+      "defaultBaseURL": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "defaultModel": "gemini-2.5-flash",
+      "recommendedModels": [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro"
+      ],
+      "requiresAPIKey": true,
+      "supportsCustomBaseURL": false,
+      "apiKeyHelpURL": "https://aistudio.google.com/apikey"
+    },
+    {
+      "id": "groq",
+      "displayNameEn": "Groq",
+      "displayNameFa": "Groq",
+      "defaultBaseURL": "https://api.groq.com/openai/v1",
+      "defaultModel": "llama-3.3-70b-versatile",
+      "recommendedModels": [
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+        "gemma2-9b-it"
+      ],
+      "requiresAPIKey": true,
+      "supportsCustomBaseURL": false,
+      "apiKeyHelpURL": "https://console.groq.com/keys"
+    },
+    {
+      "id": "openRouter",
+      "displayNameEn": "OpenRouter",
+      "displayNameFa": "OpenRouter",
+      "defaultBaseURL": "https://openrouter.ai/api/v1",
+      "defaultModel": "google/gemini-2.0-flash-exp:free",
+      "recommendedModels": [
+        "google/gemini-2.0-flash-exp:free",
+        "meta-llama/llama-3.3-70b-instruct:free",
+        "qwen/qwen-2.5-72b-instruct:free",
+        "anthropic/claude-3.5-sonnet"
+      ],
+      "requiresAPIKey": true,
+      "supportsCustomBaseURL": false,
+      "apiKeyHelpURL": "https://openrouter.ai/keys"
+    },
+    {
+      "id": "deepSeek",
+      "displayNameEn": "DeepSeek",
+      "displayNameFa": "DeepSeek",
+      "defaultBaseURL": "https://api.deepseek.com/v1",
+      "defaultModel": "deepseek-chat",
+      "recommendedModels": [
+        "deepseek-chat",
+        "deepseek-reasoner"
+      ],
+      "requiresAPIKey": true,
+      "supportsCustomBaseURL": false,
+      "apiKeyHelpURL": "https://platform.deepseek.com/api_keys"
+    },
+    {
+      "id": "ollama",
+      "displayNameEn": "Ollama (Local / Offline)",
+      "displayNameFa": "Ollama (محلی / آفلاین)",
+      "defaultBaseURL": "http://localhost:11434/v1",
+      "defaultModel": "qwen2.5:7b",
+      "recommendedModels": [
+        "qwen2.5:7b",
+        "gemma3:12b",
+        "llama3.1:8b",
+        "aya-expanse:8b"
+      ],
+      "requiresAPIKey": false,
+      "supportsCustomBaseURL": true,
+      "apiKeyHelpURL": "https://ollama.com/download"
+    },
+    {
+      "id": "custom",
+      "displayNameEn": "Custom (OpenAI-Compatible)",
+      "displayNameFa": "سفارشی (سازگار با OpenAI)",
+      "defaultBaseURL": "https://api.openai.com/v1",
+      "defaultModel": "gpt-4o-mini",
+      "recommendedModels": [
+        "gpt-4o-mini",
+        "gpt-4o"
+      ],
+      "requiresAPIKey": false,
+      "supportsCustomBaseURL": true,
+      "apiKeyHelpURL": null
+    }
+  ]
+}

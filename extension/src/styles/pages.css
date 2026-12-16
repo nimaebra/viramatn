@@ -1,0 +1,358 @@
+/* Shared styles for Extension Popup & Options Pages using generated tokens.css */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--vira-font-persian);
+  background:
+    radial-gradient(circle at top right, rgba(13, 148, 136, 0.12), transparent 55%),
+    radial-gradient(circle at bottom left, rgba(79, 70, 229, 0.06), transparent 55%),
+    var(--vira-web-backdrop);
+  color: var(--vira-web-text-primary);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.popup-body {
+  width: 440px;
+  min-height: 480px;
+  padding: 12px 14px;
+}
+
+body.options-body {
+  min-height: 100vh;
+  padding: 28px 18px 48px;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+.page-shell {
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.popup-header {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.brand-titles {
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 28%;
+  background: linear-gradient(135deg, var(--vira-brand-primary), var(--vira-brand-deep));
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 3px 10px rgba(13, 148, 136, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--vira-web-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card {
+  background: var(--vira-card-surface);
+  border: 1px solid var(--vira-hairline-border);
+  border-radius: var(--vira-radius-card);
+  padding: 14px 16px;
+  box-shadow: inset 0 1px 0 var(--vira-top-highlight);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--vira-radius-dock);
+  background: var(--vira-control-track);
+  border: 1px solid var(--vira-hairline-border);
+}
+
+.tab-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 7px 10px;
+  border-radius: var(--vira-radius-button);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--vira-web-text-secondary);
+  cursor: pointer;
+  transition: all var(--vira-motion-snappy);
+}
+
+.tab-btn.active {
+  background: var(--vira-active-thumb);
+  color: var(--vira-web-text-primary);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vira-web-text-primary);
+}
+
+.input, .select, .textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--vira-radius-button);
+  background: var(--vira-input-bg);
+  border: 1px solid var(--vira-hairline-border);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color var(--vira-motion-tactile), box-shadow var(--vira-motion-tactile);
+}
+
+.input:focus, .select:focus, .textarea:focus {
+  border-color: var(--vira-brand-primary);
+  box-shadow: 0 0 0 3px var(--vira-input-focus-ring);
+}
+
+.textarea {
+  min-height: 112px;
+  resize: vertical;
+  line-height: 1.75;
+  unicode-bidi: plaintext;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.check-row input[type="checkbox"] {
+  accent-color: var(--vira-brand-primary);
+  width: 15px;
+  height: 15px;
+}
+
+.tones-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--vira-radius-dock);
+  background: var(--vira-control-track);
+  border: 1px solid var(--vira-hairline-border);
+}
+
+.tone-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 5px 4px;
+  border-radius: var(--vira-radius-button);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--vira-web-text-secondary);
+  cursor: pointer;
+}
+
+.tone-btn.active {
+  background: var(--vira-active-thumb);
+  color: var(--vira-web-text-primary);
+  font-weight: 700;
+  border-color: rgba(13, 148, 136, 0.35);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--vira-radius-button);
+  border: 1px solid var(--vira-hairline-border);
+  background: var(--vira-control-track);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all var(--vira-motion-tactile);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--vira-active-thumb);
+  border-color: var(--vira-input-hover-border);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--vira-brand-primary), var(--vira-brand-deep));
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--vira-brand-primary), var(--vira-brand-deep));
+  filter: brightness(1.06);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--vira-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--vira-control-track);
+  border: 1px solid var(--vira-hairline-border);
+  color: var(--vira-web-text-secondary);
+}
+
+#popup-provider-pill {
+  max-width: 130px;
+}
+
+.pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill.has-fixes {
+  background: rgba(13, 148, 136, 0.13);
+  border-color: rgba(13, 148, 136, 0.3);
+  color: var(--vira-brand-primary);
+}
+
+.note-box {
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  background: var(--vira-control-track);
+  border: 1px solid var(--vira-hairline-border);
+  color: var(--vira-web-text-secondary);
+}
+
+.status-ok {
+  color: var(--vira-success-emerald);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.status-err {
+  color: var(--vira-diff-delete-fg);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--vira-control-track);
+  border: 1px solid var(--vira-hairline-border);
+}
+
+.output-preview {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--vira-control-track);
+  border: 1px solid var(--vira-hairline-border);
+  min-height: 82px;
+  max-height: 150px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.75;
+  unicode-bidi: plaintext;
+}
+
+.diff-del {
+  background: var(--vira-diff-delete-bg);
+  color: var(--vira-diff-delete-fg);
+  text-decoration: line-through;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.diff-ins {
+  background: var(--vira-diff-insert-bg);
+  color: var(--vira-diff-insert-fg);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}

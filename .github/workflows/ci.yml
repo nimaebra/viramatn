@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  shared-and-extension:
+    name: Shared Core & Chrome Extension (Linux / Node 24)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify shared generated files are in sync
+        run: node scripts/sync-shared.mjs --check
+
+      - name: Verify version parity across targets
+        run: node scripts/bump-version.mjs --check
+
+      - name: Run TypeScript core & golden parity tests
+        run: node --test packages/core/test/*.test.ts
+
+      - name: Build & syntax-check Chrome extension
+        run: node scripts/build-extension.mjs
+
+  macos-app:
+    name: macOS App & Swift Golden Tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify shared generated files are in sync
+        run: node scripts/sync-shared.mjs --check
+
+      - name: Verify version parity across targets
+        run: node scripts/bump-version.mjs --check
+
+      - name: Run Swift unit & golden parity tests
+        run: |
+          if swift test; then
+            echo "swift test passed"
+          else
+            bash scripts/test-direct.sh
+          fi
+
+      - name: Build macOS release app bundle
+        run: bash scripts/bundle.sh release

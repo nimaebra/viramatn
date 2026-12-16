@@ -1,0 +1,27 @@
+name: "✨ Feature Request"
+description: Suggest an improvement, new preset, or workflow enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What workflow or pain point would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Target Scope
+      options:
+        - Both macOS App & Chrome Extension
+        - macOS App only
+        - Chrome / Edge / Brave Extension only
+        - Presets / Prompts (shared/presets.json)

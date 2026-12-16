@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+const CHECK_MODE = process.argv.includes('--check');
+
+function fmtNum(n) {
+  return Number.isInteger(n) ? `${n}.0` : String(n);
+}
+
+function swiftColorExpr(stop) {
+  if (stop.swiftSystemColor) {
+    return `NSColor.${stop.swiftSystemColor}.withAlphaComponent(${fmtNum(stop.a)})`;
+  }
+  if (stop.r === 1 && stop.g === 1 && stop.b === 1 && stop.a < 1) {
+    return `NSColor.white.withAlphaComponent(${fmtNum(stop.a)})`;
+  }
+  if (stop.r === 0 && stop.g === 0 && stop.b === 0 && stop.a < 1) {
+    return `NSColor.black.withAlphaComponent(${fmtNum(stop.a)})`;
+  }
+  return `NSColor(calibratedRed: ${fmtNum(stop.r)}, green: ${fmtNum(stop.g)}, blue: ${fmtNum(stop.b)}, alpha: ${fmtNum(stop.a)})`;
+}
+
+function toKebab(name) {
+  return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+const CSS_NAME_OVERRIDES = {
+  inputBackground: 'input-bg',
+  diffDeleteBackground: 'diff-delete-bg',
+  diffDeleteForeground: 'diff-delete-fg',
+  diffInsertBackground: 'diff-insert-bg',
+  diffInsertForeground: 'diff-insert-fg'
+};
+
+function cssVarName(tokenKey) {
+  return `--vira-${CSS_NAME_OVERRIDES[tokenKey] ?? toKebab(tokenKey)}`;
+}
+
+function generateSwiftTokens(tokens) {
+  const colorEntries = Object.entries(tokens.colors);
+  const lines = [
+    '// AUTO-GENERATED from shared/design-tokens.json by scripts/sync-shared.mjs',
+    '// Do not edit manually; run `node scripts/sync-shared.mjs` after changing shared/design-tokens.json.',
+    '',
+    'import AppKit',
+    'import SwiftUI',
+    '',
+    'public enum ViraDesignTokens {'
+  ];
+
+  for (const [key, pair] of colorEntries) {
+    const pascal = key[0].toUpperCase() + key.slice(1);
+    lines.push(
+      `    public static let ${key}NS = NSColor(name: "Vira${pascal}") { appearance in`,
+      `        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua`,
+      `        return isDark`,
+      `            ? ${swiftColorExpr(pair.dark)}`,
+      `            : ${swiftColorExpr(pair.light)}`,
+      `    }`,
+      '',
+      `    public static let ${key} = Color(nsColor: ${key}NS)`,
+      ''
+    );
+  }
+
+  lines.push('}', '');
+  lines.push('public enum ViraDesignRadii {');
+  for (const [key, value] of Object.entries(tokens.radii)) {
+    lines.push(`    public static let ${key}: CGFloat = ${fmtNum(value)}`);
+  }
+  lines.push('}', '');
+
+  return lines.join('\n');
+}
+
+function generateCssTokens(tokens) {
+  const colorEntries = Object.entries(tokens.colors);
+  const persianFontStack = tokens.typography.persianFamilies
+    .map((f) => (f.includes(' ') || /^[a-z-]+$/.test(f) === false ? `'${f}'` : f))
+    .join(', ');
+  const monoFontStack = tokens.typography.monoFamilies
+    .map((f) => (f.includes(' ') ? `'${f}'` : f))
+    .join(', ');
+
+  const lightVars = colorEntries.map(([k, v]) => `  ${cssVarName(k)}: ${v.light.css};`).join('\n');
+  const darkVars = colorEntries.map(([k, v]) => `  ${cssVarName(k)}: ${v.dark.css};`).join('\n');
+  const radiiVars = Object.entries(tokens.radii)
+    .map(([k, v]) => `  --vira-radius-${toKebab(k)}: ${v}px;`)
+    .join('\n');
+  const spacingVars = Object.entries(tokens.spacing)
+    .map(([k, v]) => `  --vira-space-${toKebab(k)}: ${v}px;`)
+    .join('\n');
+
+  return `/* AUTO-GENERATED from shared/design-tokens.json by scripts/sync-shared.mjs */
+:host, :root {
+${lightVars}
+${radiiVars}
+${spacingVars}
+  --vira-font-persian: ${persianFontStack};
+  --vira-font-mono: ${monoFontStack};
+  --vira-motion-snappy: ${tokens.motion.snappyMs}ms ${tokens.motion.easing};
+  --vira-motion-smooth: ${tokens.motion.smoothMs}ms ${tokens.motion.easing};
+  --vira-motion-tactile: ${tokens.motion.tactileMs}ms ${tokens.motion.easing};
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :host(:not([data-theme="light"])), :root:not([data-theme="light"]) {
+${darkVars}
+    color-scheme: dark;
+  }
+}
+
+:host([data-theme="dark"]), :root[data-theme="dark"] {
+${darkVars}
+  color-scheme: dark;
+}
+
+:host([data-theme="light"]), :root[data-theme="light"] {
+${lightVars}
+  color-scheme: light;
+}
+`;
+}
+
+function generateSharedDataTs(presets, providers, i18nFa, i18nEn) {
+  return `// AUTO-GENERATED from shared/{presets,providers,i18n}.json by scripts/sync-shared.mjs
+// Do not edit manually; run \`node scripts/sync-shared.mjs\`.
+
+export const SHARED_PRESETS = ${JSON.stringify(presets, null, 2)} as const;
+
+export const SHARED_PROVIDERS = ${JSON.stringify(providers.providers, null, 2)} as const;
+
+export const SHARED_I18N = {
+  fa: ${JSON.stringify(i18nFa, null, 2)},
+  en: ${JSON.stringify(i18nEn, null, 2)}
+} as const;
+`;
+}
+
+async function syncFile(relPath, content) {
+  const absPath = path.join(ROOT, relPath);
+  if (CHECK_MODE) {
+    let existing = null;
+    try {
+      existing = await readFile(absPath, 'utf8');
+    } catch {
+      return { relPath, status: 'missing' };
+    }
+    if (existing !== content) {
+      return { relPath, status: 'stale' };
+    }
+    return { relPath, status: 'ok' };
+  }
+
+  await mkdir(path.dirname(absPath), { recursive: true });
+  await writeFile(absPath, content, 'utf8');
+  return { relPath, status: 'written' };
+}
+
+async function main() {
+  const [tokensRaw, presetsRaw, providersRaw, faRaw, enRaw] = await Promise.all([
+    readFile(path.join(ROOT, 'shared/design-tokens.json'), 'utf8'),
+    readFile(path.join(ROOT, 'shared/presets.json'), 'utf8'),
+    readFile(path.join(ROOT, 'shared/providers.json'), 'utf8'),
+    readFile(path.join(ROOT, 'shared/i18n/fa.json'), 'utf8'),
+    readFile(path.join(ROOT, 'shared/i18n/en.json'), 'utf8')
+  ]);
+
+  const tokens = JSON.parse(tokensRaw);
+  const presets = JSON.parse(presetsRaw);
+  const providers = JSON.parse(providersRaw);
+  const i18nFa = JSON.parse(faRaw);
+  const i18nEn = JSON.parse(enRaw);
+
+  const targets = [
+    ['ViraMatn/Views/GeneratedTokens.swift', generateSwiftTokens(tokens)],
+    ['ViraMatn/Core/Resources/presets.json', presetsRaw],
+    ['extension/src/styles/tokens.css', generateCssTokens(tokens)],
+    ['packages/core/src/generated/shared-data.ts', generateSharedDataTs(presets, providers, i18nFa, i18nEn)]
+  ];
+
+  const results = [];
+  for (const [relPath, content] of targets) {
+    results.push(await syncFile(relPath, content));
+  }
+
+  if (CHECK_MODE) {
+    const outOfSync = results.filter((r) => r.status !== 'ok');
+    if (outOfSync.length > 0) {
+      for (const item of outOfSync) {
+        console.error(`Out of sync (${item.status}): ${item.relPath}`);
+      }
+      console.error('Run `node scripts/sync-shared.mjs` to regenerate shared artifacts.');
+      process.exit(1);
+    }
+    console.log('All shared outputs are in sync.');
+  } else {
+    for (const item of results) {
+      console.log(`Synced ${item.relPath}`);
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

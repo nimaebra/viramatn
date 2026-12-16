@@ -1,0 +1,89 @@
+{
+  "tokenizeCases": [
+    {
+      "input": "برنامه‌نویسی مدرن",
+      "expectedTokens": ["برنامه\u200Cنویسی", " ", "مدرن"]
+    },
+    {
+      "input": "لینک https://viramatn.ir/docs?a=1 است.",
+      "expectedTokens": ["لینک", " ", "https://viramatn.ir/docs?a=1", " ", "است", "."]
+    }
+  ],
+  "diffCases": [
+    {
+      "name": "identical-text",
+      "original": "سلام دنیا، برنامه‌نویسی با SwiftUI",
+      "revised": "سلام دنیا، برنامه‌نویسی با SwiftUI",
+      "expectedSegments": [
+        { "operation": "equal", "text": "سلام دنیا، برنامه‌نویسی با SwiftUI" }
+      ]
+    },
+    {
+      "name": "empty-both",
+      "original": "",
+      "revised": "",
+      "expectedSegments": []
+    },
+    {
+      "name": "insert-only",
+      "original": "",
+      "revised": "متن جدید",
+      "expectedSegments": [
+        { "operation": "insert", "text": "متن جدید" }
+      ]
+    },
+    {
+      "name": "delete-only",
+      "original": "متن قدیمی",
+      "revised": "",
+      "expectedSegments": [
+        { "operation": "delete", "text": "متن قدیمی" }
+      ]
+    },
+    {
+      "name": "mixed-bidi-zwnj-roundtrip",
+      "original": "من از React برای برنامه نویسی وب سایت استفاده می کنم و باگ ها را در https://example.com/v1 ثبت می کنم.",
+      "revised": "من از SwiftUI برای برنامه‌نویسی وب‌سایت استفاده می‌کنم و خطاها را در https://example.com/v2 ثبت می‌کنم.",
+      "expectedSegments": [
+        { "operation": "equal", "text": "من از " },
+        { "operation": "delete", "text": "React" },
+        { "operation": "insert", "text": "SwiftUI" },
+        { "operation": "equal", "text": " برای " },
+        { "operation": "delete", "text": "برنامه" },
+        { "operation": "insert", "text": "برنامه‌نویسی" },
+        { "operation": "equal", "text": " " },
+        { "operation": "delete", "text": "نویسی" },
+        { "operation": "insert", "text": "وب‌سایت" },
+        { "operation": "equal", "text": " " },
+        { "operation": "delete", "text": "وب سایت " },
+        { "operation": "equal", "text": "استفاده " },
+        { "operation": "delete", "text": "می" },
+        { "operation": "insert", "text": "می‌کنم" },
+        { "operation": "equal", "text": " " },
+        { "operation": "delete", "text": "کنم " },
+        { "operation": "equal", "text": "و " },
+        { "operation": "delete", "text": "باگ" },
+        { "operation": "insert", "text": "خطاها" },
+        { "operation": "equal", "text": " " },
+        { "operation": "delete", "text": "ها " },
+        { "operation": "equal", "text": "را در " },
+        { "operation": "delete", "text": "https://example.com/v1" },
+        { "operation": "insert", "text": "https://example.com/v2" },
+        { "operation": "equal", "text": " ثبت " },
+        { "operation": "delete", "text": "می کنم" },
+        { "operation": "insert", "text": "می‌کنم" },
+        { "operation": "equal", "text": "." }
+      ]
+    }
+  ],
+  "bidiCases": [
+    {
+      "input": "لطفاً با SwiftUI + AppKit یا از طریق https://viramatn.ir و mail@viramatn.ir بررسی کنید.",
+      "expectedOutput": "لطفاً با \u2066SwiftUI + AppKit\u2069 یا از طریق \u2066https://viramatn.ir\u2069 و \u2066mail@viramatn.ir\u2069 بررسی کنید."
+    },
+    {
+      "input": "تعداد ۱۲ عدد است.",
+      "expectedOutput": "تعداد ۱۲ عدد است."
+    }
+  ]
+}

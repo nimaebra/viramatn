@@ -1,0 +1,260 @@
+import AppKit
+import SwiftUI
+import ViraMatnCore
+
+public enum EditorDisplayContent {
+    case diff([DiffSegment])
+    case readOnly(String)
+    case editable(Binding<String>, placeholder: String)
+}
+
+public struct RTLDiffTextView: NSViewRepresentable {
+    public let content: EditorDisplayContent
+    public let fontSize: CGFloat
+    public let onCommit: (() -> Void)?
+
+    public init(
+        content: EditorDisplayContent,
+        fontSize: CGFloat = 15.0,
+        onCommit: (() -> Void)? = nil
+    ) {
+        self.content = content
+        self.fontSize = fontSize
+        self.onCommit = onCommit
+    }
+
+    public func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    public func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+
+        let textView = ViraNSTextView()
+        textView.delegate = context.coordinator
+        textView.drawsBackground = false
+        textView.isRichText = false
+        textView.importsGraphics = false
+        textView.allowsUndo = true
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.textContainerInset = NSSize(width: 14, height: 12)
+        textView.baseWritingDirection = .rightToLeft
+        textView.defaultParagraphStyle = Self.rtlParagraphStyle()
+        textView.typingAttributes = Self.baseAttributes(fontSize: fontSize)
+        textView.autoresizingMask = [.width]
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainer?.containerSize = NSSize(
+            width: scrollView.contentSize.width,
+            height: .greatestFiniteMagnitude
+        )
+        textView.onCommitShortcut = { [weak coordinator = context.coordinator] in
+            coordinator?.parent.onCommit?()
+        }
+
+        scrollView.documentView = textView
+        applyContent(to: textView, coordinator: context.coordinator)
+        return scrollView
+    }
+
+    public func updateNSView(_ nsView: NSScrollView, context: Context) {
+        context.coordinator.parent = self
+        guard let textView = nsView.documentView as? ViraNSTextView else { return }
+        textView.onCommitShortcut = { [weak coordinator = context.coordinator] in
+            coordinator?.parent.onCommit?()
+        }
+        applyContent(to: textView, coordinator: context.coordinator)
+    }
+
+    private func applyContent(to textView: ViraNSTextView, coordinator: Coordinator) {
+        switch content {
+        case .diff(let segments):
+            textView.isEditable = false
+            textView.isSelectable = true
+            textView.placeholderString = ""
+            let combined = segments.map(\.text).joined()
+            textView.baseWritingDirection = Self.writingDirection(for: combined)
+            let attributed = Self.buildAttributedDiff(segments: segments, fontSize: fontSize)
+            if textView.attributedString() != attributed {
+                textView.textStorage?.setAttributedString(attributed)
+            }
+        case .readOnly(let text):
+            textView.isEditable = false
+            textView.isSelectable = true
+            textView.placeholderString = ""
+            textView.baseWritingDirection = Self.writingDirection(for: text)
+            let display = BiDiFormatter.isolateEmbeddedLTR(text)
+            let attributed = NSAttributedString(
+                string: display,
+                attributes: [
+                    .font: ViraFont.nsFont(size: fontSize, weight: .regular),
+                    .foregroundColor: NSColor.labelColor.withAlphaComponent(0.82),
+                    .paragraphStyle: Self.paragraphStyle(for: text)
+                ]
+            )
+            if textView.attributedString() != attributed {
+                textView.textStorage?.setAttributedString(attributed)
+            }
+        case .editable(let binding, let placeholder):
+            textView.isEditable = true
+            textView.isSelectable = true
+            textView.placeholderString = placeholder
+            let currentText = binding.wrappedValue
+            textView.baseWritingDirection = Self.writingDirection(for: currentText)
+            textView.defaultParagraphStyle = Self.paragraphStyle(for: currentText)
+            textView.typingAttributes = Self.baseAttributes(fontSize: fontSize, for: currentText)
+            if !coordinator.isApplyingEditFromTextView && textView.string != currentText {
+                let selectedRanges = textView.selectedRanges
+                let attributed = Self.buildPlainAttributed(text: currentText, fontSize: fontSize)
+                textView.textStorage?.setAttributedString(attributed)
+                let length = (currentText as NSString).length
+                if let first = selectedRanges.first?.rangeValue,
+                   first.location + first.length <= length {
+                    textView.selectedRanges = selectedRanges
+                }
+            }
+        }
+        textView.needsDisplay = true
+    }
+
+    static func writingDirection(for text: String) -> NSWritingDirection {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty && !PersianNormalizer.containsPersian(trimmed) {
+            return .leftToRight
+        }
+        return .rightToLeft
+    }
+
+    static func paragraphStyle(for text: String) -> NSParagraphStyle {
+        let direction = writingDirection(for: text)
+        let style = NSMutableParagraphStyle()
+        style.baseWritingDirection = direction
+        style.alignment = direction == .rightToLeft ? .right : .left
+        style.lineHeightMultiple = 1.65
+        style.paragraphSpacing = 8
+        return style
+    }
+
+    static func rtlParagraphStyle() -> NSParagraphStyle {
+        paragraphStyle(for: "")
+    }
+
+    static func baseAttributes(fontSize: CGFloat, for text: String = "") -> [NSAttributedString.Key: Any] {
+        [
+            .font: ViraFont.nsFont(size: fontSize, weight: .regular),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: paragraphStyle(for: text)
+        ]
+    }
+
+    static func buildPlainAttributed(text: String, fontSize: CGFloat) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: baseAttributes(fontSize: fontSize, for: text))
+    }
+
+    static func buildAttributedDiff(segments: [DiffSegment], fontSize: CGFloat) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        let baseFont = ViraFont.nsFont(size: fontSize, weight: .regular)
+        let combined = segments.map(\.text).joined()
+        let paragraph = paragraphStyle(for: combined)
+
+        for segment in segments {
+            let displayText = BiDiFormatter.isolateEmbeddedLTR(segment.text)
+            var attrs: [NSAttributedString.Key: Any] = [
+                .font: baseFont,
+                .paragraphStyle: paragraph
+            ]
+
+            switch segment.operation {
+            case .equal:
+                attrs[.foregroundColor] = NSColor.labelColor
+            case .delete:
+                attrs[.foregroundColor] = ViraColors.diffDeleteForeground
+                attrs[.backgroundColor] = ViraColors.diffDeleteBackground
+                attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+                attrs[.strikethroughColor] = ViraColors.diffDeleteForeground
+            case .insert:
+                attrs[.foregroundColor] = ViraColors.diffInsertForeground
+                attrs[.backgroundColor] = ViraColors.diffInsertBackground
+            }
+
+            result.append(NSAttributedString(string: displayText, attributes: attrs))
+        }
+
+        return result
+    }
+
+    @MainActor
+    public final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: RTLDiffTextView
+        var isApplyingEditFromTextView = false
+
+        init(parent: RTLDiffTextView) {
+            self.parent = parent
+        }
+
+        public func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            let current = textView.string
+            let direction = RTLDiffTextView.writingDirection(for: current)
+            if textView.baseWritingDirection != direction {
+                textView.baseWritingDirection = direction
+            }
+            textView.defaultParagraphStyle = RTLDiffTextView.paragraphStyle(for: current)
+            textView.typingAttributes = RTLDiffTextView.baseAttributes(fontSize: parent.fontSize, for: current)
+
+            if case .editable(let binding, _) = parent.content {
+                isApplyingEditFromTextView = true
+                binding.wrappedValue = current
+                isApplyingEditFromTextView = false
+            }
+        }
+    }
+}
+
+final class ViraNSTextView: NSTextView {
+    var placeholderString: String = "" {
+        didSet {
+            if oldValue != placeholderString {
+                needsDisplay = true
+            }
+        }
+    }
+    var onCommitShortcut: (() -> Void)?
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        if string.isEmpty && !placeholderString.isEmpty {
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: ViraFont.nsFont(size: 13.5, weight: .regular),
+                .foregroundColor: NSColor.placeholderTextColor,
+                .paragraphStyle: RTLDiffTextView.paragraphStyle(for: placeholderString)
+            ]
+            let inset = textContainerInset
+            let rect = NSRect(
+                x: inset.width + 5,
+                y: inset.height,
+                width: max(bounds.width - (inset.width * 2) - 10, 40),
+                height: max(bounds.height - (inset.height * 2), 24)
+            )
+            NSAttributedString(string: placeholderString, attributes: attrs).draw(in: rect)
+        }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        // Cmd+Return commits/replaces immediately even while editing
+        if (event.keyCode == 36 || event.keyCode == 76) && event.modifierFlags.contains(.command) {
+            onCommitShortcut?()
+            return
+        }
+        super.keyDown(with: event)
+    }
+}

@@ -1,0 +1,35 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+    authors:
+      - dependabot
+  categories:
+    - title: "✨ New Features"
+      labels:
+        - feat
+        - enhancement
+    - title: "🇮🇷 Persian Normalizer & Presets"
+      labels:
+        - persian
+        - normalizer
+        - presets
+    - title: "🌐 Chrome / Edge / Brave Extension"
+      labels:
+        - extension
+    - title: "🐛 Bug Fixes"
+      labels:
+        - fix
+        - bug
+    - title: "📚 Documentation"
+      labels:
+        - docs
+        - documentation
+    - title: "🧰 Maintenance & CI"
+      labels:
+        - chore
+        - ci
+        - refactor
+    - title: "Other Changes"
+      labels:
+        - "*"

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://viramatn.ir/schemas/design-tokens.v1.json",
+  "version": 1,
+  "themeName": "Persian Editorial Glass",
+  "colors": {
+    "brandPrimary": {
+      "light": { "r": 0.051, "g": 0.580, "b": 0.533, "a": 1.0, "css": "#0D9488" },
+      "dark":  { "r": 0.176, "g": 0.831, "b": 0.749, "a": 1.0, "css": "#2DD4BF" }
+    },
+    "brandDeep": {
+      "light": { "r": 0.059, "g": 0.463, "b": 0.431, "a": 1.0, "css": "#0F766E" },
+      "dark":  { "r": 0.078, "g": 0.722, "b": 0.651, "a": 1.0, "css": "#14B8A6" }
+    },
+    "brandIndigo": {
+      "light": { "r": 0.310, "g": 0.275, "b": 0.898, "a": 1.0, "css": "#4F46E5" },
+      "dark":  { "r": 0.506, "g": 0.549, "b": 0.973, "a": 1.0, "css": "#818CF8" }
+    },
+    "canvasSurface": {
+      "light": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.68, "css": "rgba(255, 255, 255, 0.68)" },
+      "dark":  { "r": 0.0, "g": 0.0, "b": 0.0, "a": 0.24, "css": "rgba(0, 0, 0, 0.24)" }
+    },
+    "controlTrack": {
+      "light": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 0.045, "css": "rgba(0, 0, 0, 0.045)" },
+      "dark":  { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.06,  "css": "rgba(255, 255, 255, 0.06)" }
+    },
+    "cardSurface": {
+      "light": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.60,  "css": "rgba(255, 255, 255, 0.60)" },
+      "dark":  { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.055, "css": "rgba(255, 255, 255, 0.055)" }
+    },
+    "activeThumb": {
+      "light": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.95, "css": "rgba(255, 255, 255, 0.95)" },
+      "dark":  { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.14, "css": "rgba(255, 255, 255, 0.14)" }
+    },
+    "hairlineBorder": {
+      "light": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 0.08, "css": "rgba(0, 0, 0, 0.08)" },
+      "dark":  { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.11, "css": "rgba(255, 255, 255, 0.11)" }
+    },
+    "inputBackground": {
+      "light": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.86, "css": "rgba(255, 255, 255, 0.86)" },
+      "dark":  { "r": 0.0, "g": 0.0, "b": 0.0, "a": 0.28, "css": "rgba(0, 0, 0, 0.28)" }
+    },
+    "inputHoverBorder": {
+      "light": { "r": 0.0, "g": 0.0, "b": 0.0, "a": 0.18, "css": "rgba(0, 0, 0, 0.18)" },
+      "dark":  { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.22, "css": "rgba(255, 255, 255, 0.22)" }
+    },
+    "inputFocusRing": {
+      "light": { "r": 0.051, "g": 0.580, "b": 0.533, "a": 0.18, "css": "rgba(13, 148, 136, 0.18)" },
+      "dark":  { "r": 0.176, "g": 0.831, "b": 0.749, "a": 0.25, "css": "rgba(45, 212, 191, 0.25)" }
+    },
+    "topHighlight": {
+      "light": { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.85, "css": "rgba(255, 255, 255, 0.85)" },
+      "dark":  { "r": 1.0, "g": 1.0, "b": 1.0, "a": 0.16, "css": "rgba(255, 255, 255, 0.16)" }
+    },
+    "diffDeleteBackground": {
+      "light": { "r": 1.0, "g": 0.231, "b": 0.188, "a": 0.12, "css": "rgba(255, 59, 48, 0.12)", "swiftSystemColor": "systemRed" },
+      "dark":  { "r": 1.0, "g": 0.271, "b": 0.227, "a": 0.24, "css": "rgba(255, 69, 58, 0.24)", "swiftSystemColor": "systemRed" }
+    },
+    "diffDeleteForeground": {
+      "light": { "r": 0.72, "g": 0.12, "b": 0.16, "a": 1.0, "css": "rgb(184, 31, 41)" },
+      "dark":  { "r": 1.00, "g": 0.60, "b": 0.60, "a": 1.0, "css": "rgb(255, 153, 153)" }
+    },
+    "diffInsertBackground": {
+      "light": { "r": 0.05, "g": 0.58, "b": 0.45, "a": 0.14, "css": "rgba(13, 148, 115, 0.14)" },
+      "dark":  { "r": 0.06, "g": 0.72, "b": 0.50, "a": 0.24, "css": "rgba(15, 184, 128, 0.24)" }
+    },
+    "diffInsertForeground": {
+      "light": { "r": 0.04, "g": 0.44, "b": 0.34, "a": 1.0, "css": "rgb(10, 112, 87)" },
+      "dark":  { "r": 0.45, "g": 0.94, "b": 0.76, "a": 1.0, "css": "rgb(115, 240, 194)" }
+    },
+    "successEmerald": {
+      "light": { "r": 0.02, "g": 0.59, "b": 0.41, "a": 1.0, "css": "rgb(5, 150, 105)" },
+      "dark":  { "r": 0.20, "g": 0.83, "b": 0.60, "a": 1.0, "css": "rgb(51, 212, 153)" }
+    },
+    "warningAmber": {
+      "light": { "r": 0.85, "g": 0.47, "b": 0.02, "a": 1.0, "css": "rgb(217, 120, 5)" },
+      "dark":  { "r": 0.98, "g": 0.75, "b": 0.14, "a": 1.0, "css": "rgb(250, 191, 36)" }
+    },
+    "webBackdrop": {
+      "light": { "r": 0.97, "g": 0.98, "b": 0.99, "a": 0.88, "css": "rgba(247, 250, 252, 0.88)" },
+      "dark":  { "r": 0.09, "g": 0.11, "b": 0.14, "a": 0.88, "css": "rgba(23, 28, 36, 0.88)" }
+    },
+    "webTextPrimary": {
+      "light": { "r": 0.07, "g": 0.09, "b": 0.12, "a": 0.96, "css": "rgba(17, 24, 39, 0.96)" },
+      "dark":  { "r": 0.96, "g": 0.97, "b": 0.98, "a": 0.95, "css": "rgba(245, 247, 250, 0.95)" }
+    },
+    "webTextSecondary": {
+      "light": { "r": 0.28, "g": 0.33, "b": 0.40, "a": 0.82, "css": "rgba(71, 85, 105, 0.85)" },
+      "dark":  { "r": 0.70, "g": 0.75, "b": 0.82, "a": 0.82, "css": "rgba(179, 191, 209, 0.82)" }
+    }
+  },
+  "radii": {
+    "window": 16,
+    "dock": 11,
+    "card": 12,
+    "button": 8,
+    "keycap": 4.5,
+    "pill": 9999
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24
+  },
+  "typography": {
+    "persianFamilies": ["Vazirmatn", "Vazir", "Geeza Pro", "Tahoma", "sans-serif"],
+    "monoFamilies": ["SF Mono", "ui-monospace", "Menlo", "Consolas", "monospace"]
+  },
+  "motion": {
+    "snappyMs": 220,
+    "smoothMs": 320,
+    "tactileMs": 160,
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+  }
+}

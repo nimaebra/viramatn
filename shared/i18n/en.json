@@ -1,0 +1,123 @@
+{
+  "appName": "ViraMatn",
+  "subtitle": "Persian-First AI Writing Assistant",
+  "noFixes": "No local fixes needed",
+  "normalizerTokens": {
+    "zwnj": "ZWNJ",
+    "arabicChars": "Arabic chars",
+    "punctuation": "punctuation",
+    "digits": "digits"
+  },
+  "normalizerBreakdownTitle": "Offline Normalizer Breakdown",
+  "zeroTokens": "0 tokens",
+  "normalizerRows": {
+    "zwnjTitle": "Half-Space (ZWNJ)",
+    "zwnjExample": "می‌روم، کتاب‌ها",
+    "charsTitle": "Arabic → Persian Chars",
+    "charsExample": "ي/ك ← ی/ک",
+    "punctTitle": "Punctuation & Spacing",
+    "punctExample": "، ؛ ؟ «»",
+    "digitsTitle": "Smart Digits",
+    "digitsExample": "123 → ۱۲۳"
+  },
+  "tabs": {
+    "overview": "All",
+    "diff": "Diff",
+    "clean": "Clean"
+  },
+  "sections": {
+    "original": "Original",
+    "fixed": "Fixed",
+    "wordDiff": "Word Diff"
+  },
+  "actions": {
+    "replace": "Replace",
+    "copy": "Copy",
+    "regenerate": "Regenerate",
+    "normalizeOnly": "Normalize Only",
+    "refineWithAI": "Refine with AI",
+    "openSettings": "Settings",
+    "retry": "Retry",
+    "stop": "Stop",
+    "reset": "Reset",
+    "close": "Close",
+    "save": "Save",
+    "testConnection": "Test Connection",
+    "fetchOllamaModels": "Fetch Ollama Models",
+    "paste": "Paste",
+    "clear": "Clear"
+  },
+  "status": {
+    "streaming": "Refining...",
+    "copied": "Copied to clipboard",
+    "replaced": "Text replaced",
+    "readOnlyHint": "Selection is read-only; use Copy instead.",
+    "proofreadGuardWarning": "AI output altered sentence structure in Proofread mode; kept offline normalized text.",
+    "missingKeyBanner": "Offline normalization applied. Add a {provider} key in Settings for AI tone refinement."
+  },
+  "tones": {
+    "colloquial": "Colloquial",
+    "friendly": "Friendly",
+    "formal": "Formal",
+    "administrative": "Administrative"
+  },
+  "pronouns": {
+    "informalYou": "تو (Informal)",
+    "politeYou": "شما (Polite)",
+    "respectful": "Respectful"
+  },
+  "taarof": {
+    "minimal": "Direct",
+    "balanced": "Balanced",
+    "polite": "Polite & Ta'arof"
+  },
+  "modifiers": {
+    "proofreadOnly": "Proofread Only",
+    "shorter": "Shorter",
+    "naturalFlow": "Natural Flow"
+  },
+  "digitModes": {
+    "none": "Keep As-Is",
+    "toPersian": "Convert to Persian (۰-۹)",
+    "toLatin": "Convert to Latin (0-9)"
+  },
+  "promptBar": {
+    "placeholderEdit": "Describe your change... (summarize, polish, bullet points...)",
+    "placeholderDraft": "Ask ViraMatn to draft... (e.g., formal leave email)",
+    "activePrefix": "Applied:"
+  },
+  "scratchpadHint": "Type or paste Persian text here, then normalize or refine with AI...",
+  "extension": {
+    "badgeTooltip": "Open ViraMatn",
+    "enableOnSite": "Show floating badge on this site",
+    "openFullSettings": "Open Full Settings",
+    "privacyNote": "Your API key is stored locally in chrome.storage.local and sent directly to your chosen provider with no middleman server.",
+    "shortcutHint": "Page overlay shortcut: Alt+Shift+E",
+    "generalTab": "General",
+    "aiTab": "AI Provider",
+    "normalizerTab": "Normalizer",
+    "sitesTab": "Sites",
+    "themeLabel": "Appearance",
+    "themeSystem": "Match System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "languageLabel": "Interface Language",
+    "showBadgeLabel": "Show floating ViraMatn badge when writing Persian",
+    "autoRunAILabel": "Automatically run AI refinement when popover opens",
+    "providerLabel": "AI Provider",
+    "apiKeyLabel": "API Key",
+    "apiKeyPlaceholder": "Paste your API key...",
+    "modelLabel": "Model",
+    "customModelPlaceholder": "Custom model name...",
+    "baseUrlLabel": "Base URL",
+    "disabledHostsLabel": "Disabled Websites",
+    "disabledHostsEmpty": "No websites disabled.",
+    "removeSite": "Remove",
+    "connectionOk": "Connection succeeded!",
+    "savedToast": "Settings saved",
+    "normChars": "Normalize Arabic letters (ي/ك → ی/ک, strip tatweel)",
+    "normHalfSpace": "Auto ZWNJ half-spaces (می‌, ها, تر, compounds)",
+    "normPunctuation": "Persian punctuation & spacing (، ؛ ؟ «»)",
+    "normDigits": "Digit conversion"
+  }
+}

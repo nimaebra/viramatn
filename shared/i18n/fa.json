@@ -1,0 +1,123 @@
+{
+  "appName": "ویرامتن",
+  "subtitle": "دستیار هوشمند نگارش فارسی",
+  "noFixes": "نگارش سالم است",
+  "normalizerTokens": {
+    "zwnj": "نیم‌فاصله",
+    "arabicChars": "حروف عربی",
+    "punctuation": "علائم نگارشی",
+    "digits": "عدد"
+  },
+  "normalizerBreakdownTitle": "جزئیات نرمال‌ساز آفلاین",
+  "zeroTokens": "۰ توکن",
+  "normalizerRows": {
+    "zwnjTitle": "نیم‌فاصله (ZWNJ)",
+    "zwnjExample": "می‌روم، کتاب‌ها",
+    "charsTitle": "تبدیل حروف عربی",
+    "charsExample": "ي/ك ← ی/ک",
+    "punctTitle": "علائم نگارشی و فاصله",
+    "punctExample": "، ؛ ؟ «»",
+    "digitsTitle": "تبدیل هوشمند ارقام",
+    "digitsExample": "123 → ۱۲۳"
+  },
+  "tabs": {
+    "overview": "کامل",
+    "diff": "تغییرات",
+    "clean": "نهایی"
+  },
+  "sections": {
+    "original": "متن نوشته‌شده",
+    "fixed": "نسخهٔ اصلاح‌شده",
+    "wordDiff": "تفاوت کلمه‌به‌کلمه"
+  },
+  "actions": {
+    "replace": "جایگزینی",
+    "copy": "کپی",
+    "regenerate": "تنظیم دوباره",
+    "normalizeOnly": "فقط نرمال‌سازی",
+    "refineWithAI": "ویرایش با هوش مصنوعی",
+    "openSettings": "تنظیمات",
+    "retry": "تلاش مجدد",
+    "stop": "توقف",
+    "reset": "بازگشت به اصل",
+    "close": "بستن",
+    "save": "ذخیره",
+    "testConnection": "آزمایش اتصال",
+    "fetchOllamaModels": "دریافت مدل‌های Ollama",
+    "paste": "چسباندن",
+    "clear": "پاک کردن"
+  },
+  "status": {
+    "streaming": "در حال ویرایش هوشمند...",
+    "copied": "در کلیپ‌بورد کپی شد",
+    "replaced": "متن جایگزین شد",
+    "readOnlyHint": "متن انتخاب‌شده قابل ویرایش مستقیم نیست؛ از دکمهٔ کپی استفاده کنید.",
+    "proofreadGuardWarning": "پاسخ مدل ساختار جمله را تغییر داد؛ نسخهٔ نرمال‌سازی‌شده حفظ شد.",
+    "missingKeyBanner": "نرمال‌ساز آفلاین انجام شد. برای بازنویسی لحن، کلید {provider} را در تنظیمات وارد کنید."
+  },
+  "tones": {
+    "colloquial": "محاوره‌ای",
+    "friendly": "صمیمی",
+    "formal": "رسمی",
+    "administrative": "اداری"
+  },
+  "pronouns": {
+    "informalYou": "تو",
+    "politeYou": "شما",
+    "respectful": "محترمانه (بفرمایید)"
+  },
+  "taarof": {
+    "minimal": "ساده و مستقیم",
+    "balanced": "متعادل",
+    "polite": "مؤدبانه و با تعارف"
+  },
+  "modifiers": {
+    "proofreadOnly": "فقط اصلاح خطا",
+    "shorter": "کوتاه‌تر",
+    "naturalFlow": "روان‌تر (رفع ترجمه‌زدگی)"
+  },
+  "digitModes": {
+    "none": "بدون تغییر",
+    "toPersian": "تبدیل به ارقام فارسی (۰-۹)",
+    "toLatin": "تبدیل به ارقام انگلیسی (0-9)"
+  },
+  "promptBar": {
+    "placeholderEdit": "تغییر دلخواه بنویسید... (خلاصه، رسمی‌تر، نکات کلیدی...)",
+    "placeholderDraft": "چه متنی بنویسم؟ (مثلاً: ایمیل رسمی مرخصی)",
+    "activePrefix": "دستور فعال:"
+  },
+  "scratchpadHint": "متن خود را اینجا بنویسید یا بچسبانید، سپس نرمال‌سازی یا ویرایش با هوش مصنوعی را بزنید...",
+  "extension": {
+    "badgeTooltip": "باز کردن ویرامتن",
+    "enableOnSite": "نمایش نشانگر شناور در این سایت",
+    "openFullSettings": "تنظیمات کامل افزونه",
+    "privacyNote": "کلید API فقط به‌صورت محلی در مرورگر شما (chrome.storage.local) ذخیره می‌شود و مستقیماً به ارائه‌دهندهٔ انتخابی ارسال می‌گردد.",
+    "shortcutHint": "میان‌بر باز کردن پنجره در صفحات وب: Alt+Shift+E",
+    "generalTab": "عمومی",
+    "aiTab": "هوش مصنوعی",
+    "normalizerTab": "نرمال‌ساز",
+    "sitesTab": "سایت‌ها",
+    "themeLabel": "ظاهر (Theme)",
+    "themeSystem": "هماهنگ با سیستم",
+    "themeLight": "روشن",
+    "themeDark": "تیره",
+    "languageLabel": "زبان رابط",
+    "showBadgeLabel": "نمایش دکمهٔ شناور ویرامتن هنگام نوشتن فارسی",
+    "autoRunAILabel": "اجرای خودکار هوش مصنوعی هنگام باز شدن پنجره",
+    "providerLabel": "ارائه‌دهندهٔ هوش مصنوعی",
+    "apiKeyLabel": "کلید API",
+    "apiKeyPlaceholder": "کلید خود را وارد کنید...",
+    "modelLabel": "مدل",
+    "customModelPlaceholder": "نام دلخواه مدل...",
+    "baseUrlLabel": "نشانی پایه (Base URL)",
+    "disabledHostsLabel": "سایت‌های غیرفعال‌شده",
+    "disabledHostsEmpty": "هیچ سایتی غیرفعال نشده است.",
+    "removeSite": "حذف",
+    "connectionOk": "اتصال موفق بود!",
+    "savedToast": "تنظیمات ذخیره شد",
+    "normChars": "اصلاح حروف عربی به فارسی (ي/ك ← ی/ک، حذف کشیده)",
+    "normHalfSpace": "تنظیم نیم‌فاصلهٔ خودکار (می‌، ها، تر، واژه‌های مرکب)",
+    "normPunctuation": "علائم نگارشی و فاصله‌گذاری فارسی (، ؛ ؟ «»)",
+    "normDigits": "تبدیل ارقام"
+  }
+}

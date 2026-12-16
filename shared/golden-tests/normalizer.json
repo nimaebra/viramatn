@@ -1,0 +1,182 @@
+{
+  "cases": [
+    {
+      "name": "arabic-chars-tatweel-zwsp-heh",
+      "input": "سلام بر دوستان عزيز و گرامي، كتاب\u200Bهای جامعة و مدرسة كوچك من؛ مـن هم هستم و ۀ",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": false,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "سلام بر دوستان عزیز و گرامی، کتابهای جامعه و مدرسه کوچک من؛ من هم هستم و ه\u200Cی"
+    },
+    {
+      "name": "preserves-hamza-on-yeh",
+      "input": "سؤال، رئیس، مسأله، جزئیات و شئون",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "سؤال، رئیس، مسأله، جزئیات و شئون",
+      "expectedStats": {
+        "zwnjFixes": 0,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "half-space-prefixes-with-stoplist",
+      "input": "من به خانه می روم و نمی دانم چرا می ناب و می و معشوق و می است خراب می شود.",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "من به خانه می\u200Cروم و نمی\u200Cدانم چرا می ناب و می و معشوق و می است خراب می\u200Cشود.",
+      "expectedStats": {
+        "zwnjFixes": 3,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "half-space-suffixes-compounds-and-vocative",
+      "input": "برنامه نویس کتاب ها و گل های بزرگ تر و ساده ترین نرم افزار را در وب سایت دید، رفته ام، خانه ای، نامه اش، کتاب مان، کار گر، ستاره گان. ای دوست!",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "برنامه\u200Cنویس کتاب\u200Cها و گل\u200Cهای بزرگ\u200Cتر و ساده\u200Cترین نرم\u200Cافزار را در وب\u200Cسایت دید، رفته\u200Cام، خانه\u200Cای، نامه\u200Cاش، کتاب\u200Cمان، کار\u200Cگر، ستاره\u200Cگان. ای دوست!"
+    },
+    {
+      "name": "chained-suffixes",
+      "input": "کتاب های تان را بیاورید",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "کتاب\u200Cهای\u200Cتان را بیاورید",
+      "expectedStats": {
+        "zwnjFixes": 2,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "zwnj-cleanup",
+      "input": "\u200Cمی\u200C\u200Cروم\u200C ، کتاب\u200C های\u200C.",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "می\u200Cروم ، کتاب\u200Cهای."
+    },
+    {
+      "name": "punctuation-and-guillemets",
+      "input": "سلام ,دوست من ;چطوری ?\"خوبم\"!قیمت 3.14 است و React, Vue عالی است.",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": false,
+        "fixPunctuation": true,
+        "digitConversion": "none"
+      },
+      "expectedText": "سلام، دوست من؛ چطوری؟ «خوبم»! قیمت 3.14 است و React, Vue عالی است."
+    },
+    {
+      "name": "context-aware-digits-with-protected-spans",
+      "input": "نسخه v2.4.1 در تاریخ 2026-12-15 برای 3 کاربر با مدل GPT-4o و `let x = 42` و https://example.com/v1/page?id=99 و ایمیل user99@domain.com و مسیر ~/Documents/file2.txt منتشر شد.",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "نسخه v2.4.1 در تاریخ 2026-12-15 برای ۳ کاربر با مدل GPT-4o و `let x = 42` و https://example.com/v1/page?id=99 و ایمیل user99@domain.com و مسیر ~/Documents/file2.txt منتشر شد.",
+      "expectedStats": {
+        "zwnjFixes": 0,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 1
+      }
+    },
+    {
+      "name": "persian-to-latin-digits",
+      "input": "امروز ۲۵ نفر در ساعت ۱۴:۳۰ با نسخه v1.2 و `const n = 5` آمدند.",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": false,
+        "fixPunctuation": false,
+        "digitConversion": "toLatin"
+      },
+      "expectedText": "امروز 25 نفر در ساعت 14:30 با نسخه v1.2 و `const n = 5` آمدند.",
+      "expectedStats": {
+        "zwnjFixes": 0,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 6
+      }
+    },
+    {
+      "name": "toggles-disabled-all",
+      "input": "كتاب ها را مي خرم , 123",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": false,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "كتاب ها را مي خرم , 123",
+      "expectedStats": {
+        "zwnjFixes": 0,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "toggles-only-chars",
+      "input": "كتاب ها را مي خرم , 123",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": false,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "کتاب ها را می خرم , 123",
+      "expectedStats": {
+        "zwnjFixes": 0,
+        "charFixes": 2,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    }
+  ],
+  "idempotencySamples": [
+    "سلام ،من برنامه نویس هستم و كتاب هاي زيادي مي خوانم !",
+    "آیا از SwiftUI و AppKit استفاده مي كنيد ? لطفاً به https://viramatn.ir/docs?v=1 سر بزنيد.",
+    "در سال 1405 تعداد 2500 نسخه v2.0.1 از `ViraMatn` منتشر شد؛ قيمت 1,000 تومان است.",
+    "\"اين يك متن آزمايشي است\" ؛ آيا درست كار مي كند ؟",
+    "فایل در ~/Desktop/project/v2/test.swift قرار دارد و ایمیل dev123@example.org است.",
+    "```swift\nlet a = 10\n// مي روم\n```\nاین کد به خوبی کار می کند.",
+    "هم زمان در وب سایت رسمی، توسعه دهندگان نرم افزار به روزرسانی ها را بررسی می کنند."
+  ],
+  "containsPersianCases": [
+    { "input": "سلام دنیا", "expected": true },
+    { "input": "استفاده از SwiftUI در مک", "expected": true },
+    { "input": "Hello World 12345!", "expected": false },
+    { "input": "https://github.com/viramatn/viramatn", "expected": false }
+  ]
+}

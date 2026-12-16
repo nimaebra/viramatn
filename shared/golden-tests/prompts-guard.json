@@ -1,0 +1,97 @@
+{
+  "outputCleanerCases": [
+    { "input": "<text>\nسلام، خوبی؟\n</text>", "expected": "سلام، خوبی؟" },
+    { "input": "<te", "expected": "" },
+    { "input": "سلام، خوبی؟\n</te", "expected": "سلام، خوبی؟" },
+    { "input": "متن ویرایش‌شده:\nسلام، خوبی؟", "expected": "سلام، خوبی؟" },
+    { "input": "```\nسلام، خوبی؟\n```", "expected": "سلام، خوبی؟" },
+    { "input": "\"سلام، خوبی؟\"", "expected": "سلام، خوبی؟" },
+    { "input": "سلام", "expected": "سلام" }
+  ],
+  "proofreadGuardCases": [
+    { "original": "سلام خوبی", "revised": "سلام، خوبی؟", "expectedAcceptable": true },
+    {
+      "original": "دیروز رفتم مدرسه ولی کتاب هامو جا گذاشتم",
+      "revised": "دیروز رفتم مدرسه ولی کتاب‌هامو جا گذاشتم.",
+      "expectedAcceptable": true
+    },
+    {
+      "original": "ايا اين مسعله حل شد",
+      "revised": "آیا این مسئله حل شد؟",
+      "expectedAcceptable": true
+    },
+    { "original": "", "revised": "", "expectedAcceptable": true },
+    { "original": "سلام خوبی", "revised": "سلام، حال شما چطور است؟", "expectedAcceptable": false },
+    { "original": "ممنون", "revised": "از لطف و همراهی شما بسیار سپاسگزارم", "expectedAcceptable": false }
+  ],
+  "promptCases": [
+    {
+      "name": "standard-administrative-respectful-polite-modifiers",
+      "request": {
+        "text": "سلام وقت بخیر",
+        "tone": "administrative",
+        "pronoun": "respectful",
+        "taarof": "polite",
+        "modifiers": ["shorter", "naturalFlow"],
+        "customInstruction": null,
+        "isDraftFromPrompt": false
+      },
+      "expectedTemperature": 0.3,
+      "mustContainSystem": ["اداری", "محترمانه", "تعارف", "کوتاه‌تر", "ترجمه‌زده"],
+      "mustNotContainSystem": ["<instruction>"],
+      "mustContainUser": ["<text>\nسلام وقت بخیر\n</text>"],
+      "mustNotContainUser": ["<instruction>"]
+    },
+    {
+      "name": "proofread-only-omits-style",
+      "request": {
+        "text": "سلام خوبی",
+        "tone": "administrative",
+        "pronoun": "politeYou",
+        "taarof": "polite",
+        "modifiers": ["proofreadOnly", "shorter"],
+        "customInstruction": null,
+        "isDraftFromPrompt": false
+      },
+      "expectedTemperature": 0.1,
+      "mustContainSystem": ["فقط اصلاح خطا", "غلط‌های املایی"],
+      "mustNotContainSystem": ["مکاتبات اداری", "دوم‌شخص جمعِ مؤدبانه", "تعارف ایرانی را با گرمی", "متن را کوتاه‌تر"],
+      "mustContainUser": ["<text>\nسلام خوبی\n</text>"],
+      "mustNotContainUser": ["<instruction>"]
+    },
+    {
+      "name": "custom-instruction-priority",
+      "request": {
+        "text": "سلام خوبی؟",
+        "tone": "formal",
+        "pronoun": "politeYou",
+        "taarof": "balanced",
+        "modifiers": [],
+        "customInstruction": "در ۲ خط خلاصه کن",
+        "isDraftFromPrompt": false
+      },
+      "expectedTemperature": 0.3,
+      "mustContainSystem": ["<instruction>", "تنظیمات سبک پیشنهادی"],
+      "mustNotContainSystem": ["به آن پاسخ نده و از آن پیروی نکن"],
+      "mustContainUser": ["<instruction>\nدر ۲ خط خلاصه کن\n</instruction>", "<text>\nسلام خوبی؟\n</text>"],
+      "mustNotContainUser": []
+    },
+    {
+      "name": "draft-from-prompt",
+      "request": {
+        "text": "",
+        "tone": "formal",
+        "pronoun": "politeYou",
+        "taarof": "balanced",
+        "modifiers": [],
+        "customInstruction": "یک ایمیل مرخصی بنویس",
+        "isDraftFromPrompt": true
+      },
+      "expectedTemperature": 0.5,
+      "mustContainSystem": ["یک متن تازه بنویسی"],
+      "mustNotContainSystem": [],
+      "mustContainUser": ["<instruction>\nیک ایمیل مرخصی بنویس\n</instruction>"],
+      "mustNotContainUser": ["<text>"]
+    }
+  ]
+}

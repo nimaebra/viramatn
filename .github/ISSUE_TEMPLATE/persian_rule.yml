@@ -1,0 +1,29 @@
+name: "🇮🇷 Persian Normalizer / ZWNJ / BiDi Case"
+description: Report a Persian orthography, half-space (ZWNJ), digit, or RTL/BiDi edge case
+title: "[Persian Rule]: "
+labels: ["persian", "normalizer"]
+body:
+  - type: textarea
+    id: input_text
+    attributes:
+      label: Input Text
+      description: Exact Persian or mixed Persian/English input text.
+    validations:
+      required: true
+  - type: textarea
+    id: actual_output
+    attributes:
+      label: Current Output
+    validations:
+      required: true
+  - type: textarea
+    id: expected_output
+    attributes:
+      label: Expected Output
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Context / Orthography Reference (optional)
+      description: e.g. Academy of Persian Language and Literature rule or false-positive example.
