@@ -182,9 +182,8 @@ public final class ResilientLLMService: @unchecked Sendable {
             try Task.checkCancellation()
         }
 
-        var watchdogTask: Task<Void, Never>?
-        if let timeout = firstTokenTimeoutSeconds, timeout > 0 {
-            watchdogTask = Task {
+        let watchdogTask: Task<Void, Never>? = if let timeout = firstTokenTimeoutSeconds, timeout > 0 {
+            Task {
                 let nanos = UInt64(max(0.05, timeout) * 1_000_000_000)
                 try? await Task.sleep(nanoseconds: nanos)
                 guard !Task.isCancelled else { return }
@@ -193,6 +192,8 @@ public final class ResilientLLMService: @unchecked Sendable {
                     streamTask.cancel()
                 }
             }
+        } else {
+            nil
         }
 
         do {
