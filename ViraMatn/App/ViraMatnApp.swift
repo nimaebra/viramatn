@@ -23,6 +23,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
     private var editKeyMonitor: Any?
     private var replaceTarget: ReplaceTarget = .none
     private var isReplacingInPlace = false
+    private var capturingDraft = false
 
     private let settings = AppSettings()
     private let keychain = KeychainStore()
@@ -56,7 +57,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         textMonitor = TextContextMonitor(
             settings: settings,
             isPopoverOpen: { [weak self] in
-                self?.panelController?.isVisible ?? false
+                (self?.panelController?.isVisible ?? false) || self?.capturingDraft == true
             }
         )
 
@@ -170,6 +171,10 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
 
         viewModel.onUpdateDockVisibility = { [weak self] showInDock in
             self?.applyDockVisibility(showInDock)
+        }
+
+        viewModel.onViewModeChanged = { [weak self] in
+            self?.panelController?.updateSizeForCurrentMode(animated: true)
         }
     }
 
@@ -363,9 +368,8 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         badgeController?.onActivate = { [weak self] badgeAnchor, presentation in
             guard let self, let ctx = self.textMonitor?.latestTypingContext else { return }
             self.badgeController?.hide()
-            self.replaceTarget = .wholeField(ctx.focusedElement, ctx.sourceApp)
-            self.viewModel.startSession(capturedText: ctx.text)
-            self.panelController?.show(near: badgeAnchor, presentation: presentation)
+            let anchor = PopoverPlacement.effectiveAnchor(badgeRect: badgeAnchor, textBoxRect: ctx.anchorRect)
+            Task { await self.openDraft(ctx, anchor: anchor, presentation: presentation) }
         }
 
         textMonitor?.onPersianTypingFieldUpdated = { [weak self] context in
@@ -386,7 +390,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
             guard let self, !(self.panelController?.isVisible ?? false) else { return }
             self.badgeController?.hide()
             self.replaceTarget = .selection(context.focusedElement, context.sourceApp)
-            self.viewModel.startSession(capturedText: context.text)
+            self.viewModel.startSession(capturedText: AccessibilityText.editorText(for: context))
             self.panelController?.show(near: context.anchorRect, presentation: .passive)
         }
     }
@@ -523,7 +527,25 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
 
     // MARK: - Actions
 
+    private func openDraft(_ context: ActiveTextContext, anchor: NSRect, presentation: PanelPresentation) async {
+        guard !capturingDraft else { return }
+        capturingDraft = true
+        defer { capturingDraft = false }
+        let text: String
+        if presentation == .focused,
+           TextCapturePolicy.prefersEditorOrder(bundleIdentifier: context.sourceApp.bundleIdentifier) {
+            guard let draft = await pasteboardService.captureDraft(context) else { return }
+            text = draft
+        } else {
+            text = AccessibilityText.editorText(for: context)
+        }
+        replaceTarget = .wholeField(context.focusedElement, context.sourceApp)
+        viewModel.startSession(capturedText: text)
+        panelController?.show(near: anchor, presentation: presentation)
+    }
+
     private func triggerPopoverFromHotkey() async {
+        guard !capturingDraft else { return }
         if let controller = panelController, controller.isVisible {
             if controller.isKeyWindow {
                 controller.hide()
@@ -540,9 +562,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
             viewModel.startSession(capturedText: text)
             panelController?.show(near: capture.anchorRect, presentation: .focused)
         } else if let typingCtx = textMonitor?.latestTypingContext {
-            replaceTarget = .wholeField(typingCtx.focusedElement, typingCtx.sourceApp)
-            viewModel.startSession(capturedText: typingCtx.text)
-            panelController?.show(near: typingCtx.anchorRect, presentation: .focused)
+            await openDraft(typingCtx, anchor: typingCtx.anchorRect, presentation: .focused)
         } else {
             replaceTarget = .selection(capture.focusedElement, capture.sourceApp)
             viewModel.startSession(capturedText: nil)

@@ -162,6 +162,192 @@
         "punctuationFixes": 0,
         "digitFixes": 0
       }
+    },
+    {
+      "name": "screenshot-stray-zwnj-no-word-gluing",
+      "input": "این محصول به دلیل کیفیت بسیار بالا و همچنین قیمت مناسب نسبت به سایر محصولات مشابه، توسط بسیاری از مشتریان انتخاب \u200Cشود.می",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "این محصول به دلیل کیفیت بسیار بالا و همچنین قیمت مناسب نسبت به سایر محصولات مشابه، توسط بسیاری از مشتریان انتخاب شود. می",
+      "expectedStats": {
+        "zwnjFixes": 1,
+        "charFixes": 0,
+        "punctuationFixes": 1,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "stray-boundary-zwnj-variations",
+      "input": "انتخاب \u200Cمی‌شود. انتخاب\u200C می‌شود. سلام\u200C دنیا. من\u200C به\u200C خانه رفتم. می\u200C شود و می \u200Cشود.",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "انتخاب می‌شود. انتخاب می‌شود. سلام دنیا. من به خانه رفتم. می‌شود و می‌شود."
+    },
+    {
+      "name": "mi-shod-and-mi-bood",
+      "input": "انتخاب می شد و بهتر می بود و پیدا نمی شد و ممکن نمی بود.",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "انتخاب می\u200Cشد و بهتر می\u200Cبود و پیدا نمی\u200Cشد و ممکن نمی\u200Cبود.",
+      "expectedStats": {
+        "zwnjFixes": 4,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "mi-false-positives-may-music-wine",
+      "input": "در ماه می میلادی هوا گرم می شود. روز جهانی کارگر در اول می برگزار می شود. دو ر می فا سل لا سی، نت می بمل و جام می نوشید.",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "در ماه می میلادی هوا گرم می\u200Cشود. روز جهانی کارگر در اول می برگزار می\u200Cشود. دو ر می فا سل لا سی، نت می بمل و جام می نوشید.",
+      "expectedStats": {
+        "zwnjFixes": 2,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "in-an-ha-and-colloquial-plurals",
+      "input": "آن ها و این ها و آن های و این هاست و آن هاست و کتاب هامو و کار هاشو و دوست هاشون",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "آن\u200Cها و این\u200Cها و آن\u200Cهای و این\u200Cهاست و آن\u200Cهاست و کتاب\u200Cهامو و کار\u200Cهاشو و دوست\u200Cهاشون",
+      "expectedStats": {
+        "zwnjFixes": 8,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "suffix-false-positives-gar-shan-om-heh-ey",
+      "input": "سخن گر به جا باشد، دل گر تنگ شود، حفظ شان و منزلت، شهر ام القری، اینکه ای دوست، بلکه ای عزیز، ده ای کوچک و مه ای غلیظ، کار گر و تحلیل گر",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "سخن گر به جا باشد، دل گر تنگ شود، حفظ شان و منزلت، شهر ام القری، اینکه ای دوست، بلکه ای عزیز، ده\u200Cای کوچک و مه\u200Cای غلیظ، کار\u200Cگر و تحلیل\u200Cگر",
+      "expectedStats": {
+        "zwnjFixes": 4,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "compounds-and-be-rooz-date-guard",
+      "input": "جلسه به روز دوشنبه موکول شد و به روز اول برگشتیم، اما سیستم به روز است و به روز رسانی انجام شد. سخت افزارها، وب سایتها، پیش فرض، ثبت نام، تصمیم گیری و بهینه سازی.",
+      "options": {
+        "normalizeCharacters": false,
+        "fixHalfSpace": true,
+        "fixPunctuation": false,
+        "digitConversion": "none"
+      },
+      "expectedText": "جلسه به روز دوشنبه موکول شد و به روز اول برگشتیم، اما سیستم به\u200Cروز است و به\u200Cروزرسانی انجام شد. سخت\u200Cافزارها، وب\u200Cسایتها، پیش\u200Cفرض، ثبت\u200Cنام، تصمیم\u200Cگیری و بهینه\u200Cسازی.",
+      "expectedStats": {
+        "zwnjFixes": 8,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "tech-filenames-domains-ports-and-cpp",
+      "input": "من از Next.js و Vue.js استفاده می کنم، فایل README.md و PersianNormalizer.swift در دامنه viramatn.ir روی localhost:3000 و 127.0.0.1:11434 با مدل qwen2.5:7b و std::vector و GPT-4o.استفاده شد.",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "من از Next.js و Vue.js استفاده می\u200Cکنم، فایل README.md و PersianNormalizer.swift در دامنه viramatn.ir روی localhost:3000 و 127.0.0.1:11434 با مدل qwen2.5:7b و std::vector و GPT-4o. استفاده شد.",
+      "expectedStats": {
+        "zwnjFixes": 1,
+        "charFixes": 0,
+        "punctuationFixes": 1,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "quotes-guillemets-ellipsis-and-markdown-checkboxes",
+      "input": "جمله \"How are you?\" یعنی حالت چطور است? او گفت “نسخه v2.4.1 آماده است” و گفت«سلام»و رفت. سلام…خوبی؟ کتاب [ متن ] و - [ ] کار اول",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "جمله \"How are you?\" یعنی حالت چطور است؟ او گفت «نسخه v2.4.1 آماده است» و گفت «سلام» و رفت. سلام… خوبی؟ کتاب [متن] و - [ ] کار اول"
+    },
+    {
+      "name": "nbsp-decomposed-alef-latin-zwnj-and-protected-boundaries",
+      "input": "می\u00A0شود و کتاب\u00A0ها و سلام\u00A0، دنیا؛ ا\u0653مدم، React\u200Cها و API\u200Cهای جدید، hello\u200Cworld، لینک:https://viramatn.ir  است و ( https://viramatn.ir ).",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "می\u200Cشود و کتاب\u200Cها و سلام، دنیا؛ آمدم، React\u200Cها و API\u200Cهای جدید، helloworld، لینک: https://viramatn.ir است و (https://viramatn.ir)."
+    },
+    {
+      "name": "english-prose-with-persian-code-comment",
+      "input": "Hello, world? How are you?\n```swift\n// سلام\n```",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "Hello, world? How are you?\n```swift\n// سلام\n```",
+      "expectedStats": {
+        "zwnjFixes": 0,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 0
+      }
+    },
+    {
+      "name": "persian-decimal-to-latin-parity",
+      "input": "نسخه ۳.۱۴ در تاریخ ۱۴۰۵-۰۱-۰۱",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toLatin"
+      },
+      "expectedText": "نسخه 3.14 در تاریخ 1405-01-01",
+      "expectedStats": {
+        "zwnjFixes": 0,
+        "charFixes": 0,
+        "punctuationFixes": 0,
+        "digitFixes": 11
+      }
     }
   ],
   "idempotencySamples": [
@@ -171,7 +357,11 @@
     "\"اين يك متن آزمايشي است\" ؛ آيا درست كار مي كند ؟",
     "فایل در ~/Desktop/project/v2/test.swift قرار دارد و ایمیل dev123@example.org است.",
     "```swift\nlet a = 10\n// مي روم\n```\nاین کد به خوبی کار می کند.",
-    "هم زمان در وب سایت رسمی، توسعه دهندگان نرم افزار به روزرسانی ها را بررسی می کنند."
+    "هم زمان در وب سایت رسمی، توسعه دهندگان نرم افزار به روزرسانی ها را بررسی می کنند.",
+    "این محصول توسط مشتریان انتخاب \u200Cشود.می و انتخاب \u200Cمی‌شود.",
+    "انتخاب می شد و در ماه می میلادی برگزار می شود؛ دو ر می فا، جام می.",
+    "آن ها و این ها با Next.js روی localhost:3000 و فایل README.md و std::vector کار می کنند.",
+    "جمله \"How are you?\" یعنی چه? او گفت “نسخه v2.4.1 آماده است” و گفت«سلام»و رفت. - [ ] کار اول"
   ],
   "containsPersianCases": [
     { "input": "سلام دنیا", "expected": true },

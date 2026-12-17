@@ -26,6 +26,7 @@ public final class AppSettings {
         static let maxInputCharacters = "viramatn.maxInputCharacters"
         static let maxRequestsPerMinute = "viramatn.maxRequestsPerMinute"
         static let maxOutputTokens = "viramatn.maxOutputTokens"
+        static let normalizeOnlyMode = "viramatn.normalizeOnlyMode"
         static let automaticallyCheckForUpdates = "viramatn.automaticallyCheckForUpdates"
         static let lastUpdateCheckTimestamp = "viramatn.lastUpdateCheckTimestamp"
     }
@@ -120,6 +121,10 @@ public final class AppSettings {
         didSet { defaults.set(automaticallyCheckForUpdates, forKey: Keys.automaticallyCheckForUpdates) }
     }
 
+    public var normalizeOnlyMode: Bool {
+        didSet { defaults.set(normalizeOnlyMode, forKey: Keys.normalizeOnlyMode) }
+    }
+
     public var lastUpdateCheckTimestamp: TimeInterval {
         didSet { defaults.set(lastUpdateCheckTimestamp, forKey: Keys.lastUpdateCheckTimestamp) }
     }
@@ -166,6 +171,7 @@ public final class AppSettings {
         self.automaticallyCheckForUpdates = defaults.object(forKey: Keys.automaticallyCheckForUpdates) == nil
             ? true
             : defaults.bool(forKey: Keys.automaticallyCheckForUpdates)
+        self.normalizeOnlyMode = defaults.object(forKey: Keys.normalizeOnlyMode) as? Bool ?? false
         self.lastUpdateCheckTimestamp = defaults.double(forKey: Keys.lastUpdateCheckTimestamp)
     }
 

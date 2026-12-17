@@ -16,6 +16,10 @@ button, input, select, textarea {
   color: inherit;
 }
 
+.hidden {
+  display: none !important;
+}
+
 /* Floating Badge */
 .vira-badge {
   position: fixed;
@@ -33,13 +37,29 @@ button, input, select, textarea {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16), inset 0 1px 0 var(--vira-top-highlight);
   cursor: pointer;
   user-select: none;
+  animation: viraBadgeIn var(--vira-motion-tactile);
   transition: transform var(--vira-motion-tactile), border-color var(--vira-motion-tactile), box-shadow var(--vira-motion-tactile);
 }
 
 .vira-badge:hover {
-  transform: translateY(-1px) scale(1.04);
+  transform: translateY(-1px) scale(1.05);
   border-color: var(--vira-brand-primary);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 var(--vira-top-highlight);
+}
+
+.vira-badge:active {
+  transform: scale(0.96);
+}
+
+@keyframes viraBadgeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .vira-badge-count {
@@ -53,9 +73,15 @@ button, input, select, textarea {
 }
 
 .vira-badge-chevron {
+  display: inline-flex;
+  align-items: center;
   color: var(--vira-web-text-secondary);
-  font-size: 10px;
-  font-weight: 700;
+  transition: transform var(--vira-motion-tactile), color var(--vira-motion-tactile);
+}
+
+.vira-badge:hover .vira-badge-chevron {
+  color: var(--vira-brand-primary);
+  transform: translateY(-1.5px);
 }
 
 /* Brand Mark */
@@ -86,12 +112,12 @@ button, input, select, textarea {
   position: fixed;
   z-index: 2147483647;
   pointer-events: auto;
-  width: min(640px, calc(100vw - 24px));
-  max-height: min(590px, calc(100vh - 24px));
+  width: min(585px, calc(100vw - 24px));
+  max-height: min(440px, calc(100vh - 24px));
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: var(--vira-radius-window);
   background:
     radial-gradient(circle at top right, rgba(13, 148, 136, 0.11), transparent 55%),
@@ -105,14 +131,24 @@ button, input, select, textarea {
     0 4px 16px rgba(0, 0, 0, 0.12),
     inset 0 1px 0 var(--vira-top-highlight);
   color: var(--vira-web-text-primary);
-  overflow: hidden;
-  animation: viraPopIn var(--vira-motion-smooth);
+  overflow: visible;
+  animation: viraPopIn var(--vira-motion-snappy) forwards;
+}
+
+.vira-popover.overview-mode {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(565px, calc(100vh - 24px));
+}
+
+.vira-popover.vira-closing {
+  pointer-events: none;
+  animation: viraPopOut 140ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes viraPopIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    transform: translateY(8px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -120,17 +156,28 @@ button, input, select, textarea {
   }
 }
 
+@keyframes viraPopOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.988);
+  }
+}
+
 /* Header */
 .vira-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--vira-space-sm);
 }
 
 .vira-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--vira-space-sm);
   font-size: 14px;
   font-weight: 700;
 }
@@ -151,12 +198,20 @@ button, input, select, textarea {
   font-weight: 500;
   color: var(--vira-web-text-secondary);
   cursor: pointer;
-  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile);
+  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile), transform var(--vira-motion-tactile);
+}
+
+.vira-pill-btn:hover {
+  background: var(--vira-surface-hover);
+}
+
+.vira-pill-btn:active {
+  transform: scale(0.97);
 }
 
 .vira-pill-btn.has-fixes {
-  background: rgba(13, 148, 136, 0.12);
-  border-color: rgba(13, 148, 136, 0.28);
+  background: var(--vira-brand-tint);
+  border-color: var(--vira-brand-border);
   color: var(--vira-brand-primary);
 }
 
@@ -172,6 +227,7 @@ button, input, select, textarea {
 }
 
 .vira-segmented {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -181,7 +237,22 @@ button, input, select, textarea {
   border: 1px solid var(--vira-hairline-border);
 }
 
+.vira-seg-thumb {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  border-radius: var(--vira-radius-pill);
+  background: var(--vira-active-thumb);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform var(--vira-motion-snappy), width var(--vira-motion-snappy), opacity var(--vira-motion-tactile);
+}
+
 .vira-seg-btn {
+  position: relative;
+  z-index: 1;
   border: none;
   background: transparent;
   padding: 4px 10px;
@@ -190,14 +261,12 @@ button, input, select, textarea {
   font-weight: 500;
   color: var(--vira-web-text-secondary);
   cursor: pointer;
-  transition: all var(--vira-motion-snappy);
+  transition: color var(--vira-motion-snappy);
 }
 
 .vira-seg-btn.active {
-  background: var(--vira-active-thumb);
   color: var(--vira-web-text-primary);
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
 
 .vira-icon-btn {
@@ -206,18 +275,22 @@ button, input, select, textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--vira-radius-button);
+  border-radius: var(--vira-radius-pill);
   border: 1px solid transparent;
-  background: transparent;
+  background: var(--vira-control-track);
   color: var(--vira-web-text-secondary);
   cursor: pointer;
-  font-size: 14px;
-  transition: background var(--vira-motion-tactile), color var(--vira-motion-tactile);
+  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile), color var(--vira-motion-tactile), transform var(--vira-motion-tactile);
 }
 
 .vira-icon-btn:hover {
-  background: var(--vira-control-track);
+  background: var(--vira-surface-hover);
+  border-color: var(--vira-hairline-border);
   color: var(--vira-web-text-primary);
+}
+
+.vira-icon-btn:active {
+  transform: scale(0.92);
 }
 
 /* Breakdown Popover */
@@ -230,6 +303,18 @@ button, input, select, textarea {
   flex-direction: column;
   gap: 6px;
   font-size: 11.5px;
+  animation: viraFadeSlideDown var(--vira-motion-snappy);
+}
+
+@keyframes viraFadeSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .vira-breakdown-head {
@@ -245,7 +330,7 @@ button, input, select, textarea {
   font-size: 10px;
   font-weight: 600;
   color: var(--vira-success-emerald);
-  background: rgba(5, 150, 105, 0.14);
+  background: var(--vira-success-bg);
   padding: 2px 7px;
   border-radius: var(--vira-radius-pill);
 }
@@ -272,7 +357,7 @@ button, input, select, textarea {
 }
 
 .vira-breakdown-count.active {
-  background: rgba(13, 148, 136, 0.14);
+  background: var(--vira-brand-tint);
   color: var(--vira-brand-primary);
 }
 
@@ -280,10 +365,11 @@ button, input, select, textarea {
 .vira-dock {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--vira-space-sm);
 }
 
 .vira-tones {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
@@ -291,13 +377,30 @@ button, input, select, textarea {
   border-radius: var(--vira-radius-dock);
   background: var(--vira-control-track);
   border: 1px solid var(--vira-hairline-border);
+  transition: opacity var(--vira-motion-tactile);
 }
 
 .vira-tones.dimmed {
   opacity: 0.55;
 }
 
+.vira-tone-thumb {
+  position: absolute;
+  left: 0;
+  top: 3.5px;
+  bottom: 3.5px;
+  border-radius: var(--vira-radius-button);
+  background: var(--vira-active-thumb);
+  border: 1px solid var(--vira-brand-border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.09);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform var(--vira-motion-snappy), width var(--vira-motion-snappy), opacity var(--vira-motion-tactile);
+}
+
 .vira-tone-btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -310,20 +413,17 @@ button, input, select, textarea {
   font-weight: 500;
   color: var(--vira-web-text-secondary);
   cursor: pointer;
-  transition: all var(--vira-motion-snappy);
+  transition: color var(--vira-motion-snappy), background var(--vira-motion-tactile);
 }
 
 .vira-tone-btn:hover:not(.active) {
-  background: rgba(127, 127, 127, 0.06);
+  background: var(--vira-surface-hover);
   color: var(--vira-web-text-primary);
 }
 
 .vira-tone-btn.active {
-  background: var(--vira-active-thumb);
   color: var(--vira-web-text-primary);
   font-weight: 600;
-  border-color: rgba(13, 148, 136, 0.32);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.09);
 }
 
 .vira-keycap {
@@ -332,7 +432,7 @@ button, input, select, textarea {
   font-weight: 600;
   padding: 1px 5px;
   border-radius: var(--vira-radius-keycap);
-  background: rgba(127, 127, 127, 0.12);
+  background: var(--vira-control-track);
   border: 1px solid var(--vira-hairline-border);
   color: var(--vira-web-text-secondary);
 }
@@ -347,26 +447,127 @@ button, input, select, textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
-.vira-select {
-  appearance: auto;
-  padding: 4px 10px;
-  border-radius: var(--vira-radius-pill);
+.vira-dropdown.dimmed,
+.vira-chip.dimmed {
+  opacity: 0.6;
+}
+
+/* Custom Glass Dropdowns */
+.vira-dropdown {
+  position: relative;
+}
+
+.vira-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--vira-radius-button);
   background: var(--vira-control-track);
   border: 1px solid var(--vira-hairline-border);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--vira-web-text-primary);
   cursor: pointer;
-  outline: none;
+  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile), box-shadow var(--vira-motion-tactile);
 }
 
-.vira-select:hover {
+.vira-dropdown-trigger:hover {
+  background: var(--vira-active-thumb);
   border-color: var(--vira-input-hover-border);
 }
 
+.vira-dropdown.open .vira-dropdown-trigger {
+  background: var(--vira-active-thumb);
+  border-color: var(--vira-brand-primary);
+  box-shadow: 0 0 0 3px var(--vira-input-focus-ring);
+}
+
+.vira-dropdown-icon {
+  display: inline-flex;
+  color: var(--vira-brand-primary);
+}
+
+.vira-dropdown-chevron {
+  display: inline-flex;
+  color: var(--vira-web-text-secondary);
+  transition: transform var(--vira-motion-tactile), color var(--vira-motion-tactile);
+}
+
+.vira-dropdown.open .vira-dropdown-chevron {
+  transform: rotate(180deg);
+  color: var(--vira-brand-primary);
+}
+
+.vira-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  inset-inline-start: 0;
+  min-width: 175px;
+  padding: 5px;
+  border-radius: var(--vira-radius-card);
+  background: var(--vira-web-backdrop);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--vira-hairline-border);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24), inset 0 1px 0 var(--vira-top-highlight);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.98);
+  transition: opacity var(--vira-motion-tactile), transform var(--vira-motion-tactile);
+}
+
+.vira-dropdown.open .vira-dropdown-menu {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.vira-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: none;
+  border-radius: var(--vira-radius-row);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vira-web-text-primary);
+  cursor: pointer;
+  text-align: start;
+  transition: background var(--vira-motion-tactile), color var(--vira-motion-tactile);
+}
+
+.vira-dropdown-item:hover {
+  background: var(--vira-surface-hover);
+}
+
+.vira-dropdown-check {
+  display: inline-flex;
+  opacity: 0;
+  color: var(--vira-brand-primary);
+}
+
+.vira-dropdown-item.selected {
+  background: var(--vira-brand-tint);
+  color: var(--vira-brand-primary);
+  font-weight: 600;
+}
+
+.vira-dropdown-item.selected .vira-dropdown-check {
+  opacity: 1;
+}
+
+/* Quick Chips */
 .vira-chip {
   display: inline-flex;
   align-items: center;
@@ -379,23 +580,64 @@ button, input, select, textarea {
   font-weight: 500;
   color: var(--vira-web-text-secondary);
   cursor: pointer;
-  transition: all var(--vira-motion-tactile);
+  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile), color var(--vira-motion-tactile), transform var(--vira-motion-tactile);
+}
+
+.vira-chip:hover {
+  background: var(--vira-surface-hover);
+  color: var(--vira-web-text-primary);
+}
+
+.vira-chip:active {
+  transform: scale(0.965);
 }
 
 .vira-chip.active {
-  background: rgba(13, 148, 136, 0.14);
-  border-color: rgba(13, 148, 136, 0.45);
+  background: var(--vira-brand-tint);
+  border-color: var(--vira-brand-border);
   color: var(--vira-brand-primary);
   font-weight: 600;
 }
 
-/* Custom Prompt Bar */
+.vira-chip-check {
+  display: inline-flex;
+  align-items: center;
+}
+
+.vira-chip.normalize {
+  padding: 4px 8px;
+}
+
+.vira-no-ai-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--vira-radius-pill);
+  background: var(--vira-success-bg);
+  color: var(--vira-success-emerald);
+  transition: background var(--vira-motion-tactile), color var(--vira-motion-tactile);
+}
+
+.vira-chip.normalize.active {
+  background: var(--vira-success-bg);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--vira-success-emerald);
+  font-weight: 600;
+}
+
+.vira-chip.normalize.active .vira-no-ai-badge {
+  background: var(--vira-success-emerald);
+  color: #ffffff;
+}
+
+/* Custom Prompt Bar & Recent History */
 .vira-prompt-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 10px;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: var(--vira-radius-input);
   background: var(--vira-input-bg);
   border: 1px solid var(--vira-hairline-border);
   transition: border-color var(--vira-motion-tactile), box-shadow var(--vira-motion-tactile);
@@ -406,6 +648,16 @@ button, input, select, textarea {
   box-shadow: 0 0 0 3px var(--vira-input-focus-ring);
 }
 
+.vira-prompt-lead {
+  display: inline-flex;
+  color: var(--vira-web-text-secondary);
+  transition: color var(--vira-motion-tactile);
+}
+
+.vira-prompt-row:focus-within .vira-prompt-lead {
+  color: var(--vira-brand-primary);
+}
+
 .vira-prompt-input {
   flex: 1;
   border: none;
@@ -414,40 +666,220 @@ button, input, select, textarea {
   font-size: 12px;
   padding: 3px 2px;
   color: var(--vira-web-text-primary);
+  unicode-bidi: plaintext;
 }
 
 .vira-prompt-input::placeholder {
   color: var(--vira-web-text-secondary);
 }
 
-.vira-send-btn {
+.vira-history-wrap {
+  position: relative;
+}
+
+.vira-history-btn {
+  width: 24px;
+  height: 24px;
   border: none;
-  border-radius: 7px;
-  padding: 4px 9px;
-  font-size: 11px;
-  font-weight: 600;
+  border-radius: var(--vira-radius-pill);
+  background: var(--vira-control-track);
+  color: var(--vira-web-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--vira-motion-tactile), color var(--vira-motion-tactile);
+}
+
+.vira-history-btn:hover,
+.vira-history-wrap.open .vira-history-btn {
+  background: var(--vira-brand-tint);
+  color: var(--vira-brand-primary);
+}
+
+.vira-history-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  min-width: 230px;
+  max-width: 310px;
+  padding: 5px;
+  border-radius: var(--vira-radius-card);
+  background: var(--vira-web-backdrop);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--vira-hairline-border);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24), inset 0 1px 0 var(--vira-top-highlight);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 25;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px) scale(0.98);
+  transition: opacity var(--vira-motion-tactile), transform var(--vira-motion-tactile);
+}
+
+.vira-history-wrap.open .vira-history-menu {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.vira-history-item {
+  border: none;
+  border-radius: var(--vira-radius-row);
+  background: transparent;
+  padding: 6px 9px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--vira-web-text-primary);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background var(--vira-motion-tactile);
+}
+
+.vira-history-item:hover {
+  background: var(--vira-surface-hover);
+}
+
+.vira-history-item.destructive {
+  color: var(--vira-error-fg);
+}
+
+.vira-history-item.destructive:hover {
+  background: var(--vira-error-bg);
+}
+
+.vira-history-sep {
+  height: 1px;
+  background: var(--vira-hairline-border);
+  margin: 2px 4px;
+}
+
+.vira-send-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--vira-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--vira-brand-primary);
   color: #ffffff;
   cursor: pointer;
+  transition: opacity var(--vira-motion-tactile), transform var(--vira-motion-tactile);
+}
+
+.vira-send-btn:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .vira-send-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
+}
+
+.vira-active-prompt-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Editor Canvas */
 .vira-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 118px;
+  max-height: 225px;
+  border-radius: var(--vira-radius-panel);
+  background: transparent;
+  transition: box-shadow var(--vira-motion-smooth);
+}
+
+.vira-popover.overview-mode .vira-canvas {
+  min-height: 215px;
+  max-height: 325px;
+}
+
+.vira-canvas.streaming .vira-diff-card,
+.vira-canvas.streaming .vira-single-diff,
+.vira-canvas.streaming .vira-clean-textarea {
+  border-color: var(--vira-brand-primary);
+  box-shadow: 0 0 0 2px var(--vira-input-focus-ring);
+}
+
+.vira-overview-tri {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vira-space-sm);
+  min-height: 215px;
+  max-height: 300px;
+}
+
+.vira-overview-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--vira-space-sm);
   flex: 1;
-  min-height: 150px;
-  max-height: 260px;
-  overflow-y: auto;
-  padding: 12px 14px;
+  min-height: 112px;
+}
+
+.vira-card-box {
+  display: flex;
+  flex-direction: column;
   border-radius: var(--vira-radius-card);
   background: var(--vira-card-surface);
   border: 1px solid var(--vira-hairline-border);
-  font-size: 14px;
-  line-height: 1.8;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.vira-card-box.vira-card-accent {
+  background: var(--vira-canvas-surface);
+  border-color: var(--vira-brand-border);
+}
+
+.vira-diff-card {
+  background: var(--vira-canvas-surface);
+  min-height: 86px;
+  max-height: 126px;
+}
+
+.vira-card-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--vira-hairline-border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vira-web-text-secondary);
+}
+
+.vira-card-accent-title {
+  color: var(--vira-brand-primary);
+}
+
+.vira-word-count {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--vira-web-text-secondary);
+}
+
+.vira-card-body {
+  flex: 1;
+  min-height: 0;
+  padding: 9px 11px;
+  overflow-y: auto;
+  font-size: 13.5px;
+  line-height: 1.75;
   white-space: pre-wrap;
   word-break: break-word;
   direction: rtl;
@@ -455,40 +887,108 @@ button, input, select, textarea {
   unicode-bidi: plaintext;
 }
 
-.vira-overview-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.vira-section-label {
-  font-size: 10.5px;
-  font-weight: 700;
+.vira-readonly-text {
   color: var(--vira-web-text-secondary);
-  margin-bottom: 3px;
 }
 
-.vira-section-box {
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: var(--vira-control-track);
+.vira-editable-area {
+  width: 100%;
+  flex: 1;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  padding: 9px 11px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--vira-web-text-primary);
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+
+.vira-single-diff,
+.vira-clean-textarea {
+  min-height: 110px;
+  max-height: 185px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: var(--vira-radius-panel);
+  background: var(--vira-canvas-surface);
   border: 1px solid var(--vira-hairline-border);
+  font-size: 14px;
+  line-height: 1.78;
+  white-space: pre-wrap;
+  word-break: break-word;
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
 }
 
+.vira-canvas-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  min-height: 20px;
+}
+
+.vira-local-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--vira-radius-pill);
+  background: var(--vira-success-bg);
+  color: var(--vira-success-emerald);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.vira-diff-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.vira-count-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--vira-radius-pill);
+}
+
+.vira-count-pill.ins {
+  background: var(--vira-diff-insert-bg);
+  color: var(--vira-diff-insert-fg);
+}
+
+.vira-count-pill.del {
+  background: var(--vira-diff-delete-bg);
+  color: var(--vira-diff-delete-fg);
+}
+
+/* Word Diff Pills with Clear Adjacent Separation */
 .vira-diff-del {
   background: var(--vira-diff-delete-bg);
   color: var(--vira-diff-delete-fg);
   text-decoration: line-through;
   border-radius: 4px;
-  padding: 0 2px;
+  padding: 1px 4px;
 }
 
 .vira-diff-ins {
   background: var(--vira-diff-insert-bg);
   color: var(--vira-diff-insert-fg);
   border-radius: 4px;
-  padding: 0 2px;
+  padding: 1px 4px;
   font-weight: 600;
+}
+
+.vira-diff-del + .vira-diff-ins,
+.vira-diff-ins + .vira-diff-del {
+  margin-inline-start: 4px;
 }
 
 /* Banners */
@@ -496,42 +996,48 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 9px;
+  gap: var(--vira-space-sm);
+  padding: 7px 11px;
+  border-radius: var(--vira-radius-input);
   font-size: 11.5px;
   border: 1px solid var(--vira-hairline-border);
   background: var(--vira-control-track);
+  animation: viraFadeSlideDown var(--vira-motion-snappy);
 }
 
 .vira-banner.warning {
   border-color: rgba(217, 120, 5, 0.35);
   color: var(--vira-warning-amber);
-  background: rgba(245, 158, 11, 0.08);
+  background: var(--vira-warning-bg);
 }
 
 .vira-banner.error {
   border-color: rgba(220, 38, 38, 0.35);
-  color: var(--vira-diff-delete-fg);
-  background: var(--vira-diff-delete-bg);
+  color: var(--vira-error-fg);
+  background: var(--vira-error-bg);
 }
 
 .vira-link-btn {
   border: 1px solid var(--vira-hairline-border);
   background: var(--vira-active-thumb);
-  border-radius: 7px;
+  border-radius: var(--vira-radius-row);
   padding: 3px 9px;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color var(--vira-motion-tactile);
+}
+
+.vira-link-btn:hover {
+  border-color: var(--vira-input-hover-border);
 }
 
 /* Footer */
 .vira-footer {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--vira-space-sm);
 }
 
 .vira-status-text {
@@ -547,19 +1053,23 @@ button, input, select, textarea {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
+  padding: 6.5px 11px;
   border-radius: var(--vira-radius-button);
   border: 1px solid var(--vira-hairline-border);
   background: var(--vira-control-track);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--vira-motion-tactile);
+  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile), transform var(--vira-motion-tactile);
 }
 
 .vira-btn:hover:not(:disabled) {
   background: var(--vira-active-thumb);
   border-color: var(--vira-input-hover-border);
+}
+
+.vira-btn:active:not(:disabled) {
+  transform: scale(0.965);
 }
 
 .vira-btn:disabled {
@@ -569,7 +1079,7 @@ button, input, select, textarea {
 
 .vira-btn-primary {
   background: linear-gradient(135deg, var(--vira-brand-primary), var(--vira-brand-deep));
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.2);
   color: #ffffff;
   font-weight: 600;
   box-shadow: 0 3px 10px rgba(13, 148, 136, 0.25);
@@ -581,7 +1091,28 @@ button, input, select, textarea {
 }
 
 .vira-toast {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--vira-success-emerald);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vira-badge,
+  .vira-popover,
+  .vira-popover.vira-closing,
+  .vira-breakdown,
+  .vira-banner {
+    animation: none !important;
+  }
+
+  .vira-seg-thumb,
+  .vira-tone-thumb,
+  .vira-dropdown-menu,
+  .vira-dropdown-chevron,
+  .vira-history-menu,
+  .vira-btn,
+  .vira-chip,
+  .vira-pill-btn {
+    transition: none !important;
+  }
 }

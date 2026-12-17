@@ -1,0 +1,112 @@
+# ViraMatn Design Guideline — "Persian Editorial Glass"
+
+**Canonical Specification for macOS (SwiftUI + AppKit) & Chrome/Edge/Brave Extension (MV3)**
+
+ViraMatn is a Persian-first editorial writing tool. Its interface pairs native translucent glass depth with high-legibility Persian typography, strict RTL/BiDi isolation, and restrained, physical motion. Every visual primitive in `ViraMatn` (Swift) and `extension/` (CSS/DOM) must derive from [`shared/design-tokens.json`](shared/design-tokens.json) and follow this guideline.
+
+---
+
+## 1. Brand & Color Palette
+
+| Token | Light Mode | Dark Mode | Usage |
+| :--- | :--- | :--- | :--- |
+| `brandPrimary` | `#0D9488` | `#2DD4BF` | Primary CTAs, active indicators, focus rings, brand accents |
+| `brandDeep` | `#0F766E` | `#14B8A6` | Gradient end stops on primary buttons and `ViraMark` emblem |
+| `brandIndigo` | `#4F46E5` | `#818CF8` | Subtle ambient corner aura & streaming border accent |
+| `brandTint` | `rgba(13, 148, 136, 0.12)` | `rgba(45, 212, 191, 0.15)` | Selected chip/card/pill fills |
+| `brandBorder` | `rgba(13, 148, 136, 0.36)` | `rgba(45, 212, 191, 0.40)` | Selected state borders & active dock thumb outlines |
+| `successEmerald` / `successBackground` | `#059669` / `0.13` alpha | `#33D499` / `0.16` alpha | Connected status, cache hit badge, healthy normalizer |
+| `warningAmber` / `warningBackground` | `#D97805` / `0.11` alpha | `#FABF24` / `0.14` alpha | Fallback badge, budget warning, proofread guardrails |
+| `errorForeground` / `errorBackground` | `#B81F29` / `0.11` alpha | `#FF8A8A` / `0.18` alpha | Error banners, destructive row hover |
+
+### Surface Elevation Ladder (Light & Dark Contrast)
+
+1. **Window / Overlay Backdrop:**
+   - macOS: `NSVisualEffectView` (`.hudWindow` for floating panels, `.windowBackground` for Settings, `.sidebar` for Settings nav) + subtle `brandPrimary` (8%) / `brandIndigo` (3%) radial wash.
+   - Extension: `webBackdrop` (`rgba(248, 250, 252, 0.92)` light / `rgba(17, 22, 29, 0.92)` dark) with `backdrop-filter: blur(26px) saturate(170%)`.
+2. **Card Surface (`cardSurface`):** `rgba(255, 255, 255, 0.68)` light / `rgba(255, 255, 255, 0.065)` dark — Settings cards, Original text card, breakdown drawer.
+3. **Canvas Surface (`canvasSurface`):** `rgba(255, 255, 255, 0.78)` light / `rgba(14, 18, 24, 0.46)` dark — Primary editable output & Word Diff surfaces for maximum text legibility.
+4. **Control Track (`controlTrack`):** `rgba(15, 23, 42, 0.05)` light / `rgba(255, 255, 255, 0.065)` dark — Segmented control wells, tone dock track, secondary button fills.
+5. **Active Thumb (`activeThumb`):** `rgba(255, 255, 255, 0.98)` light / `rgba(255, 255, 255, 0.16)` dark — Selected segmented pill & active tone segment.
+6. **Input Surface (`inputBackground`):** `rgba(255, 255, 255, 0.90)` light / `rgba(0, 0, 0, 0.30)` dark — Prompt bar, API key input, Base URL & model fields.
+7. **Edges & Specular Highlight:** `hairlineBorder` (`rgba(15, 23, 42, 0.09)` light / `rgba(255, 255, 255, 0.12)` dark) + `topHighlight` (`rgba(255, 255, 255, 0.88)` light / `rgba(255, 255, 255, 0.16)` dark) on top edges of floating windows and cards.
+
+---
+
+## 2. Typography Scale
+
+- **Primary Persian & UI Font:** `Vazirmatn` (bundled OFL on macOS, fallback `Vazir`, `Geeza Pro`, `Tahoma`, `sans-serif`).
+- **Monospace / Technical Font:** `SF Mono` / system monospaced (`ui-monospace`, `Menlo`, `Consolas`, `monospace`) for model IDs, Base URLs, API keys, and shortcut keycaps.
+
+| Role | Size | Weight | Line Height | Usage |
+| :--- | :--- | :--- | :--- | :--- |
+| Display / Onboarding Title | `20px` | Bold (700) | `1.3` | Onboarding hero title |
+| Window / Tab Heading | `18px` | Bold (700) | `1.3` | Settings detail pane header |
+| Popover / Brand Heading | `14–15px` | Bold (700) | `1.35` | Editor popover & popup brand title |
+| Prose Canvas (Single / Overview) | `15px` / `14px` | Regular (400) | `1.65` (macOS) / `1.75` (web) | Persian editorial input, output & diff text |
+| Section / Card Title | `13.5px` | Semibold (600) | `1.4` | Settings card headers |
+| Controls & Body | `12–12.5px` | Medium (500) / Semibold (600) | `1.45` | Tone segments, dropdowns, buttons, inputs |
+| Micro / Status / Labels | `10.5–11.5px` | Medium (500) / Semibold (600) | `1.4` | Panel subheaders, status pills, chips |
+| Badge / Keycap | `9.5–10px` | Semibold (600) | `1.2` | `⌘1`–`⌘4`, `0 tokens`, `Cached`, `Fallback` |
+
+---
+
+## 3. Radii & Spacing Scale
+
+Ad-hoc radii (`8.5`, `9`, `9.5`) and arbitrary padding values are disallowed. Use only the canonical scale:
+
+### Radii (`ViraDesignRadii` / `--vira-radius-*`)
+- `window: 16px` — Floating popover & overlay outer container
+- `panel: 14px` — Single-panel editor canvas
+- `card: 12px` — `SettingsCard`, overview text cards, breakdown drawer
+- `dock: 11px` — Tone dock track, step indicator track
+- `input: 10px` — Prompt bar, text/secure fields, banners
+- `button: 8px` — Primary/secondary buttons, active dock segments, dropdown triggers
+- `row: 7px` — Menu/popover rows, inline list items
+- `keycap: 4.5px` — Keyboard shortcut badges (`⌘1`, `⌘↵`, `⌥1`)
+- `pill: 9999px` — Capsules, status pills, quick modifier chips, segmented controls
+
+### Spacing (`ViraDesignSpacing` / `--vira-space-*`)
+- `xxs: 2px` · `xs: 4px` · `sm: 8px` · `md: 12px` · `lg: 16px` · `xl: 24px`
+
+---
+
+## 4. Motion Choreography & Reduced Motion
+
+Motion must feel **fluid, physical, and restrained**—guiding spatial continuity without slowing rapid editing.
+
+| Token | Web Timing & Curve | SwiftUI Spring | Usage |
+| :--- | :--- | :--- | :--- |
+| `tactile` | `160ms cubic-bezier(0.22, 1, 0.36, 1)` | `response: 0.16, dampingFraction: 0.78` | Hover fills, button press (`scale(0.97)`), focus rings, chevron rotation |
+| `snappy` | `220ms cubic-bezier(0.22, 1, 0.36, 1)` | `response: 0.22, dampingFraction: 0.84` | Sliding segmented/tone thumbs, dropdown open/close, chip toggles |
+| `smooth` | `320ms cubic-bezier(0.22, 1, 0.36, 1)` | `response: 0.32, dampingFraction: 0.86` | Panel enter/exit, view-mode crossfades, banner enter/exit |
+
+- **Floating Panel Enter/Exit:** Enters over `220ms` with subtle `8px` vertical lift and `0.985 → 1.0` scale; exits over `140ms` fade-out.
+- **Non-Destructive Web Updates:** Never tear down and recreate the Shadow DOM popover during streaming or state updates; patch mutated nodes in place and throttle SSE canvas renders via `requestAnimationFrame`.
+- **Mandatory Reduced Motion:** Respect `accessibilityReduceMotion` (macOS) and `@media (prefers-reduced-motion: reduce)` (Extension). Collapse springs/durations to `nil` / `0ms` and replace the rotating `StreamingAuraBorder` with a static `brandPrimary` border.
+
+---
+
+## 5. RTL, BiDi & Diff Readability Rules
+
+1. **Embedded Latin Isolation:** Isolate URLs, emails, model names, and Latin phrases inside RTL prose using Unicode LRI/PDI (`\u{2066}...\u{2069}`).
+2. **Bilingual Provider Labels:** Wrap Latin brand names inside Persian strings with LRI/PDI so trailing parentheses never flip in RTL layouts (e.g., `\u{2066}Ollama\u{2069} (محلی / آفلاین)` and `سفارشی (سازگار با \u{2066}OpenAI\u{2069})`).
+3. **Numeral-Safe Separators:** Never use `•` adjacent to Persian digits (`۰–۹`), as it visually resembles Persian zero `۰`. Use `"، "` in Persian (`fa`) and `" · "` in English (`en`) inside `normalizerBadge`.
+4. **Word Diff Pill Separation:** Render deleted and inserted runs as rounded pills (`4px` radius). Whenever a delete segment immediately touches an insert segment (or vice versa), enforce a `4px` horizontal gap (`NSTextAttachment` spacer on macOS stripped on copy; `margin-inline` on Web) so Persian glyphs never collide.
+
+---
+
+## 6. Component Inventory & States
+
+| Component | macOS Primitive | Extension Primitive | Interactive States |
+| :--- | :--- | :--- | :--- |
+| Brand Mark | `ViraMark` | `.vira-mark` (SVG) | Static gradient badge (`20–46px`) |
+| Segmented Pill | `viewModeSegmentedPill` | `.vira-segmented` + `.vira-seg-thumb` | Default, Hover, Sliding Active Thumb |
+| Tone Dock | `controlsDock` | `.vira-tones` + `.vira-tone-thumb` | Default, Hover, Sliding Active Thumb, Dimmed (`proofreadOnly`) |
+| Glass Dropdown | `ViraDropdownSelect` | `.vira-dropdown` | Closed, Hover, Open (chevron 180° + menu), Option Selected |
+| Quick Chip | `QuickModifier` capsule | `.vira-chip` | Inactive, Hover, Active (`brandTint` + `brandBorder` + checkmark) |
+| Prompt Bar | `customPromptBar` | `.vira-prompt-row` | Idle, Focused (`brandPrimary` + `inputFocusRing`), Sending disabled |
+| Status Pill | `ViraStatusPill` | `.vira-pill` / `.vira-status-pill` | Neutral, Brand, Success, Warning, Diff Insert/Delete |
+| Banner | `ViraBanner` | `.vira-banner` | Info (`controlTrack`), Warning (`warningBackground`), Error (`errorBackground`) |
+| Card | `SettingsCard` | `.card` / `.vira-breakdown` | Static elevated glass container |
+| Primary / Secondary Button | `ViraPrimaryButtonStyle` / `ViraSecondaryButtonStyle` | `.vira-btn-primary` / `.vira-btn` | Default, Hover, Pressed (`scale 0.965–0.97`), Disabled (`0.45` opacity) |

@@ -11,6 +11,7 @@ import {
   diffText,
   isAcceptableProofread,
   isolateEmbeddedLTR,
+  normalizerBadge,
   normalizePersian,
   recommendedTemperature,
   tokenizeText,
@@ -155,4 +156,35 @@ test('Golden Prompts, OutputCleaner & ProofreadGuard cases match Swift behavior'
       assert.ok(!usr.includes(needle), `${c.name}: user unexpectedly contained "${needle}"`);
     }
   }
+});
+
+function estimateTokens(text: string): number {
+  let nonAscii = 0;
+  let ascii = 0;
+  for (const ch of text) {
+    if ((ch.codePointAt(0) ?? 0) <= 0x7f) ascii += 1;
+    else nonAscii += 1;
+  }
+  return Math.max(1, Math.ceil(nonAscii / 1.8 + ascii / 4.0));
+}
+
+test('Hybrid v3 system prompt stays under token budget and badge separators avoid bullets', () => {
+  const sys = buildSystemPrompt({
+    text: 'سلام وقت بخیر',
+    tone: 'formal',
+    pronoun: 'politeYou',
+    taarof: 'balanced',
+    modifiers: []
+  });
+  const tokens = estimateTokens(sys);
+  assert.ok(tokens < 550, `Expected compact prompt < 550 tokens, got ${tokens}`);
+
+  const stats = { zwnjFixes: 1, charFixes: 2, punctuationFixes: 4, digitFixes: 0 };
+  const faBadge = normalizerBadge(stats, 'fa');
+  assert.ok(faBadge.includes('، '));
+  assert.ok(!faBadge.includes('•'));
+
+  const enBadge = normalizerBadge(stats, 'en');
+  assert.ok(enBadge.includes(' · '));
+  assert.ok(!enBadge.includes('•'));
 });

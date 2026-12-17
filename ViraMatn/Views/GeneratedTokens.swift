@@ -32,11 +32,29 @@ public enum ViraDesignTokens {
 
     public static let brandIndigo = Color(nsColor: brandIndigoNS)
 
+    public static let brandTintNS = NSColor(name: "ViraBrandTint") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.176, green: 0.831, blue: 0.749, alpha: 0.15)
+            : NSColor(calibratedRed: 0.051, green: 0.58, blue: 0.533, alpha: 0.12)
+    }
+
+    public static let brandTint = Color(nsColor: brandTintNS)
+
+    public static let brandBorderNS = NSColor(name: "ViraBrandBorder") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.176, green: 0.831, blue: 0.749, alpha: 0.4)
+            : NSColor(calibratedRed: 0.051, green: 0.58, blue: 0.533, alpha: 0.36)
+    }
+
+    public static let brandBorder = Color(nsColor: brandBorderNS)
+
     public static let canvasSurfaceNS = NSColor(name: "ViraCanvasSurface") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor.black.withAlphaComponent(0.24)
-            : NSColor.white.withAlphaComponent(0.68)
+            ? NSColor(calibratedRed: 0.055, green: 0.071, blue: 0.094, alpha: 0.46)
+            : NSColor.white.withAlphaComponent(0.78)
     }
 
     public static let canvasSurface = Color(nsColor: canvasSurfaceNS)
@@ -44,8 +62,8 @@ public enum ViraDesignTokens {
     public static let controlTrackNS = NSColor(name: "ViraControlTrack") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor.white.withAlphaComponent(0.06)
-            : NSColor.black.withAlphaComponent(0.045)
+            ? NSColor.white.withAlphaComponent(0.065)
+            : NSColor(calibratedRed: 0.059, green: 0.09, blue: 0.165, alpha: 0.05)
     }
 
     public static let controlTrack = Color(nsColor: controlTrackNS)
@@ -53,8 +71,8 @@ public enum ViraDesignTokens {
     public static let cardSurfaceNS = NSColor(name: "ViraCardSurface") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor.white.withAlphaComponent(0.055)
-            : NSColor.white.withAlphaComponent(0.6)
+            ? NSColor.white.withAlphaComponent(0.065)
+            : NSColor.white.withAlphaComponent(0.68)
     }
 
     public static let cardSurface = Color(nsColor: cardSurfaceNS)
@@ -62,17 +80,26 @@ public enum ViraDesignTokens {
     public static let activeThumbNS = NSColor(name: "ViraActiveThumb") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor.white.withAlphaComponent(0.14)
-            : NSColor.white.withAlphaComponent(0.95)
+            ? NSColor.white.withAlphaComponent(0.16)
+            : NSColor.white.withAlphaComponent(0.98)
     }
 
     public static let activeThumb = Color(nsColor: activeThumbNS)
 
+    public static let surfaceHoverNS = NSColor(name: "ViraSurfaceHover") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor.white.withAlphaComponent(0.09)
+            : NSColor(calibratedRed: 0.059, green: 0.09, blue: 0.165, alpha: 0.06)
+    }
+
+    public static let surfaceHover = Color(nsColor: surfaceHoverNS)
+
     public static let hairlineBorderNS = NSColor(name: "ViraHairlineBorder") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor.white.withAlphaComponent(0.11)
-            : NSColor.black.withAlphaComponent(0.08)
+            ? NSColor.white.withAlphaComponent(0.12)
+            : NSColor(calibratedRed: 0.059, green: 0.09, blue: 0.165, alpha: 0.09)
     }
 
     public static let hairlineBorder = Color(nsColor: hairlineBorderNS)
@@ -80,8 +107,8 @@ public enum ViraDesignTokens {
     public static let inputBackgroundNS = NSColor(name: "ViraInputBackground") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor.black.withAlphaComponent(0.28)
-            : NSColor.white.withAlphaComponent(0.86)
+            ? NSColor.black.withAlphaComponent(0.3)
+            : NSColor.white.withAlphaComponent(0.9)
     }
 
     public static let inputBackground = Color(nsColor: inputBackgroundNS)
@@ -89,8 +116,8 @@ public enum ViraDesignTokens {
     public static let inputHoverBorderNS = NSColor(name: "ViraInputHoverBorder") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor.white.withAlphaComponent(0.22)
-            : NSColor.black.withAlphaComponent(0.18)
+            ? NSColor.white.withAlphaComponent(0.24)
+            : NSColor(calibratedRed: 0.059, green: 0.09, blue: 0.165, alpha: 0.18)
     }
 
     public static let inputHoverBorder = Color(nsColor: inputHoverBorderNS)
@@ -98,8 +125,8 @@ public enum ViraDesignTokens {
     public static let inputFocusRingNS = NSColor(name: "ViraInputFocusRing") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor(calibratedRed: 0.176, green: 0.831, blue: 0.749, alpha: 0.25)
-            : NSColor(calibratedRed: 0.051, green: 0.58, blue: 0.533, alpha: 0.18)
+            ? NSColor(calibratedRed: 0.176, green: 0.831, blue: 0.749, alpha: 0.26)
+            : NSColor(calibratedRed: 0.051, green: 0.58, blue: 0.533, alpha: 0.2)
     }
 
     public static let inputFocusRing = Color(nsColor: inputFocusRingNS)
@@ -108,7 +135,7 @@ public enum ViraDesignTokens {
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
             ? NSColor.white.withAlphaComponent(0.16)
-            : NSColor.white.withAlphaComponent(0.85)
+            : NSColor.white.withAlphaComponent(0.88)
     }
 
     public static let topHighlight = Color(nsColor: topHighlightNS)
@@ -158,6 +185,15 @@ public enum ViraDesignTokens {
 
     public static let successEmerald = Color(nsColor: successEmeraldNS)
 
+    public static let successBackgroundNS = NSColor(name: "ViraSuccessBackground") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.2, green: 0.83, blue: 0.6, alpha: 0.16)
+            : NSColor(calibratedRed: 0.02, green: 0.59, blue: 0.41, alpha: 0.13)
+    }
+
+    public static let successBackground = Color(nsColor: successBackgroundNS)
+
     public static let warningAmberNS = NSColor(name: "ViraWarningAmber") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
@@ -167,11 +203,38 @@ public enum ViraDesignTokens {
 
     public static let warningAmber = Color(nsColor: warningAmberNS)
 
+    public static let warningBackgroundNS = NSColor(name: "ViraWarningBackground") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.98, green: 0.75, blue: 0.14, alpha: 0.14)
+            : NSColor(calibratedRed: 0.85, green: 0.47, blue: 0.02, alpha: 0.11)
+    }
+
+    public static let warningBackground = Color(nsColor: warningBackgroundNS)
+
+    public static let errorForegroundNS = NSColor(name: "ViraErrorForeground") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 1.0, green: 0.54, blue: 0.54, alpha: 1.0)
+            : NSColor(calibratedRed: 0.72, green: 0.12, blue: 0.16, alpha: 1.0)
+    }
+
+    public static let errorForeground = Color(nsColor: errorForegroundNS)
+
+    public static let errorBackgroundNS = NSColor(name: "ViraErrorBackground") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 1.0, green: 0.27, blue: 0.23, alpha: 0.18)
+            : NSColor(calibratedRed: 0.86, green: 0.15, blue: 0.15, alpha: 0.11)
+    }
+
+    public static let errorBackground = Color(nsColor: errorBackgroundNS)
+
     public static let webBackdropNS = NSColor(name: "ViraWebBackdrop") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor(calibratedRed: 0.09, green: 0.11, blue: 0.14, alpha: 0.88)
-            : NSColor(calibratedRed: 0.97, green: 0.98, blue: 0.99, alpha: 0.88)
+            ? NSColor(calibratedRed: 0.067, green: 0.086, blue: 0.114, alpha: 0.92)
+            : NSColor(calibratedRed: 0.973, green: 0.98, blue: 0.988, alpha: 0.92)
     }
 
     public static let webBackdrop = Color(nsColor: webBackdropNS)
@@ -179,8 +242,8 @@ public enum ViraDesignTokens {
     public static let webTextPrimaryNS = NSColor(name: "ViraWebTextPrimary") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor(calibratedRed: 0.96, green: 0.97, blue: 0.98, alpha: 0.95)
-            : NSColor(calibratedRed: 0.07, green: 0.09, blue: 0.12, alpha: 0.96)
+            ? NSColor(calibratedRed: 0.96, green: 0.97, blue: 0.98, alpha: 0.96)
+            : NSColor(calibratedRed: 0.059, green: 0.09, blue: 0.165, alpha: 0.96)
     }
 
     public static let webTextPrimary = Color(nsColor: webTextPrimaryNS)
@@ -188,8 +251,8 @@ public enum ViraDesignTokens {
     public static let webTextSecondaryNS = NSColor(name: "ViraWebTextSecondary") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark
-            ? NSColor(calibratedRed: 0.7, green: 0.75, blue: 0.82, alpha: 0.82)
-            : NSColor(calibratedRed: 0.28, green: 0.33, blue: 0.4, alpha: 0.82)
+            ? NSColor(calibratedRed: 0.7, green: 0.75, blue: 0.82, alpha: 0.84)
+            : NSColor(calibratedRed: 0.28, green: 0.33, blue: 0.41, alpha: 0.86)
     }
 
     public static let webTextSecondary = Color(nsColor: webTextSecondaryNS)
@@ -198,9 +261,33 @@ public enum ViraDesignTokens {
 
 public enum ViraDesignRadii {
     public static let window: CGFloat = 16.0
-    public static let dock: CGFloat = 11.0
+    public static let panel: CGFloat = 14.0
     public static let card: CGFloat = 12.0
+    public static let dock: CGFloat = 11.0
+    public static let input: CGFloat = 10.0
     public static let button: CGFloat = 8.0
+    public static let row: CGFloat = 7.0
     public static let keycap: CGFloat = 4.5
     public static let pill: CGFloat = 9999.0
+}
+
+public enum ViraDesignSpacing {
+    public static let xxs: CGFloat = 2.0
+    public static let xs: CGFloat = 4.0
+    public static let sm: CGFloat = 8.0
+    public static let md: CGFloat = 12.0
+    public static let lg: CGFloat = 16.0
+    public static let xl: CGFloat = 24.0
+}
+
+public enum ViraDesignMotion {
+    public static let snappyMs: Double = 220.0
+    public static let smoothMs: Double = 320.0
+    public static let tactileMs: Double = 160.0
+    public static let snappyResponse: Double = 0.22
+    public static let snappyDamping: Double = 0.84
+    public static let smoothResponse: Double = 0.32
+    public static let smoothDamping: Double = 0.86
+    public static let tactileResponse: Double = 0.16
+    public static let tactileDamping: Double = 0.78
 }

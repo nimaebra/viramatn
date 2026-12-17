@@ -81,7 +81,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
   - **4 Tones:** Colloquial (`⌘1`), Friendly (`⌘2`), Formal (`⌘3`), Administrative (`⌘4`).
   - **Pronoun Level:** `تو` (Informal) / `شما` (Polite) / `محترمانه — بفرمایید` (Respectful).
   - **Ta'arof Level:** Simple & Direct / Balanced / Polite & Ceremonial.
-  - **Quick Chips:** *Proofread Only* (strict guardrail against rewrites), *Shorter*, *Natural Flow* (fixes translationese).
+  - **Quick Chips:** *Proofread Only* (strict guardrail against rewrites), *Shorter*, *Natural Flow* (fixes translationese), plus a persistent **Normalize Only (`No AI`)** toggle for instant zero-token offline runs.
   - **Custom Prompt & Scratchpad (`⌘L`):** Run arbitrary follow-up instructions or draft brand-new Persian text from scratch when nothing is selected, with `↑`/`↓` prompt history.
 - **🔀 Word-Level RTL + BiDi Diff Preview:**
   - Myers token diff rendered natively in AppKit `NSTextView` with Unicode BiDi isolation (`\u{2066}...\u{2069}`) so inline English phrases, URLs, and code never jump around.
@@ -141,7 +141,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
 
 ### Option 1: macOS App (Recommended — Universal Binary)
 
-1. Download **`ViraMatn-1.0.0-macOS.dmg`** (or `.zip`) from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest).
+1. Download **`ViraMatn-1.1.0-macOS.dmg`** (or `.zip`) from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest).
 2. Open the `.dmg` and drag **ViraMatn.app** into **Applications**.
 3. **First Launch (Gatekeeper Notice):** Because ViraMatn is open-source and ad-hoc signed without a paid Apple Developer ID certificate, macOS may show *"ViraMatn cannot be opened because it is from an unidentified developer."*
    - **GUI method:** Right-click **ViraMatn.app** in Applications → click **Open** → click **Open**.
@@ -155,7 +155,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
 
 ### <a id="chrome-extension"></a>Option 2: Chrome / Edge / Brave Extension (macOS, Windows & Linux)
 
-1. Download **`ViraMatn-Extension-1.0.0.zip`** from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest) and unzip it (or build locally with `node scripts/build-extension.mjs`).
+1. Download **`ViraMatn-Extension-1.1.0.zip`** from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest) and unzip it (or build locally with `node scripts/build-extension.mjs`).
 2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the extracted folder (or `extension/dist/`).
@@ -215,7 +215,7 @@ ViraMatn sends requests directly from your device to your chosen provider—neve
 | <kbd>Enter</kbd> / <kbd>⌘</kbd> <kbd>Enter</kbd> | Replace text in place and restore previous clipboard |
 | <kbd>⌘</kbd> <kbd>C</kbd> | Copy refined text to clipboard |
 | <kbd>⌘</kbd> <kbd>R</kbd> | Regenerate AI refinement |
-| <kbd>⌘</kbd> <kbd>D</kbd> | Toggle between **Diff** (`تغییرات`) and **Clean Preview** (`نتیجه نهایی`) |
+| <kbd>⌘</kbd> <kbd>D</kbd> | Cycle between **Diff** (`تغییرات`), **Clean Preview** (`نهایی`), and **All** (`کامل`) |
 | <kbd>⌘</kbd> <kbd>1</kbd> – <kbd>⌘</kbd> <kbd>4</kbd> | Switch tone (`محاوره‌ای` / `صمیمی` / `رسمی` / `اداری`) |
 | <kbd>⌘</kbd> <kbd>L</kbd> | Focus custom instruction / Scratchpad bar (<kbd>↑</kbd> <kbd>↓</kbd> recalls history) |
 | <kbd>Esc</kbd> | Dismiss floating panel |
@@ -242,7 +242,7 @@ flowchart LR
 
 ## 🗺️ Roadmap
 
-- **v1.0.0 (Current):** Native universal **macOS 14+** app + **Chrome/Edge/Brave MV3 Extension** + automated GitHub Releases & in-app update checker.
+- **v1.1.0 (Current):** Unified *Persian Editorial Glass* design system (`DESIGN.md`), token-efficient hybrid `v3` system prompts, compact changes-first popover & persistent `Normalize Only (No AI)` mode, upgraded offline `PersianNormalizer` & Slack capture handling, and incremental Chrome extension overlay.
 - **v1.x+ (Planned):** Chrome Web Store & Homebrew Cask distribution, expanded Persian compound lexicon, and Windows/Linux desktop clients powered by `@viramatn/core`.
 
 ---

@@ -77,11 +77,14 @@ public enum ViraColors {
     public static let brandPrimary: Color = ViraDesignTokens.brandPrimary
     public static let brandDeep: Color = ViraDesignTokens.brandDeep
     public static let brandIndigo: Color = ViraDesignTokens.brandIndigo
+    public static let brandTint: Color = ViraDesignTokens.brandTint
+    public static let brandBorder: Color = ViraDesignTokens.brandBorder
 
     public static let canvasSurface: Color = ViraDesignTokens.canvasSurface
     public static let controlTrack: Color = ViraDesignTokens.controlTrack
     public static let cardSurface: Color = ViraDesignTokens.cardSurface
     public static let activeThumb: Color = ViraDesignTokens.activeThumb
+    public static let surfaceHover: Color = ViraDesignTokens.surfaceHover
     public static let hairlineBorder: Color = ViraDesignTokens.hairlineBorder
     public static let inputBackground: Color = ViraDesignTokens.inputBackground
     public static let inputHoverBorder: Color = ViraDesignTokens.inputHoverBorder
@@ -95,15 +98,28 @@ public enum ViraColors {
     public static let diffInsertForeground: NSColor = ViraDesignTokens.diffInsertForegroundNS
 
     public static let successEmerald: Color = ViraDesignTokens.successEmerald
+    public static let successBackground: Color = ViraDesignTokens.successBackground
     public static let warningAmber: Color = ViraDesignTokens.warningAmber
+    public static let warningBackground: Color = ViraDesignTokens.warningBackground
+    public static let errorForeground: Color = ViraDesignTokens.errorForeground
+    public static let errorBackground: Color = ViraDesignTokens.errorBackground
 }
 
 // MARK: - Motion Tokens
 
 public enum ViraMotion {
-    public static let snappySpring = Animation.spring(response: 0.24, dampingFraction: 0.82)
-    public static let smoothSpring = Animation.spring(response: 0.34, dampingFraction: 0.84)
-    public static let tactilePress = Animation.spring(response: 0.18, dampingFraction: 0.72)
+    public static let snappySpring = Animation.spring(
+        response: ViraDesignMotion.snappyResponse,
+        dampingFraction: ViraDesignMotion.snappyDamping
+    )
+    public static let smoothSpring = Animation.spring(
+        response: ViraDesignMotion.smoothResponse,
+        dampingFraction: ViraDesignMotion.smoothDamping
+    )
+    public static let tactilePress = Animation.spring(
+        response: ViraDesignMotion.tactileResponse,
+        dampingFraction: ViraDesignMotion.tactileDamping
+    )
 }
 
 // MARK: - Visual Effects & Glass Window Backdrop
@@ -227,12 +243,12 @@ public struct ViraKeycap: View {
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
             .background(
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                    .fill(prominent ? Color.white.opacity(0.22) : Color.primary.opacity(0.07))
+                RoundedRectangle(cornerRadius: ViraDesignRadii.keycap, style: .continuous)
+                    .fill(prominent ? Color.white.opacity(0.22) : ViraColors.controlTrack)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                    .strokeBorder(prominent ? Color.white.opacity(0.18) : Color.primary.opacity(0.08), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.keycap, style: .continuous)
+                    .strokeBorder(prominent ? Color.white.opacity(0.18) : ViraColors.hairlineBorder, lineWidth: 0.5)
             )
     }
 }
@@ -259,7 +275,7 @@ public struct ViraHoverSurfaceModifier: ViewModifier {
     public let cornerRadius: CGFloat
     public let hoverFill: Color
 
-    public init(cornerRadius: CGFloat = 8, hoverFill: Color = Color.primary.opacity(0.07)) {
+    public init(cornerRadius: CGFloat = ViraDesignRadii.button, hoverFill: Color = ViraColors.surfaceHover) {
         self.cornerRadius = cornerRadius
         self.hoverFill = hoverFill
     }
@@ -283,7 +299,7 @@ public struct ViraHoverSurfaceModifier: ViewModifier {
 }
 
 extension View {
-    public func viraHoverSurface(cornerRadius: CGFloat = 8, hoverFill: Color = Color.primary.opacity(0.07)) -> some View {
+    public func viraHoverSurface(cornerRadius: CGFloat = ViraDesignRadii.button, hoverFill: Color = ViraColors.surfaceHover) -> some View {
         modifier(ViraHoverSurfaceModifier(cornerRadius: cornerRadius, hoverFill: hoverFill))
     }
 }
@@ -303,7 +319,7 @@ public struct ViraPrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                     .fill(
                         LinearGradient(
                             colors: [
@@ -322,7 +338,7 @@ public struct ViraPrimaryButtonStyle: ButtonStyle {
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
             )
             .opacity(isEnabled ? 1.0 : 0.45)
@@ -356,16 +372,21 @@ public struct ViraSecondaryButtonStyle: ButtonStyle {
             .padding(.horizontal, quiet ? 10 : 11)
             .padding(.vertical, 6.5)
             .background(
-                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                     .fill(
                         quiet
-                            ? (hover.isHovered ? Color.primary.opacity(0.06) : Color.clear)
-                            : (hover.isHovered ? Color.primary.opacity(0.10) : ViraColors.controlTrack)
+                            ? (hover.isHovered ? ViraColors.surfaceHover : Color.clear)
+                            : (hover.isHovered ? ViraColors.activeThumb : ViraColors.controlTrack)
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                    .strokeBorder(quiet ? Color.clear : ViraColors.hairlineBorder, lineWidth: 0.8)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
+                    .strokeBorder(
+                        quiet
+                            ? Color.clear
+                            : (hover.isHovered ? ViraColors.inputHoverBorder : ViraColors.hairlineBorder),
+                        lineWidth: 0.85
+                    )
             )
             .opacity(isEnabled ? 1.0 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.965 : 1.0)
@@ -423,7 +444,7 @@ public struct StreamingAuraBorder: View {
     public let cornerRadius: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(isActive: Bool, cornerRadius: CGFloat = 14) {
+    public init(isActive: Bool, cornerRadius: CGFloat = ViraDesignRadii.panel) {
         self.isActive = isActive
         self.cornerRadius = cornerRadius
     }
@@ -479,18 +500,25 @@ public struct SettingsCard<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: ViraDesignSpacing.md) {
             content
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.card, style: .continuous)
                 .fill(ViraColors.cardSurface)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.9)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.card, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [ViraColors.topHighlight.opacity(0.65), ViraColors.hairlineBorder],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.9
+                )
         )
     }
 }
@@ -827,11 +855,11 @@ public struct ViraTextField: View {
         .padding(.horizontal, 10.5)
         .padding(.vertical, 7.5)
         .background(
-            RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .fill(ViraColors.inputBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .strokeBorder(
                     isFocused
                         ? ViraColors.brandPrimary.opacity(0.85)
@@ -952,11 +980,11 @@ public struct ViraSecureField: View {
         .padding(.horizontal, 10.5)
         .padding(.vertical, 7.5)
         .background(
-            RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .fill(ViraColors.inputBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .strokeBorder(
                     isFocused
                         ? ViraColors.brandPrimary.opacity(0.85)
@@ -1010,11 +1038,11 @@ private struct ViraSelectOptionRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6.5)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.row, style: .continuous)
                     .fill(
                         isSelected
-                            ? ViraColors.brandPrimary.opacity(0.13)
-                            : (hover.isHovered ? Color.primary.opacity(0.07) : Color.clear)
+                            ? ViraColors.brandTint
+                            : (hover.isHovered ? ViraColors.surfaceHover : Color.clear)
                     )
             )
             .contentShape(Rectangle())
@@ -1041,6 +1069,7 @@ public struct ViraDropdownSelect<Option: Hashable>: View {
     public let options: [Option]
     @Binding public var selection: Option
     public let title: (Option) -> String
+    public let triggerTitle: ((Option) -> String)?
     public let leadingIcon: String?
     public let style: Style
     public let isMonospace: Bool
@@ -1058,6 +1087,7 @@ public struct ViraDropdownSelect<Option: Hashable>: View {
         style: Style = .standard,
         isMonospace: Bool = false,
         badgeDotColor: ((Option) -> Color?)? = nil,
+        triggerTitle: ((Option) -> String)? = nil,
         title: @escaping (Option) -> String
     ) {
         self.options = options
@@ -1066,11 +1096,12 @@ public struct ViraDropdownSelect<Option: Hashable>: View {
         self.style = style
         self.isMonospace = isMonospace
         self.badgeDotColor = badgeDotColor
+        self.triggerTitle = triggerTitle
         self.title = title
     }
 
     private var cornerRadius: CGFloat {
-        style == .capsuleCompact ? 8 : 8.5
+        ViraDesignRadii.button
     }
 
     public var body: some View {
@@ -1091,7 +1122,7 @@ public struct ViraDropdownSelect<Option: Hashable>: View {
                         .frame(width: 6.5, height: 6.5)
                 }
 
-                Text(title(selection))
+                Text((triggerTitle ?? title)(selection))
                     .font(
                         isMonospace
                             ? ViraFont.mono(size: style == .capsuleCompact ? 11 : 11.5)
@@ -1226,10 +1257,10 @@ public struct ViraActionPopoverRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.row, style: .continuous)
                     .fill(
                         hover.isHovered
-                            ? (isDestructive ? Color.red.opacity(0.10) : Color.primary.opacity(0.07))
+                            ? (isDestructive ? ViraColors.errorBackground : ViraColors.surfaceHover)
                             : Color.clear
                     )
             )
@@ -1275,5 +1306,144 @@ public struct ViraUsageBar: View {
             }
         }
         .frame(height: 7)
+    }
+}
+
+// MARK: - Unified Status Pill & Banner
+
+public struct ViraStatusPill: View {
+    public enum Tone {
+        case neutral
+        case brand
+        case success
+        case warning
+        case diffInsert
+        case diffDelete
+    }
+
+    public let text: String
+    public let tone: Tone
+    public let prominent: Bool
+
+    public init(_ text: String, tone: Tone = .neutral, prominent: Bool = false) {
+        self.text = text
+        self.tone = tone
+        self.prominent = prominent
+    }
+
+    private var foreground: Color {
+        switch tone {
+        case .neutral: Color.secondary
+        case .brand: ViraColors.brandPrimary
+        case .success: ViraColors.successEmerald
+        case .warning: ViraColors.warningAmber
+        case .diffInsert: Color(nsColor: ViraColors.diffInsertForeground)
+        case .diffDelete: Color(nsColor: ViraColors.diffDeleteForeground)
+        }
+    }
+
+    private var background: Color {
+        switch tone {
+        case .neutral: ViraColors.controlTrack
+        case .brand: ViraColors.brandTint
+        case .success: ViraColors.successBackground
+        case .warning: ViraColors.warningBackground
+        case .diffInsert: Color(nsColor: ViraColors.diffInsertBackground)
+        case .diffDelete: Color(nsColor: ViraColors.diffDeleteBackground)
+        }
+    }
+
+    public var body: some View {
+        Text(text)
+            .font(ViraFont.ui(size: prominent ? 10.5 : 9.5, weight: tone == .neutral ? .medium : .semibold))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 6.5)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(background))
+            .contentTransition(.numericText())
+    }
+}
+
+public struct ViraBanner<Trailing: View>: View {
+    public enum Tone {
+        case info
+        case warning
+        case error
+    }
+
+    public let tone: Tone
+    public let icon: String
+    public let message: String
+    private let trailing: Trailing
+
+    public init(
+        tone: Tone = .info,
+        icon: String,
+        message: String,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.tone = tone
+        self.icon = icon
+        self.message = message
+        self.trailing = trailing()
+    }
+
+    private var iconColor: Color {
+        switch tone {
+        case .info: ViraColors.brandPrimary
+        case .warning: ViraColors.warningAmber
+        case .error: ViraColors.errorForeground
+        }
+    }
+
+    private var textColor: Color {
+        switch tone {
+        case .info: Color.secondary
+        case .warning, .error: Color.primary
+        }
+    }
+
+    private var fillColor: Color {
+        switch tone {
+        case .info: ViraColors.controlTrack
+        case .warning: ViraColors.warningBackground
+        case .error: ViraColors.errorBackground
+        }
+    }
+
+    private var borderColor: Color {
+        switch tone {
+        case .info: ViraColors.hairlineBorder
+        case .warning: ViraColors.warningAmber.opacity(0.32)
+        case .error: ViraColors.errorForeground.opacity(0.32)
+        }
+    }
+
+    public var body: some View {
+        HStack(spacing: ViraDesignSpacing.sm) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(iconColor)
+
+            Text(message)
+                .font(ViraFont.ui(size: 11.5))
+                .foregroundStyle(textColor)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: ViraDesignSpacing.xs)
+
+            trailing
+        }
+        .padding(.horizontal, ViraDesignSpacing.md)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
+                .fill(fillColor)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
+                .strokeBorder(borderColor, lineWidth: 0.85)
+        )
     }
 }

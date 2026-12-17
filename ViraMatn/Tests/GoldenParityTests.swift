@@ -4,14 +4,17 @@ import Testing
 
 @Suite("Shared Golden Parity Tests")
 struct GoldenParityTests {
-    private static func goldenDir() -> URL {
-        // ViraMatn/Tests/GoldenParityTests.swift -> repo root -> shared/golden-tests
+    private static func sharedDir() -> URL {
+        // ViraMatn/Tests/GoldenParityTests.swift -> repo root -> shared
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("shared", isDirectory: true)
-            .appendingPathComponent("golden-tests", isDirectory: true)
+    }
+
+    private static func goldenDir() -> URL {
+        sharedDir().appendingPathComponent("golden-tests", isDirectory: true)
     }
 
     private static func loadJSON<T: Decodable>(_ filename: String, as type: T.Type) throws -> T {
@@ -218,5 +221,52 @@ struct GoldenParityTests {
                 #expect(!usr.contains(needle), "\(c.name): user unexpectedly contained \(needle)")
             }
         }
+    }
+
+    // MARK: - Provider & Badge Parity
+
+    struct ProvidersFixture: Decodable {
+        struct ProviderDTO: Decodable {
+            let id: String
+            let displayNameEn: String
+            let displayNameFa: String
+            let defaultBaseURL: String
+            let defaultModel: String
+            let recommendedModels: [String]
+            let requiresAPIKey: Bool
+            let supportsCustomBaseURL: Bool
+        }
+        let providers: [ProviderDTO]
+    }
+
+    @Test("Provider defaults and BiDi labels match shared providers.json")
+    func providerParity() throws {
+        let url = Self.sharedDir().appendingPathComponent("providers.json")
+        let data = try Data(contentsOf: url)
+        let fixture = try JSONDecoder().decode(ProvidersFixture.self, from: data)
+
+        #expect(fixture.providers.count == LLMProviderKind.allCases.count)
+        for dto in fixture.providers {
+            let kind = try #require(LLMProviderKind(rawValue: dto.id))
+            #expect(kind.defaultBaseURL == dto.defaultBaseURL)
+            #expect(kind.defaultModel == dto.defaultModel)
+            #expect(kind.recommendedModels == dto.recommendedModels)
+            #expect(kind.requiresAPIKey == dto.requiresAPIKey)
+            #expect(kind.supportsCustomBaseURL == dto.supportsCustomBaseURL)
+            #expect(kind.localizedName(for: .persian) == dto.displayNameFa)
+            #expect(kind.localizedName(for: .english) == dto.displayNameEn)
+        }
+    }
+
+    @Test("Normalizer badge avoids bullet glyph near Persian digits")
+    func normalizerBadgeSeparators() {
+        let stats = NormalizerStats(zwnjFixes: 1, charFixes: 2, punctuationFixes: 4, digitFixes: 0)
+        let faBadge = L10n.normalizerBadge(stats: stats, lang: .persian)
+        #expect(faBadge.contains("، "))
+        #expect(!faBadge.contains("•"))
+
+        let enBadge = L10n.normalizerBadge(stats: stats, lang: .english)
+        #expect(enBadge.contains(" · "))
+        #expect(!enBadge.contains("•"))
     }
 }

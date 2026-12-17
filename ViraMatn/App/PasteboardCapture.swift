@@ -85,9 +85,13 @@ public final class PasteboardCaptureService {
 
         let anchorRect = focusedElement.flatMap { selectionBounds(for: $0) ?? elementFrame(for: $0) }
 
-        // Tier 1: Direct Accessibility read (instant, zero clipboard flicker)
-        if let focusedElement,
-           let directText = extractSelectedText(from: focusedElement),
+        let directText = focusedElement.flatMap {
+            AccessibilityText.selection($0, bundleIdentifier: frontmost?.bundleIdentifier)
+        }
+        // Prefer Slack’s plain-text copy for an explicitly requested selection.
+        let preferCopy = TextCapturePolicy.prefersEditorOrder(bundleIdentifier: frontmost?.bundleIdentifier)
+            && directText.map(PersianNormalizer.containsPersian) == true
+        if let directText, !preferCopy,
            !directText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return CaptureResult(
                 text: directText,
@@ -98,7 +102,57 @@ public final class PasteboardCaptureService {
             )
         }
 
-        // Tier 2: Smart clipboard fallback for Electron/canvas editors (Google Docs, etc.)
+        var captured = await copySelection()
+        if preferCopy, let directText {
+            captured = TextCapturePolicy.reconcile(direct: directText, editor: captured)
+        }
+        return CaptureResult(
+            text: captured,
+            sourceApp: frontmost,
+            focusedElement: focusedElement,
+            anchorRect: anchorRect,
+            usedDirectAccessibility: preferCopy && captured == directText
+        )
+    }
+
+    // Explicit badge clicks and hotkeys can ask Slack for its own plain text.
+    // Never select or copy from the polling loop or a passive hover.
+    func captureDraft(_ context: ActiveTextContext) async -> String? {
+        let element = context.focusedElement
+        let app = context.sourceApp
+        func stillFocused() -> Bool {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+                  let focused = focusedUIElement(for: app), !isSecure(focused) else { return false }
+            if CFEqual(focused, element) { return true }
+            return ["AXHighestEditableAncestor", "AXEditableAncestor"].contains { name in
+                copyElementAttribute(focused, attribute: name).map { CFEqual($0, element) } == true
+            }
+        }
+        guard stillFocused(), !isSecure(element) else { return nil }
+        let fallback = AccessibilityText.editorText(for: context)
+        let key = kAXSelectedTextRangeAttribute as CFString
+        var previous: CFTypeRef?
+        guard let current = copyStringAttribute(element, attribute: kAXValueAttribute),
+              current == context.text || TextCapturePolicy.reconcile(direct: current, editor: context.text) == context.text
+        else { return nil }
+        var range = CFRange(location: 0, length: current.utf16.count)
+        guard AXUIElementCopyAttributeValue(element, key, &previous) == .success,
+              let previous, CFGetTypeID(previous) == AXValueGetTypeID(),
+              let all = AXValueCreate(.cfRange, &range),
+              AXUIElementSetAttributeValue(element, key, all) == .success else { return fallback }
+        let selectedLength = selectedTextLength(of: element)
+        defer {
+            if selectedTextLength(of: element) == selectedLength {
+                AXUIElementSetAttributeValue(element, key, previous)
+            }
+        }
+        guard stillFocused(), selectedLength == range.length else { return fallback }
+        let copied = await copySelection()
+        guard stillFocused() else { return nil }
+        return TextCapturePolicy.reconcile(direct: fallback, editor: copied)
+    }
+
+    private func copySelection() async -> String? {
         let pasteboard = NSPasteboard.general
         let snapshot = captureSnapshot(from: pasteboard)
         let initialChangeCount = pasteboard.changeCount
@@ -111,18 +165,14 @@ public final class PasteboardCaptureService {
             try? await Task.sleep(for: .milliseconds(15))
             if pasteboard.changeCount != initialChangeCount {
                 captured = pasteboard.string(forType: .string)
-                break
+                if captured != nil { break }
             }
         }
 
-        restoreSnapshot(snapshot, to: pasteboard)
-        return CaptureResult(
-            text: captured,
-            sourceApp: frontmost,
-            focusedElement: focusedElement,
-            anchorRect: anchorRect,
-            usedDirectAccessibility: false
-        )
+        if pasteboard.changeCount != initialChangeCount {
+            restoreSnapshot(snapshot, to: pasteboard)
+        }
+        return captured
     }
 
     @discardableResult
@@ -144,7 +194,7 @@ public final class PasteboardCaptureService {
            isNativeEditableControl(element, in: targetApp),
            selectedTextLength(of: element) > 0,
            let beforeValue = copyStringAttribute(element, attribute: kAXValueAttribute) {
-            let beforeSelected = extractSelectedText(from: element)
+            let beforeSelected = AccessibilityText.selection(element)
             if beforeSelected == text {
                 return true
             }
@@ -328,43 +378,6 @@ public final class PasteboardCaptureService {
         }
         let systemWide = AXUIElementCreateSystemWide()
         return copyElementAttribute(systemWide, attribute: kAXFocusedUIElementAttribute)
-    }
-
-    private func extractSelectedText(from element: AXUIElement) -> String? {
-        if let direct = copyStringAttribute(element, attribute: kAXSelectedTextAttribute),
-           !direct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return direct
-        }
-
-        var rangeRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
-              let rangeRef,
-              CFGetTypeID(rangeRef) == AXValueGetTypeID() else {
-            return nil
-        }
-
-        var range = CFRange(location: 0, length: 0)
-        guard AXValueGetValue(rangeRef as! AXValue, .cfRange, &range), range.length > 0 else {
-            return nil
-        }
-
-        var stringRef: CFTypeRef?
-        if AXUIElementCopyParameterizedAttributeValue(
-            element,
-            kAXStringForRangeParameterizedAttribute as CFString,
-            rangeRef,
-            &stringRef
-        ) == .success, let extracted = stringRef as? String, !extracted.isEmpty {
-            return extracted
-        }
-
-        if let full = copyStringAttribute(element, attribute: kAXValueAttribute) as NSString?,
-           range.location >= 0,
-           range.location + range.length <= full.length {
-            return full.substring(with: NSRange(location: range.location, length: range.length))
-        }
-
-        return nil
     }
 
     private func isNativeEditableControl(_ element: AXUIElement, in targetApp: NSRunningApplication?) -> Bool {

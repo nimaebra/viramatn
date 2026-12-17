@@ -125,6 +125,7 @@ export interface ExtensionSettings {
   normalizerOptions: NormalizerOptions;
   showFloatingBadge: boolean;
   autoRunAI: boolean;
+  normalizeOnlyMode: boolean;
   disabledHosts: string[];
   recentPrompts: string[];
 }
@@ -136,10 +137,10 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   modelsByProvider: {
     gemini: 'gemini-2.5-flash',
     groq: 'llama-3.3-70b-versatile',
-    openRouter: 'google/gemini-2.0-flash-exp:free',
+    openRouter: 'meta-llama/llama-3.3-70b-instruct:free',
     deepSeek: 'deepseek-chat',
     ollama: 'qwen2.5:7b',
-    custom: 'gpt-4o-mini'
+    custom: 'gpt-4.1-mini'
   },
   apiKeysByProvider: {
     gemini: '',
@@ -164,6 +165,7 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   normalizerOptions: { ...DEFAULT_NORMALIZER_OPTIONS },
   showFloatingBadge: true,
   autoRunAI: true,
+  normalizeOnlyMode: false,
   disabledHosts: [],
   recentPrompts: []
 };

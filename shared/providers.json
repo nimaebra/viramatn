@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "providers": [
     {
       "id": "gemini",
@@ -25,7 +25,8 @@
       "recommendedModels": [
         "llama-3.3-70b-versatile",
         "llama-3.1-8b-instant",
-        "gemma2-9b-it"
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+        "qwen/qwen3-32b"
       ],
       "requiresAPIKey": true,
       "supportsCustomBaseURL": false,
@@ -36,12 +37,13 @@
       "displayNameEn": "OpenRouter",
       "displayNameFa": "OpenRouter",
       "defaultBaseURL": "https://openrouter.ai/api/v1",
-      "defaultModel": "google/gemini-2.0-flash-exp:free",
+      "defaultModel": "meta-llama/llama-3.3-70b-instruct:free",
       "recommendedModels": [
-        "google/gemini-2.0-flash-exp:free",
         "meta-llama/llama-3.3-70b-instruct:free",
-        "qwen/qwen-2.5-72b-instruct:free",
-        "anthropic/claude-3.5-sonnet"
+        "google/gemma-3-27b-it:free",
+        "qwen/qwen3-32b:free",
+        "google/gemini-2.5-flash",
+        "anthropic/claude-sonnet-4"
       ],
       "requiresAPIKey": true,
       "supportsCustomBaseURL": false,
@@ -64,13 +66,13 @@
     {
       "id": "ollama",
       "displayNameEn": "Ollama (Local / Offline)",
-      "displayNameFa": "Ollama (محلی / آفلاین)",
+      "displayNameFa": "\u2066Ollama\u2069 (محلی / آفلاین)",
       "defaultBaseURL": "http://localhost:11434/v1",
       "defaultModel": "qwen2.5:7b",
       "recommendedModels": [
         "qwen2.5:7b",
         "gemma3:12b",
-        "llama3.1:8b",
+        "qwen3:8b",
         "aya-expanse:8b"
       ],
       "requiresAPIKey": false,
@@ -80,12 +82,13 @@
     {
       "id": "custom",
       "displayNameEn": "Custom (OpenAI-Compatible)",
-      "displayNameFa": "سفارشی (سازگار با OpenAI)",
+      "displayNameFa": "سفارشی (سازگار با \u2066OpenAI\u2069)",
       "defaultBaseURL": "https://api.openai.com/v1",
-      "defaultModel": "gpt-4o-mini",
+      "defaultModel": "gpt-4.1-mini",
       "recommendedModels": [
-        "gpt-4o-mini",
-        "gpt-4o"
+        "gpt-4.1-mini",
+        "gpt-4.1",
+        "gpt-4o-mini"
       ],
       "requiresAPIKey": false,
       "supportsCustomBaseURL": true,

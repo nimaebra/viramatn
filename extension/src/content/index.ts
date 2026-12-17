@@ -13,14 +13,20 @@ import {
   type TaarofLevel,
   type ToneMode
 } from '../../../packages/core/src/index.ts';
-import { addRecentPrompt, isHostDisabled, loadSettings, saveSettings } from '../shared/storage.ts';
+import {
+  addRecentPrompt,
+  clearRecentPrompts,
+  isHostDisabled,
+  loadSettings,
+  saveSettings
+} from '../shared/storage.ts';
 import {
   captureCurrentContext,
   detectActiveTypingContext,
   replaceCapturedText,
   type CapturedTarget
 } from './dom-adapter.ts';
-import { OverlayController, type OverlayViewState } from './ui-overlay.ts';
+import { OverlayController, type OverlayViewState, type ViewMode } from './ui-overlay.ts';
 
 const GLOBAL_FLAG = '__viramatnContentLoaded';
 const winAny = window as unknown as Record<string, unknown>;
@@ -141,7 +147,10 @@ if (!winAny[GLOBAL_FLAG]) {
     });
   }
 
-  async function openPopoverForTarget(target: CapturedTarget): Promise<void> {
+  async function openPopoverForTarget(
+    target: CapturedTarget,
+    overrideAnchorRect?: AnchorRect | null
+  ): Promise<void> {
     const settings = await loadSettings();
     activeTarget = target;
 
@@ -167,9 +176,9 @@ if (!winAny[GLOBAL_FLAG]) {
       activeCustomInstruction: null
     };
 
-    overlay.showPopover(viewState, target.anchorRect);
+    overlay.showPopover(viewState, overrideAnchorRect ?? target.anchorRect);
 
-    if (settings.autoRunAI && !missingKey) {
+    if (settings.autoRunAI && !settings.normalizeOnlyMode && !missingKey) {
       runAIRefinement();
     }
   }
@@ -183,11 +192,28 @@ if (!winAny[GLOBAL_FLAG]) {
 
   const overlay = new OverlayController({
     onOpenFromBadge: () => {
+      const badgeRect = overlay.getBadgeRect();
       const liveTarget = captureCurrentContext();
       const target =
         liveTarget && liveTarget.editable ? liveTarget : lastBadgeTarget ?? liveTarget;
       if (target) {
-        void openPopoverForTarget(target);
+        let effectiveAnchor: AnchorRect | null = badgeRect;
+        if (badgeRect) {
+          const boxHeight = target.anchorRect.height;
+          const top =
+            boxHeight > 0 && boxHeight <= 220
+              ? Math.min(badgeRect.top - 12, target.anchorRect.top)
+              : badgeRect.top - 20;
+          effectiveAnchor = {
+            left: badgeRect.left,
+            right: badgeRect.right,
+            width: badgeRect.width,
+            bottom: badgeRect.bottom,
+            top,
+            height: Math.max(badgeRect.height, badgeRect.bottom - top)
+          };
+        }
+        void openPopoverForTarget(target, effectiveAnchor);
       }
     },
     onDismiss: () => {
@@ -200,22 +226,27 @@ if (!winAny[GLOBAL_FLAG]) {
     onOpenSettings: () => {
       void chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
     },
+    onChangeViewMode: (mode: ViewMode) => {
+      if (!viewState) return;
+      viewState.viewMode = mode;
+      overlay.updatePopover(viewState);
+    },
     onSelectTone: (tone: ToneMode) => {
       if (!viewState) return;
       const mods = viewState.settings.modifiers.filter((m) => m !== 'proofreadOnly');
-      void persistSettings({ tone, modifiers: mods }).then(() => {
+      void persistSettings({ tone, modifiers: mods, normalizeOnlyMode: false }).then(() => {
         runAIRefinement();
       });
     },
     onSelectPronoun: (pronoun: PronounLevel) => {
       if (!viewState) return;
-      void persistSettings({ pronoun }).then(() => {
+      void persistSettings({ pronoun, normalizeOnlyMode: false }).then(() => {
         runAIRefinement();
       });
     },
     onSelectTaarof: (taarof: TaarofLevel) => {
       if (!viewState) return;
-      void persistSettings({ taarof }).then(() => {
+      void persistSettings({ taarof, normalizeOnlyMode: false }).then(() => {
         runAIRefinement();
       });
     },
@@ -230,13 +261,45 @@ if (!winAny[GLOBAL_FLAG]) {
         mods = mods.filter((m) => m !== 'proofreadOnly');
         mods.push(mod);
       }
-      void persistSettings({ modifiers: mods }).then(() => {
+      void persistSettings({ modifiers: mods, normalizeOnlyMode: false }).then(() => {
         runAIRefinement();
       });
+    },
+    onToggleNormalizeOnly: () => {
+      if (!viewState) return;
+      const nextMode = !viewState.settings.normalizeOnlyMode;
+      if (nextMode) {
+        disconnectStream();
+        viewState.isStreaming = false;
+        viewState.errorMessage = null;
+        viewState.proofreadGuardNotice = false;
+        viewState.refinedText = viewState.normalizedText;
+        void persistSettings({ normalizeOnlyMode: true }).then(() => {
+          if (viewState) overlay.updatePopover(viewState);
+        });
+      } else {
+        void persistSettings({ normalizeOnlyMode: false }).then(() => {
+          if (!viewState) return;
+          if (viewState.settings.autoRunAI && !viewState.missingAPIKey) {
+            runAIRefinement();
+          } else {
+            overlay.updatePopover(viewState);
+          }
+        });
+      }
     },
     onSubmitCustomPrompt: (prompt: string) => {
       if (!viewState) return;
       viewState.activeCustomInstruction = prompt;
+      const filtered = viewState.settings.recentPrompts.filter(
+        (p) => p.toLowerCase() !== prompt.toLowerCase()
+      );
+      viewState.settings = {
+        ...viewState.settings,
+        normalizeOnlyMode: false,
+        recentPrompts: [prompt, ...filtered].slice(0, 8)
+      };
+      void persistSettings({ normalizeOnlyMode: false });
       void addRecentPrompt(prompt);
       runAIRefinement();
     },
@@ -245,8 +308,24 @@ if (!winAny[GLOBAL_FLAG]) {
       viewState.activeCustomInstruction = null;
       runAIRefinement();
     },
+    onClearRecentPrompts: () => {
+      if (!viewState) return;
+      viewState.settings = { ...viewState.settings, recentPrompts: [] };
+      overlay.updatePopover(viewState);
+      void clearRecentPrompts();
+    },
+    onEditRefinedText: (text: string) => {
+      if (!viewState) return;
+      viewState.refinedText = text;
+      overlay.updatePopover(viewState);
+    },
     onRegenerate: () => {
-      runAIRefinement();
+      if (!viewState) return;
+      if (viewState.settings.normalizeOnlyMode) {
+        void persistSettings({ normalizeOnlyMode: false }).then(() => runAIRefinement());
+      } else {
+        runAIRefinement();
+      }
     },
     onStopStreaming: () => {
       disconnectStream();
@@ -366,6 +445,9 @@ if (!winAny[GLOBAL_FLAG]) {
 
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (overlay.closeOpenMenus()) {
+          return;
+        }
         disconnectStream();
         overlay.hidePopover();
         viewState = null;
@@ -394,14 +476,24 @@ if (!winAny[GLOBAL_FLAG]) {
           const tone = TONE_MODES[Number(e.key) - 1];
           if (tone) {
             const mods = viewState.settings.modifiers.filter((m) => m !== 'proofreadOnly');
-            void persistSettings({ tone, modifiers: mods }).then(() => runAIRefinement());
+            void persistSettings({ tone, modifiers: mods, normalizeOnlyMode: false }).then(() => runAIRefinement());
           }
         } else if (e.key.toLowerCase() === 'r') {
           e.preventDefault();
-          runAIRefinement();
+          if (viewState.settings.normalizeOnlyMode) {
+            void persistSettings({ normalizeOnlyMode: false }).then(() => runAIRefinement());
+          } else {
+            runAIRefinement();
+          }
         } else if (e.key.toLowerCase() === 'l') {
           e.preventDefault();
           overlay.focusPromptBar();
+        } else if (e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          const order: ViewMode[] = ['diff', 'clean', 'overview'];
+          const idx = order.indexOf(viewState.viewMode);
+          viewState.viewMode = order[(idx + 1) % order.length];
+          overlay.updatePopover(viewState);
         }
       }
     },

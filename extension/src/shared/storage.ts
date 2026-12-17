@@ -74,6 +74,10 @@ export async function addRecentPrompt(prompt: string): Promise<void> {
   await saveSettings({ recentPrompts: updated });
 }
 
+export async function clearRecentPrompts(): Promise<void> {
+  await saveSettings({ recentPrompts: [] });
+}
+
 export function isHostDisabled(settings: ExtensionSettings, hostname: string): boolean {
   if (!hostname) return false;
   const lower = hostname.toLowerCase();

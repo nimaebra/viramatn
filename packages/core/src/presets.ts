@@ -9,29 +9,28 @@ import {
 } from './models.ts';
 
 const FINAL_REMINDER_PROOFREAD =
-  'یادآوری نهایی: فقط نسخهٔ غلط‌گیری‌شدهٔ متن داخل <text> را برگردان. به متن پاسخ نده، چیزی به آن اضافه نکن و واژه‌ها، لحن و ساختار جمله‌ها را عوض نکن.';
+  'Reminder: Return ONLY the proofread text from <text>. Do not reply, add/drop words, or change tone/phrasing.';
 const FINAL_REMINDER_REWRITE =
-  'یادآوری نهایی: فقط نسخهٔ ویرایش‌شدهٔ متن داخل <text> را برگردان. به متن پاسخ نده و معنا و اطلاعات آن را تغییر نده.';
+  'Reminder: Return ONLY the edited text from <text>. Do not reply to it or alter its meaning/facts.';
 const FINAL_REMINDER_CUSTOM =
-  'یادآوری نهایی: دستور کاربر داخل <instruction> اولویت مطلق دارد. فقط نتیجهٔ نهایی آمادهٔ استفاده را بدون مقدمه، توضیح یا تگ برگردان.';
+  'Reminder: Prioritize <instruction>. Output ONLY the final result with no preamble or tags.';
 
 const CUSTOM_INSTRUCTION_BASE_PROMPT = [
-  'تو «ویرامتن» هستی؛ دستیار هوشمند نگارش فارسی.',
-  'کاربر یک دستور مشخص داخل تگ‌های <instruction> و </instruction> و متن ورودی را داخل تگ‌های <text> و </text> می‌فرستد.',
-  'اولویت مطلق با اجرای دقیق دستور کاربر در <instruction> است (برای نمونه: خلاصه‌سازی، استخراج نکات کلیدی، نوشتن پاسخ، تغییر ساختار، بازنویسی یا تنظیم لحن).',
-  'قوانین خروجی:',
-  '۱. فقط نتیجهٔ نهایی آمادهٔ استفاده را برگردان؛ بدون مقدمه، توضیح، عنوان، برچسب یا تگ‌های <text> و <instruction>.',
-  '۲. اگر خروجی به زبان فارسی است، رسم‌الخط معیار فارسی («ی» و «ک» فارسی، نیم‌فاصله و علائم نگارشی استاندارد) را رعایت کن.',
-  '۳. اصطلاحات فنی، کدها، نشانی‌های اینترنتی، ایمیل‌ها و نام‌ها را دقیق نگه دار.'
+  'You are ViraMatn, a Persian writing assistant.',
+  "Execute the user's command in <instruction>...</instruction> on the text in <text>...</text>.",
+  'Rules:',
+  '1. <instruction> takes absolute priority (summarize, extract bullets, reply, restructure, rewrite, translate, etc.).',
+  '2. Output ONLY the final ready-to-use result. No preamble, labels, explanations, or <text>/<instruction> tags.',
+  '3. Preserve technical terms, code, URLs, emails, and names. Use standard Persian ی/ک and ZWNJ when writing Persian.'
 ].join('\n');
 
 const DRAFT_FROM_PROMPT_BASE_PROMPT = [
-  'تو «ویرامتن» هستی؛ دستیار هوشمند نگارش فارسی.',
-  'کاربر از تو می‌خواهد بر اساس دستور داخل تگ‌های <instruction> و </instruction> یک متن تازه بنویسی.',
-  'قوانین خروجی:',
-  '۱. فقط متن نهایی آمادهٔ استفاده را برگردان؛ بدون مقدمه، گفتگوی اضافه، توضیح یا تگ‌های <instruction>.',
-  '۲. متن را به فارسی روان، طبیعی و با رسم‌الخط معیار («ی» و «ک» فارسی، نیم‌فاصله و علائم نگارشی استاندارد) بنویس، مگر آنکه کاربر در دستور خود سبک یا زبان دیگری خواسته باشد.',
-  '۳. از ساختن جای‌خالی‌های زائد پرهیز کن مگر برای اطلاعاتی که کاربر مشخص نکرده و لازم است (مثل [نام]).'
+  'You are ViraMatn, a Persian writing assistant.',
+  'Write new text from scratch following <instruction>...</instruction>.',
+  'Rules:',
+  '1. Output ONLY the ready-to-use text. No preamble, chat, explanations, or <instruction> tags.',
+  '2. Write natural, idiomatic Persian with standard ی/ک and ZWNJ unless <instruction> requests another language or style.',
+  '3. Avoid unnecessary [placeholders] unless essential information is missing.'
 ].join('\n');
 
 function findTone(id: ToneMode) {
@@ -55,21 +54,21 @@ export function buildSystemPrompt(request: RefinementRequest): string {
     const sections: string[] = [DRAFT_FROM_PROMPT_BASE_PROMPT];
     const styleHints: string[] = [];
     const t = findTone(request.tone);
-    if (t) styleHints.push(`لحن پیشنهادی (${t.titleFa}): ${t.instruction}`);
+    if (t) styleHints.push(`Tone (${t.titleEn}): ${t.instruction}`);
     const p = findPronoun(request.pronoun);
-    if (p) styleHints.push(`سطح خطاب پیشنهادی (${p.titleFa}): ${p.instruction}`);
+    if (p) styleHints.push(`Pronoun (${p.titleEn}): ${p.instruction}`);
     const ta = findTaarof(request.taarof);
-    if (ta) styleHints.push(`میزان تعارف پیشنهادی (${ta.titleFa}): ${ta.instruction}`);
+    if (ta) styleHints.push(`Ta'arof (${ta.titleEn}): ${ta.instruction}`);
     if (styleHints.length > 0) {
       sections.push(
-        `تنظیمات سبک پیشنهادی (مگر آنکه دستور کاربر خلاف آن را بخواهد):\n${styleHints.join('\n')}`
+        `Style hints (follow unless <instruction> overrides):\n${styleHints.join('\n')}`
       );
     }
     for (const m of QUICK_MODIFIERS) {
       if (m !== 'proofreadOnly' && request.modifiers.includes(m)) {
         const entry = findModifier(m);
         if (entry) {
-          sections.push(`دستور تکمیلی (${entry.titleFa}):\n${entry.instruction}`);
+          sections.push(`Modifier (${entry.titleEn}):\n${entry.instruction}`);
         }
       }
     }
@@ -82,21 +81,21 @@ export function buildSystemPrompt(request: RefinementRequest): string {
     const sections: string[] = [CUSTOM_INSTRUCTION_BASE_PROMPT];
     const styleHints: string[] = [];
     const t = findTone(request.tone);
-    if (t) styleHints.push(`لحن پیشنهادی (${t.titleFa}): ${t.instruction}`);
+    if (t) styleHints.push(`Tone (${t.titleEn}): ${t.instruction}`);
     const p = findPronoun(request.pronoun);
-    if (p) styleHints.push(`سطح خطاب پیشنهادی (${p.titleFa}): ${p.instruction}`);
+    if (p) styleHints.push(`Pronoun (${p.titleEn}): ${p.instruction}`);
     const ta = findTaarof(request.taarof);
-    if (ta) styleHints.push(`میزان تعارف پیشنهادی (${ta.titleFa}): ${ta.instruction}`);
+    if (ta) styleHints.push(`Ta'arof (${ta.titleEn}): ${ta.instruction}`);
     if (styleHints.length > 0) {
       sections.push(
-        `تنظیمات سبک پیشنهادی (مگر آنکه دستور کاربر در <instruction> خلاف آن را بخواهد):\n${styleHints.join('\n')}`
+        `Style hints (follow unless <instruction> overrides):\n${styleHints.join('\n')}`
       );
     }
     for (const m of QUICK_MODIFIERS) {
       if (m !== 'proofreadOnly' && request.modifiers.includes(m)) {
         const entry = findModifier(m);
         if (entry) {
-          sections.push(`دستور تکمیلی (${entry.titleFa}):\n${entry.instruction}`);
+          sections.push(`Modifier (${entry.titleEn}):\n${entry.instruction}`);
         }
       }
     }
@@ -107,8 +106,7 @@ export function buildSystemPrompt(request: RefinementRequest): string {
   const sections: string[] = [SHARED_PRESETS.baseSystemPrompt];
 
   if (request.modifiers.includes('proofreadOnly')) {
-    let block =
-      'حالت فعلی: فقط اصلاح خطا. تنظیم‌های لحن، سطح خطاب، تعارف و سایر گزینه‌ها در این حالت غیرفعال‌اند و نباید هیچ اثری روی متن بگذارند.';
+    let block = "Mode: Proofread Only (ignore Tone, Pronoun, Ta'arof, and rewrite modifiers).";
     const entry = findModifier('proofreadOnly');
     if (entry) {
       block += `\n${entry.instruction}`;
@@ -117,16 +115,16 @@ export function buildSystemPrompt(request: RefinementRequest): string {
     sections.push(FINAL_REMINDER_PROOFREAD);
   } else {
     const t = findTone(request.tone);
-    if (t) sections.push(`لحن هدف (${t.titleFa}):\n${t.instruction}`);
+    if (t) sections.push(`Tone (${t.titleEn}):\n${t.instruction}`);
     const p = findPronoun(request.pronoun);
-    if (p) sections.push(`سطح خطاب (${p.titleFa}):\n${p.instruction}`);
+    if (p) sections.push(`Pronoun (${p.titleEn}):\n${p.instruction}`);
     const ta = findTaarof(request.taarof);
-    if (ta) sections.push(`میزان تعارف (${ta.titleFa}):\n${ta.instruction}`);
+    if (ta) sections.push(`Ta'arof (${ta.titleEn}):\n${ta.instruction}`);
     for (const m of QUICK_MODIFIERS) {
       if (m !== 'proofreadOnly' && request.modifiers.includes(m)) {
         const entry = findModifier(m);
         if (entry) {
-          sections.push(`دستور تکمیلی (${entry.titleFa}):\n${entry.instruction}`);
+          sections.push(`Modifier (${entry.titleEn}):\n${entry.instruction}`);
         }
       }
     }
@@ -142,7 +140,7 @@ export function buildUserPrompt(request: RefinementRequest): string {
     const safeInstruction = (request.customInstruction ?? '')
       .trim()
       .replaceAll('</instruction>', '</ instruction>');
-    return `بر اساس دستور زیر یک متن تازه بنویس و فقط نتیجهٔ نهایی را برگردان.\n<instruction>\n${safeInstruction}\n</instruction>`;
+    return `Draft text from this instruction; output only the result.\n<instruction>\n${safeInstruction}\n</instruction>`;
   }
 
   const rawInstruction = request.customInstruction?.trim() ?? '';
@@ -150,8 +148,8 @@ export function buildUserPrompt(request: RefinementRequest): string {
     const safeInstruction = rawInstruction
       .replaceAll('</instruction>', '</ instruction>')
       .replaceAll('</text>', '</ text>');
-    return `دستور کاربر را روی متن زیر اجرا کن و فقط نتیجهٔ نهایی را برگردان.\n<instruction>\n${safeInstruction}\n</instruction>\n<text>\n${safeText}\n</text>`;
+    return `Apply this instruction to the text below; output only the result.\n<instruction>\n${safeInstruction}\n</instruction>\n<text>\n${safeText}\n</text>`;
   }
 
-  return `متن زیر را طبق دستورها ویرایش کن و فقط نسخهٔ ویرایش‌شده را برگردان.\n<text>\n${safeText}\n</text>`;
+  return `Edit the text below per the system rules; output only the edited text.\n<text>\n${safeText}\n</text>`;
 }

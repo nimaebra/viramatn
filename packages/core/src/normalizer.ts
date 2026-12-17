@@ -15,26 +15,111 @@ const PROTECTED_PATTERNS: readonly string[] = [
   '```[\\s\\S]*?```',
   // Inline code
   '`[^`\\n]+`',
-  // URLs
-  'https?://[^\\s\\)\\]\\}<>"\'«»؛،]+',
-  'www\\.[^\\s\\)\\]\\}<>"\'«»؛،]+',
+  // URLs (do not swallow trailing sentence punctuation)
+  'https?://[^\\s\\)\\]\\}<>"\'«»؛،]*[^\\s\\)\\]\\}<>"\'«»؛،.,:;!?]',
+  'www\\.[^\\s\\)\\]\\}<>"\'«»؛،]*[^\\s\\)\\]\\}<>"\'«»؛،.,:;!?]',
   // Emails
   '[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}',
-  // Unix/macOS file paths with at least two path components or ~/ prefix
-  '(?<![A-Za-z0-9_])~(?:/[A-Za-z0-9._\\-+~]+)+',
-  '(?<![A-Za-z0-9_:/])(?:/[A-Za-z0-9._\\-+]+){2,}/?',
-  // Semantic / dotted version numbers like v2.4.1 or 14.0.1-beta
-  '(?<![\\p{L}\\d.])v?\\d+(?:\\.\\d+){1,3}(?:-[A-Za-z0-9.\\-]+)?(?![\\p{L}\\d.])',
-  // ISO dates YYYY-MM-DD
-  '(?<!\\d)\\d{4}-\\d{2}-\\d{2}(?!\\d)',
+  // Unix/macOS file paths with at least two path components or ~/ prefix (avoid trailing dot)
+  '(?<![A-Za-z0-9_])~(?:/[A-Za-z0-9._\\-+~]+)+(?<![.])',
+  '(?<![A-Za-z0-9_:/])(?:/[A-Za-z0-9._\\-+]+){2,}/?(?<![.])',
+  // Host:port (localhost:3000, 127.0.0.1:11434, example.com:8080/path)
+  '(?<![\\p{L}0-9._\\-])(?:localhost|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}|[A-Za-z][A-Za-z0-9.\\-]*\\.[A-Za-z]{2,}):[0-9]{2,5}(?:/[^\\s\\)\\]\\}<>"\'«»؛،]*[^\\s\\)\\]\\}<>"\'«»؛،.,:;!?])?(?![\\p{L}0-9])',
+  // Model:tag tokens with ASCII digits (qwen2.5:7b, llama3.3:70b)
+  '(?<![\\p{L}0-9._\\-])[A-Za-z][A-Za-z0-9.\\-_]*:[0-9]+[A-Za-z0-9.\\-_]*(?![\\p{L}0-9])',
+  // Semantic / dotted version numbers like v2.4.1 or 14.0.1-beta (ASCII digits only)
+  '(?<![\\p{L}0-9.])v?[0-9]+(?:\\.[0-9]+){1,3}(?:-[A-Za-z0-9.\\-]+)?(?![\\p{L}0-9.])',
+  // ISO dates YYYY-MM-DD (ASCII digits only)
+  '(?<![0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![0-9])',
   // Hex colors or literals like #1A2B3C or 0xFF00
   '(?<![A-Za-z0-9_])0x[0-9A-Fa-f]+\\b',
   '(?<![A-Za-z0-9_])#[0-9A-Fa-f]{3,8}\\b',
   // Alphanumeric technical tokens combining Latin letters and ASCII digits (GPT-4o, UTF-8, iOS18, 4K)
-  '(?<![\\p{L}\\d])(?:[A-Za-z]+[-_.]?\\d+[A-Za-z0-9.\\-_]*|\\d+[A-Za-z]+[A-Za-z0-9.\\-_]*)(?![\\p{L}\\d])'
+  '(?<![\\p{L}0-9])(?:[A-Za-z]+[-_.]?[0-9]+(?:[A-Za-z0-9.\\-_]*[A-Za-z0-9])?|[0-9]+[A-Za-z]+(?:[A-Za-z0-9.\\-_]*[A-Za-z0-9])?)(?![\\p{L}0-9])'
 ];
 
 const PROTECTED_REGEX = new RegExp(PROTECTED_PATTERNS.join('|'), 'gu');
+
+const PLACEHOLDER_START_CODE = 0xe000;
+const PLACEHOLDER_END_CODE = 0xe001;
+const PLACEHOLDER_NIBBLE_BASE = 0xe010;
+const PLACEHOLDER_START = '\uE000';
+const PLACEHOLDER_END = '\uE001';
+
+function encodePlaceholder(index: number): string {
+  const hex = index.toString(16);
+  let out = PLACEHOLDER_START;
+  for (let i = 0; i < hex.length; i += 1) {
+    const code = hex.charCodeAt(i);
+    const nibble = code >= 0x30 && code <= 0x39 ? code - 0x30 : 10 + (code - 0x61);
+    out += String.fromCharCode(PLACEHOLDER_NIBBLE_BASE + nibble);
+  }
+  out += PLACEHOLDER_END;
+  return out;
+}
+
+function decodePlaceholderAtStart(
+  chars: string[],
+  startAt: number
+): { index: number; endIndex: number } | null {
+  if (startAt >= chars.length || chars[startAt].codePointAt(0) !== PLACEHOLDER_START_CODE) {
+    return null;
+  }
+  let value = 0;
+  let i = startAt + 1;
+  while (i < chars.length) {
+    const cp = chars[i].codePointAt(0)!;
+    if (cp === PLACEHOLDER_END_CODE) {
+      return i > startAt + 1 ? { index: value, endIndex: i } : null;
+    }
+    if (cp < 0xe010 || cp > 0xe01f) {
+      return null;
+    }
+    value = (value << 4) | (cp - PLACEHOLDER_NIBBLE_BASE);
+    i += 1;
+  }
+  return null;
+}
+
+function decodePlaceholderAtEnd(chars: string[], endingAt: number): number | null {
+  if (endingAt < 0 || endingAt >= chars.length || chars[endingAt].codePointAt(0) !== PLACEHOLDER_END_CODE) {
+    return null;
+  }
+  let i = endingAt - 1;
+  while (i >= 0) {
+    const cp = chars[i].codePointAt(0)!;
+    if (cp === PLACEHOLDER_START_CODE) {
+      return decodePlaceholderAtStart(chars, i)?.index ?? null;
+    }
+    if (cp < 0xe010 || cp > 0xe01f) {
+      return null;
+    }
+    i -= 1;
+  }
+  return null;
+}
+
+function restorePlaceholders(text: string, protectedSpans: readonly string[]): string {
+  if (protectedSpans.length === 0 || !text.includes(PLACEHOLDER_START)) {
+    return text;
+  }
+  const chars = Array.from(text);
+  const out: string[] = [];
+  let i = 0;
+  while (i < chars.length) {
+    if (chars[i] === PLACEHOLDER_START) {
+      const decoded = decodePlaceholderAtStart(chars, i);
+      if (decoded !== null && decoded.index < protectedSpans.length) {
+        out.push(protectedSpans[decoded.index]);
+        i = decoded.endIndex + 1;
+        continue;
+      }
+    }
+    out.push(chars[i]);
+    i += 1;
+  }
+  return out.join('');
+}
 
 export function splitIntoSegments(text: string): TextSegment[] {
   PROTECTED_REGEX.lastIndex = 0;
@@ -74,12 +159,28 @@ function isLatinLetterCode(v: number): boolean {
   return (v >= 0x0041 && v <= 0x005a) || (v >= 0x0061 && v <= 0x007a);
 }
 
+function isUppercaseLatinCode(v: number): boolean {
+  return v >= 0x0041 && v <= 0x005a;
+}
+
+function isLowercaseLatinCode(v: number): boolean {
+  return v >= 0x0061 && v <= 0x007a;
+}
+
+function isAsciiDigitCode(v: number): boolean {
+  return v >= 0x0030 && v <= 0x0039;
+}
+
 function isAnyDigitCode(v: number): boolean {
   return (
     (v >= 0x0030 && v <= 0x0039) ||
     (v >= 0x0660 && v <= 0x0669) ||
     (v >= 0x06f0 && v <= 0x06f9)
   );
+}
+
+function isExoticHorizontalSpaceCode(v: number): boolean {
+  return v === 0x00a0 || (v >= 0x2000 && v <= 0x200a) || v === 0x202f || v === 0x205f;
 }
 
 export function containsPersian(text: string): boolean {
@@ -108,7 +209,21 @@ const SAFE_TEH_MARBUTA_MAP: Readonly<Record<string, string>> = {
   'منطقة': 'منطقه',
   'قائمة': 'قائمه',
   'دائرة': 'دائره',
-  'ساعة': 'ساعت'
+  'ساعة': 'ساعت',
+  'حقیقة': 'حقیقت',
+  'طبیعة': 'طبیعت',
+  'شرکة': 'شرکت',
+  'دولة': 'دولت',
+  'قیمة': 'قیمت',
+  'حکومة': 'حکومت',
+  'مملکة': 'مملکت',
+  'ریاسة': 'ریاست',
+  'وزارة': 'وزارت',
+  'ادارة': 'اداره',
+  'إدارة': 'اداره',
+  'عبارة': 'عبارت',
+  'اشارة': 'اشاره',
+  'إشارة': 'اشاره'
 };
 
 function escapeRegExp(str: string): string {
@@ -130,9 +245,27 @@ function normalizeCharacters(
   const inputScalars = Array.from(text);
   const out: string[] = [];
 
-  for (let i = 0; i < inputScalars.length; i += 1) {
+  for (let i = 0; i < inputScalars.length; ) {
     const scalar = inputScalars[i];
     const v = scalar.codePointAt(0)!;
+
+    if (
+      v === 0x0627 &&
+      i + 1 < inputScalars.length &&
+      inputScalars[i + 1].codePointAt(0) === 0x0653
+    ) {
+      out.push('\u0622');
+      fixes += 1;
+      i += 2;
+      continue;
+    }
+
+    if (isExoticHorizontalSpaceCode(v)) {
+      out.push(' ');
+      fixes += 1;
+      i += 1;
+      continue;
+    }
 
     if (v === 0x0643 || v === 0x06aa || v === 0x06ab) {
       out.push('\u06A9');
@@ -164,6 +297,8 @@ function normalizeCharacters(
     } else {
       out.push(scalar);
     }
+
+    i += 1;
   }
 
   let result = out.join('');
@@ -190,17 +325,13 @@ function normalizeCharacters(
 }
 
 const PERSIAN_LETTERS_CLASS =
-  '\\u0621-\\u0628\\u062A-\\u063A\\u0641-\\u0642\\u0644-\\u0648\\u064E-\\u065F\\u067E\\u0686\\u0698\\u06A9\\u06AF\\u06CC\\u0647';
+  '\\u0621-\\u0628\\u062A-\\u063A\\u0641-\\u0642\\u0644-\\u0648\\u064B-\\u065F\\u0670\\u067E\\u0686\\u0698\\u06A9\\u06AF\\u06CC';
 const PERSIAN_WORD_PATTERN = `[${PERSIAN_LETTERS_CLASS}]{2,}(?:\\u200C[${PERSIAN_LETTERS_CLASS}]+)*`;
 
 const ZWNJ_DUPLICATE_REGEX = /\u200C{2,}/gu;
-const ZWNJ_SPACE_AROUND_REGEX = new RegExp(
-  `(?<=[${PERSIAN_LETTERS_CLASS}])[ \\t]*\\u200C[ \\t]*(?=[${PERSIAN_LETTERS_CLASS}])`,
-  'gu'
-);
 const ZWNJ_BAD_BOUNDARY_REGEX = new RegExp(
-  '(?:^|(?<=[\\s\\n.,،؛؟!«»()\\[\\]{}:;"\'A-Za-z0-9]))\\u200C|\\u200C(?:$|(?=[\\s\\n.,،؛؟!«»()\\[\\]{}:;"\'A-Za-z0-9]))',
-  'gmu'
+  `(?<![${PERSIAN_LETTERS_CLASS}A-Za-z\\uE001])\\u200C|\\u200C(?![${PERSIAN_LETTERS_CLASS}])`,
+  'gu'
 );
 
 const MI_PREFIX_REGEX = new RegExp(
@@ -210,53 +341,148 @@ const MI_PREFIX_REGEX = new RegExp(
 
 const MI_NEXT_WORD_STOPLIST = new Set([
   'و', 'یا', 'که', 'را', 'از', 'به', 'با', 'در', 'بر', 'تا', 'اگر', 'اما', 'ولی',
-  'چون', 'برای', 'است', 'هست', 'نیست', 'بود', 'شد', 'ناب', 'این', 'آن', 'هم', 'نه',
+  'چون', 'برای', 'است', 'هست', 'نیست', 'ناب', 'کهن', 'سرخ', 'این', 'آن', 'هم', 'نه',
   'من', 'تو', 'او', 'ما', 'شما', 'ایشان', 'همه', 'هیچ', 'خود', 'چه', 'کی', 'کجا',
-  'خوردن', 'نوش', 'فروش', 'گسار', 'خانه', 'کده'
+  'خوردن', 'نوش', 'فروش', 'گسار', 'گساری', 'خانه', 'کده', 'خواره', 'پرست',
+  'میلادی', 'فا', 'بمل', 'دیز', 'ماژور', 'مینور'
 ]);
 
-const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ['برنامه[ \\t]+نویسی', 'برنامه‌نویسی'],
-  ['برنامه[ \\t]+نویسان', 'برنامه‌نویسان'],
-  ['برنامه[ \\t]+نویس', 'برنامه‌نویس'],
-  ['برنامه[ \\t]+ریزی', 'برنامه‌ریزی'],
-  ['نیم[ \\t]+فاصله', 'نیم‌فاصله'],
-  ['نرم[ \\t]+افزارهای', 'نرم‌افزارهای'],
-  ['نرم[ \\t]+افزارها', 'نرم‌افزارها'],
-  ['نرم[ \\t]+افزار', 'نرم‌افزار'],
-  ['سخت[ \\t]+افزار', 'سخت‌افزار'],
-  ['وب[ \\t]+سایت', 'وب‌سایت'],
-  ['وب[ \\t]+لاگ', 'وب‌لاگ'],
-  ['هم[ \\t]+زمان', 'هم‌زمان'],
-  ['هم[ \\t]+چنین', 'هم‌چنین'],
-  ['هم[ \\t]+اکنون', 'هم‌اکنون'],
-  ['بین[ \\t]+المللی', 'بین‌المللی'],
-  ['فوق[ \\t]+العاده', 'فوق‌العاده'],
-  ['توسعه[ \\t]+دهندگان', 'توسعه‌دهندگان'],
-  ['توسعه[ \\t]+دهنده', 'توسعه‌دهنده'],
-  ['پیام[ \\t]+رسان', 'پیام‌رسان'],
-  ['ویرایش[ \\t]+گر', 'ویرایش‌گر'],
-  ['جستجو[ \\t]+گر', 'جستجو‌گر'],
-  ['کتاب[ \\t]+خانه', 'کتاب‌خانه'],
-  ['پایان[ \\t]+نامه', 'پایان‌نامه'],
-  ['خوش[ \\t]+آمدید', 'خوش‌آمدید'],
-  ['به[ \\t]+روزرسانی', 'به‌روزرسانی'],
-  ['به[ \\t]+روز', 'به‌روز'],
-  ['به[ \\t]+ویژه', 'به‌ویژه'],
-  ['به[ \\t]+طور', 'به‌طور'],
-  ['به[ \\t]+عنوان', 'به‌عنوان'],
-  ['هیچ[ \\t]+کس', 'هیچ‌کس'],
-  ['هیچ[ \\t]+یک', 'هیچ‌یک'],
-  ['هیچ[ \\t]+کدام', 'هیچ‌کدام'],
-  ['هیچ[ \\t]+وقت', 'هیچ‌وقت'],
-  ['همه[ \\t]+چیز', 'همه‌چیز'],
-  ['همه[ \\t]+جا', 'همه‌جا']
+const NEMI_NEXT_WORD_STOPLIST = new Set([
+  'و', 'یا', 'که', 'را', 'از', 'به', 'با', 'در', 'بر', 'تا', 'اگر', 'اما', 'ولی',
+  'چون', 'برای', 'است', 'هست', 'نیست', 'این', 'آن', 'هم', 'نه', 'چه', 'کی', 'کجا'
+]);
+
+const MI_PREV_WORD_STOPLIST = new Set([
+  'ماه', 'اول', 'دوم', 'سوم', 'پایان', 'اواسط', 'اواخر', 'ابتدای',
+  'نت', 'گام', 'کلید', 'آکورد', 'ر',
+  'جام', 'پیاله', 'ساغر', 'پیمانه', 'باده', 'شراب'
+]);
+
+const BE_ROOZ_DATE_LOOKAHEAD = `(?![ \\t]+(?:شنبه|یکشنبه|یک‌شنبه|دوشنبه|سه‌شنبه|چهارشنبه|پنجشنبه|پنج‌شنبه|جمعه|اول|دوم|سوم|بعد|قبل|دیگر|آینده|گذشته|تولد|عید|پایانی|قیامت|جاری|موعد)(?![${PERSIAN_LETTERS_CLASS}\\u200C]))`;
+
+const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
+  ['برنامه[ \\t]+نویسی', '', 'برنامه‌نویسی'],
+  ['برنامه[ \\t]+نویسان', '', 'برنامه‌نویسان'],
+  ['برنامه[ \\t]+نویس‌های', '', 'برنامه‌نویس‌های'],
+  ['برنامه[ \\t]+نویس‌ها', '', 'برنامه‌نویس‌ها'],
+  ['برنامه[ \\t]+نویس', '', 'برنامه‌نویس'],
+  ['برنامه[ \\t]+ریزی', '', 'برنامه‌ریزی'],
+  ['نیم[ \\t]+فاصله', '', 'نیم‌فاصله'],
+  ['نرم[ \\t]+افزارهای', '', 'نرم‌افزارهای'],
+  ['نرم[ \\t]+افزارها', '', 'نرم‌افزارها'],
+  ['نرم[ \\t]+افزار', '', 'نرم‌افزار'],
+  ['سخت[ \\t]+افزارهای', '', 'سخت‌افزارهای'],
+  ['سخت[ \\t]+افزارها', '', 'سخت‌افزارها'],
+  ['سخت[ \\t]+افزار', '', 'سخت‌افزار'],
+  ['وب[ \\t]+سایتهای', '', 'وب‌سایتهای'],
+  ['وب[ \\t]+سایتها', '', 'وب‌سایتها'],
+  ['وب[ \\t]+سایت', '', 'وب‌سایت'],
+  ['وب[ \\t]+لاگ', '', 'وب‌لاگ'],
+  ['هم[ \\t]+زمان', '', 'هم‌زمان'],
+  ['هم[ \\t]+چنین', '', 'هم‌چنین'],
+  ['هم[ \\t]+اکنون', '', 'هم‌اکنون'],
+  ['بین[ \\t]+المللی', '', 'بین‌المللی'],
+  ['بین[ \\t]+الملل', '', 'بین‌الملل'],
+  ['فوق[ \\t]+العاده', '', 'فوق‌العاده'],
+  ['توسعه[ \\t]+دهندگان', '', 'توسعه‌دهندگان'],
+  ['توسعه[ \\t]+دهنده‌های', '', 'توسعه‌دهنده‌های'],
+  ['توسعه[ \\t]+دهنده‌ها', '', 'توسعه‌دهنده‌ها'],
+  ['توسعه[ \\t]+دهنده', '', 'توسعه‌دهنده'],
+  ['پیام[ \\t]+رسانهای', '', 'پیام‌رسانهای'],
+  ['پیام[ \\t]+رسانها', '', 'پیام‌رسانها'],
+  ['پیام[ \\t]+رسان', '', 'پیام‌رسان'],
+  ['ویرایش[ \\t]+گر', '', 'ویرایش‌گر'],
+  ['جستجو[ \\t]+گر', '', 'جستجو‌گر'],
+  ['کتاب[ \\t]+خانه‌های', '', 'کتاب‌خانه‌های'],
+  ['کتاب[ \\t]+خانه‌ها', '', 'کتاب‌خانه‌ها'],
+  ['کتاب[ \\t]+خانه', '', 'کتاب‌خانه'],
+  ['پایان[ \\t]+نامه‌های', '', 'پایان‌نامه‌های'],
+  ['پایان[ \\t]+نامه‌ها', '', 'پایان‌نامه‌ها'],
+  ['پایان[ \\t]+نامه', '', 'پایان‌نامه'],
+  ['خوش[ \\t]+آمدید', '', 'خوش‌آمدید'],
+  ['به[ \\t]+روز[ \\t]+رسانی‌های', '', 'به‌روزرسانی‌های'],
+  ['به[ \\t]+روز[ \\t]+رسانی‌ها', '', 'به‌روزرسانی‌ها'],
+  ['به[ \\t]+روز[ \\t]+رسانی', '', 'به‌روزرسانی'],
+  ['به[ \\t]+روزرسانی‌های', '', 'به‌روزرسانی‌های'],
+  ['به[ \\t]+روزرسانی‌ها', '', 'به‌روزرسانی‌ها'],
+  ['به[ \\t]+روزرسانی', '', 'به‌روزرسانی'],
+  ['به[ \\t]+روز', BE_ROOZ_DATE_LOOKAHEAD, 'به‌روز'],
+  ['به[ \\t]+ویژه', '', 'به‌ویژه'],
+  ['به[ \\t]+طور', '', 'به‌طور'],
+  ['به[ \\t]+عنوان', '', 'به‌عنوان'],
+  ['به[ \\t]+زودی', '', 'به‌زودی'],
+  ['به[ \\t]+تازگی', '', 'به‌تازگی'],
+  ['به[ \\t]+خصوص', '', 'به‌خصوص'],
+  ['به[ \\t]+موقع', '', 'به‌موقع'],
+  ['به[ \\t]+جای', '', 'به‌جای'],
+  ['به[ \\t]+علاوه', '', 'به‌علاوه'],
+  ['به[ \\t]+درستی', '', 'به‌درستی'],
+  ['به[ \\t]+راحتی', '', 'به‌راحتی'],
+  ['به[ \\t]+سادگی', '', 'به‌سادگی'],
+  ['به[ \\t]+شدت', '', 'به‌شدت'],
+  ['به[ \\t]+سرعت', '', 'به‌سرعت'],
+  ['به[ \\t]+خوبی', '', 'به‌خوبی'],
+  ['هیچ[ \\t]+کس', '', 'هیچ‌کس'],
+  ['هیچ[ \\t]+یک', '', 'هیچ‌یک'],
+  ['هیچ[ \\t]+کدام', '', 'هیچ‌کدام'],
+  ['هیچ[ \\t]+وقت', '', 'هیچ‌وقت'],
+  ['همه[ \\t]+چیز', '', 'همه‌چیز'],
+  ['همه[ \\t]+جا', '', 'همه‌جا'],
+  ['بی[ \\t]+شک', '', 'بی‌شک'],
+  ['بی[ \\t]+نظیر', '', 'بی‌نظیر'],
+  ['بی[ \\t]+نهایت', '', 'بی‌نهایت'],
+  ['بی[ \\t]+تردید', '', 'بی‌تردید'],
+  ['بی[ \\t]+تفاوت', '', 'بی‌تفاوت'],
+  ['بی[ \\t]+دلیل', '', 'بی‌دلیل'],
+  ['بی[ \\t]+فایده', '', 'بی‌فایده'],
+  ['بی[ \\t]+وقفه', '', 'بی‌وقفه'],
+  ['بی[ \\t]+سابقه', '', 'بی‌سابقه'],
+  ['بی[ \\t]+نقص', '', 'بی‌نقص'],
+  ['بی[ \\t]+پاسخ', '', 'بی‌پاسخ'],
+  ['بی[ \\t]+نیاز', '', 'بی‌نیاز'],
+  ['پیش[ \\t]+فرض', '', 'پیش‌فرض'],
+  ['پیش[ \\t]+نمایش', '', 'پیش‌نمایش'],
+  ['پیش[ \\t]+نیاز', '', 'پیش‌نیاز'],
+  ['پیش[ \\t]+نویس', '', 'پیش‌نویس'],
+  ['پیش[ \\t]+بینی', '', 'پیش‌بینی'],
+  ['پس[ \\t]+زمینه', '', 'پس‌زمینه'],
+  ['پس[ \\t]+انداز', '', 'پس‌انداز'],
+  ['ثبت[ \\t]+نام', '', 'ثبت‌نام'],
+  ['تصمیم[ \\t]+گیری', '', 'تصمیم‌گیری'],
+  ['نتیجه[ \\t]+گیری', '', 'نتیجه‌گیری'],
+  ['اندازه[ \\t]+گیری', '', 'اندازه‌گیری'],
+  ['پشتیبان[ \\t]+گیری', '', 'پشتیبان‌گیری'],
+  ['بهینه[ \\t]+سازی', '', 'بهینه‌سازی'],
+  ['شخصی[ \\t]+سازی', '', 'شخصی‌سازی'],
+  ['پیاده[ \\t]+سازی', '', 'پیاده‌سازی'],
+  ['بومی[ \\t]+سازی', '', 'بومی‌سازی'],
+  ['راه[ \\t]+اندازی', '', 'راه‌اندازی'],
+  ['پاسخ[ \\t]+گویی', '', 'پاسخ‌گویی'],
+  ['پاسخ[ \\t]+گو', '', 'پاسخ‌گو'],
+  ['جمع[ \\t]+بندی', '', 'جمع‌بندی'],
+  ['دسته[ \\t]+بندی', '', 'دسته‌بندی'],
+  ['زمان[ \\t]+بندی', '', 'زمان‌بندی'],
+  ['بسته[ \\t]+بندی', '', 'بسته‌بندی'],
+  ['رتبه[ \\t]+بندی', '', 'رتبه‌بندی'],
+  ['اولویت[ \\t]+بندی', '', 'اولویت‌بندی'],
+  ['صفحه[ \\t]+بندی', '', 'صفحه‌بندی'],
+  ['صفحه[ \\t]+کلید', '', 'صفحه‌کلید'],
+  ['سرمایه[ \\t]+گذاری', '', 'سرمایه‌گذاری'],
+  ['سرمایه[ \\t]+گذار', '', 'سرمایه‌گذار'],
+  ['بهره[ \\t]+برداری', '', 'بهره‌برداری'],
+  ['بهره[ \\t]+وری', '', 'بهره‌وری'],
+  ['دانش[ \\t]+آموزان', '', 'دانش‌آموزان'],
+  ['دانش[ \\t]+آموز', '', 'دانش‌آموز'],
+  ['این[ \\t]+گونه', '', 'این‌گونه'],
+  ['آن[ \\t]+گونه', '', 'آن‌گونه'],
+  ['این[ \\t]+طور', '', 'این‌طور'],
+  ['آن[ \\t]+طور', '', 'آن‌طور']
 ];
 
 const COMPOUND_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = COMPOUND_PAIRS.map(
-  ([pattern, replacement]) => [
+  ([pattern, lookahead, replacement]) => [
     new RegExp(
-      `(?<![${PERSIAN_LETTERS_CLASS}\\u200C])(${pattern})(?![${PERSIAN_LETTERS_CLASS}\\u200C])`,
+      `(?<![${PERSIAN_LETTERS_CLASS}\\u200C])(${pattern})(?![${PERSIAN_LETTERS_CLASS}\\u200C])${lookahead}`,
       'gu'
     ),
     replacement
@@ -264,26 +490,54 @@ const COMPOUND_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = COMPOUND
 );
 
 const GENERAL_SUFFIXES = [
-  'هایمان', 'هایتان', 'هایشان', 'هایی', 'هایم', 'هایت', 'هایش', 'های', 'هاست', 'ها',
+  'هایمان', 'هایتان', 'هایشان', 'هاییم', 'هایید', 'هایند',
+  'هاشون', 'هاتون', 'هامو', 'هاتو', 'هاشو',
+  'هایی', 'هایم', 'هایت', 'هایش', 'های', 'هاست', 'هام', 'هاش', 'ها',
   'ترین', 'ترند', 'تریم', 'ترید', 'تری', 'ترش', 'تر',
   'مان', 'تان', 'شان',
   'گر', 'گان',
   'ایم', 'اید', 'اند', 'ام', 'اش'
 ];
 
+const HA_SUFFIXES = new Set(GENERAL_SUFFIXES.filter((s) => s.startsWith('ها')));
+
 const GENERAL_SUFFIX_REGEX = new RegExp(
-  `(?<![${PERSIAN_LETTERS_CLASS}\\u200C}])(${PERSIAN_WORD_PATTERN})[ \\t]+(${GENERAL_SUFFIXES.join('|')})(?![${PERSIAN_LETTERS_CLASS}\\u200C])`,
+  `(?<![${PERSIAN_LETTERS_CLASS}\\u200C])(${PERSIAN_WORD_PATTERN})[ \\t]+(${GENERAL_SUFFIXES.join('|')})(?![${PERSIAN_LETTERS_CLASS}\\u200C])`,
   'gu'
 );
 
 const HEH_EY_SUFFIX_REGEX = new RegExp(
-  `(?<![${PERSIAN_LETTERS_CLASS}\\u200C}])(${PERSIAN_WORD_PATTERN}ه)[ \\t]+(ای)(?![${PERSIAN_LETTERS_CLASS}\\u200C])`,
+  `(?<![${PERSIAN_LETTERS_CLASS}\\u200C])([${PERSIAN_LETTERS_CLASS}]+(?:\\u200C[${PERSIAN_LETTERS_CLASS}]+)*ه)[ \\t]+(ای)(?![${PERSIAN_LETTERS_CLASS}\\u200C])`,
   'gu'
 );
 
 const SUFFIX_LEFT_WORD_STOPLIST = new Set([
   'و', 'یا', 'که', 'را', 'از', 'به', 'با', 'در', 'بر', 'تا', 'اگر', 'اما', 'ولی',
-  'چون', 'برای', 'است', 'هست', 'نیست', 'شد', 'بود', 'این', 'آن', 'نه', 'چه', 'کی'
+  'چون', 'برای', 'است', 'هست', 'نیست', 'شد', 'بود', 'این', 'آن', 'نه', 'چه', 'کی',
+  'هم', 'بسیار', 'حتی', 'فقط', 'تنها', 'بلکه', 'زیرا', 'گرچه', 'اگرچه', 'چنانچه',
+  'هرچند', 'بنابراین', 'پس', 'سپس', 'نیز', 'هنوز', 'دیگر', 'شاید', 'وقتی', 'هنگامی',
+  'اینکه', 'آنکه', 'می', 'نمی', 'هر', 'هیچ', 'کجا'
+]);
+
+const HEH_EY_BLOCKED_STEMS = new Set([
+  ...SUFFIX_LEFT_WORD_STOPLIST,
+  'همه', 'آنچه', 'هرچه', 'سه'
+]);
+
+const ALLOWED_GAR_STEMS = new Set([
+  'کار', 'ویرایش', 'جستجو', 'تحلیل', 'پژوهش', 'طراحی', 'گزارش', 'مرور', 'درمان', 'روان',
+  'آموزش', 'نمایش', 'آرایش', 'تصویر', 'تفسیر', 'حساب', 'صنعت', 'آهن', 'زر', 'مس',
+  'تولید', 'تنظیم', 'مدد', 'امداد', 'غارت', 'توطئه', 'فتنه', 'جادو', 'سحر', 'کیمیا',
+  'ریخته', 'تراش', 'شیشه', 'کوزه', 'رفو', 'خنیا', 'افسون', 'داد', 'ستم', 'بیداد',
+  'خیر', 'شر', 'حیله', 'تقلب', 'تخریب', 'تصحیح', 'تأثیر'
+]);
+
+const SHAN_DIGNITY_BLOCKED_STEMS = new Set([
+  'حفظ', 'رعایت', 'دارای', 'عدم', 'ارتقای', 'ارتقاء', 'باید', 'نباید', 'حرمت', 'مقام'
+]);
+
+const ARABIC_AL_FOLLOWING_WORDS = new Set([
+  'القری', 'البنین', 'الفساد', 'الکتاب', 'المؤمنین'
 ]);
 
 const SPECIAL_ENCLITIC_SUFFIXES = new Set(['ام', 'اش', 'ایم', 'اید', 'اند']);
@@ -294,6 +548,64 @@ const ALLOWED_NON_HEH_STEMS = new Set([
 const BLOCKED_PRONOUN_STEMS = new Set([
   'من', 'تو', 'او', 'ما', 'شما', 'همه', 'هیچ', 'خود'
 ]);
+
+function isPersianClassCode(unit: number): boolean {
+  return (
+    (unit >= 0x0621 && unit <= 0x0628) ||
+    (unit >= 0x062a && unit <= 0x063a) ||
+    (unit >= 0x0641 && unit <= 0x0642) ||
+    (unit >= 0x0644 && unit <= 0x0648) ||
+    (unit >= 0x064b && unit <= 0x065f) ||
+    unit === 0x0670 ||
+    unit === 0x067e ||
+    unit === 0x0686 ||
+    unit === 0x0698 ||
+    unit === 0x06a9 ||
+    unit === 0x06af ||
+    unit === 0x06cc
+  );
+}
+
+function previousPersianWord(text: string, beforeOffset: number): string | null {
+  let idx = beforeOffset - 1;
+  while (idx >= 0) {
+    const u = text.charCodeAt(idx);
+    if (u === 0x0020 || u === 0x0009) {
+      idx -= 1;
+    } else {
+      break;
+    }
+  }
+  if (idx < 0 || !isPersianClassCode(text.charCodeAt(idx))) {
+    return null;
+  }
+  const end = idx + 1;
+  while (idx >= 0 && isPersianClassCode(text.charCodeAt(idx))) {
+    idx -= 1;
+  }
+  return text.slice(idx + 1, end);
+}
+
+function nextPersianWord(text: string, afterOffset: number): string | null {
+  const len = text.length;
+  let idx = afterOffset;
+  while (idx < len) {
+    const u = text.charCodeAt(idx);
+    if (u === 0x0020 || u === 0x0009) {
+      idx += 1;
+    } else {
+      break;
+    }
+  }
+  if (idx >= len || !isPersianClassCode(text.charCodeAt(idx))) {
+    return null;
+  }
+  const start = idx;
+  while (idx < len && isPersianClassCode(text.charCodeAt(idx))) {
+    idx += 1;
+  }
+  return text.slice(start, idx);
+}
 
 function replaceWithTemplateCount(
   regex: RegExp,
@@ -316,17 +628,9 @@ function normalizeHalfSpaces(text: string): { text: string; fixes: number } {
   result = cleanup1.text;
   fixes += cleanup1.count;
 
-  result = result.replace(ZWNJ_SPACE_AROUND_REGEX, (match) => {
-    if (match === '\u200C') {
-      return match;
-    }
-    fixes += 1;
-    return '\u200C';
-  });
-
-  const cleanup3 = replaceWithTemplateCount(ZWNJ_BAD_BOUNDARY_REGEX, result, '');
-  result = cleanup3.text;
-  fixes += cleanup3.count;
+  const cleanup2 = replaceWithTemplateCount(ZWNJ_BAD_BOUNDARY_REGEX, result, '');
+  result = cleanup2.text;
+  fixes += cleanup2.count;
 
   for (const [regex, replacement] of COMPOUND_REPLACEMENTS) {
     result = result.replace(regex, (match) => {
@@ -337,36 +641,74 @@ function normalizeHalfSpaces(text: string): { text: string; fixes: number } {
     });
   }
 
-  result = result.replace(MI_PREFIX_REGEX, (match, prefix: string, stem: string) => {
-    if (MI_NEXT_WORD_STOPLIST.has(stem)) {
-      return match;
+  result = result.replace(
+    MI_PREFIX_REGEX,
+    (match, prefix: string, stem: string, offset: number, fullString: string) => {
+      if (prefix === 'نمی') {
+        if (NEMI_NEXT_WORD_STOPLIST.has(stem)) {
+          return match;
+        }
+      } else {
+        if (MI_NEXT_WORD_STOPLIST.has(stem)) {
+          return match;
+        }
+        const prevWord = previousPersianWord(fullString, offset);
+        if (prevWord !== null && MI_PREV_WORD_STOPLIST.has(prevWord)) {
+          return match;
+        }
+      }
+      const replacement = `${prefix}\u200C${stem}`;
+      if (replacement !== match) {
+        fixes += 1;
+      }
+      return replacement;
     }
-    const replacement = `${prefix}\u200C${stem}`;
-    if (replacement !== match) {
-      fixes += 1;
-    }
-    return replacement;
-  });
+  );
 
   for (let pass = 0; pass < 2; pass += 1) {
     let passCount = 0;
-    result = result.replace(GENERAL_SUFFIX_REGEX, (match, stem: string, suffix: string) => {
-      if (SUFFIX_LEFT_WORD_STOPLIST.has(stem)) {
-        return match;
-      }
-      if (SPECIAL_ENCLITIC_SUFFIXES.has(suffix)) {
-        if (!stem.endsWith('ه') && !ALLOWED_NON_HEH_STEMS.has(stem)) {
-          if (Array.from(stem).length < 3 || BLOCKED_PRONOUN_STEMS.has(stem)) {
+    result = result.replace(
+      GENERAL_SUFFIX_REGEX,
+      (match, stem: string, suffix: string, offset: number, fullString: string) => {
+        if ((stem === 'این' || stem === 'آن') && HA_SUFFIXES.has(suffix)) {
+          const replacement = `${stem}\u200C${suffix}`;
+          if (replacement !== match) {
+            passCount += 1;
+          }
+          return replacement;
+        }
+        if (stem === 'خیلی' && !HA_SUFFIXES.has(suffix)) {
+          return match;
+        }
+        if (SUFFIX_LEFT_WORD_STOPLIST.has(stem)) {
+          return match;
+        }
+        if (suffix === 'گر' && !ALLOWED_GAR_STEMS.has(stem)) {
+          return match;
+        }
+        if (suffix === 'شان' && SHAN_DIGNITY_BLOCKED_STEMS.has(stem)) {
+          return match;
+        }
+        if (suffix === 'ام') {
+          const nextWord = nextPersianWord(fullString, offset + match.length);
+          if (nextWord !== null && ARABIC_AL_FOLLOWING_WORDS.has(nextWord)) {
             return match;
           }
         }
+        if (SPECIAL_ENCLITIC_SUFFIXES.has(suffix)) {
+          if (!stem.endsWith('ه') && !ALLOWED_NON_HEH_STEMS.has(stem)) {
+            if (Array.from(stem).length < 3 || BLOCKED_PRONOUN_STEMS.has(stem)) {
+              return match;
+            }
+          }
+        }
+        const replacement = `${stem}\u200C${suffix}`;
+        if (replacement !== match) {
+          passCount += 1;
+        }
+        return replacement;
       }
-      const replacement = `${stem}\u200C${suffix}`;
-      if (replacement !== match) {
-        passCount += 1;
-      }
-      return replacement;
-    });
+    );
     fixes += passCount;
     if (passCount === 0) {
       break;
@@ -374,6 +716,9 @@ function normalizeHalfSpaces(text: string): { text: string; fixes: number } {
   }
 
   result = result.replace(HEH_EY_SUFFIX_REGEX, (match, stem: string, suffix: string) => {
+    if (HEH_EY_BLOCKED_STEMS.has(stem)) {
+      return match;
+    }
     const replacement = `${stem}\u200C${suffix}`;
     if (replacement !== match) {
       fixes += 1;
@@ -389,17 +734,106 @@ function normalizeHalfSpaces(text: string): { text: string; fixes: number } {
 }
 
 const PERSIAN_QUOTED_REGEX = /"([^"\n]+)"/gu;
+const PERSIAN_CURLY_QUOTED_REGEX = /“([^”\n]+)”/gu;
 const MULTI_HORIZONTAL_SPACE_REGEX = /(?<=\S)[ \t]{2,}/gu;
-const SPACE_BEFORE_PUNCTUATION_REGEX = /[ \t]+([،؛؟.!:»\)\]])/gu;
+const SPACE_BEFORE_PUNCTUATION_REGEX = /(?<=[^\[\s])[ \t]+([،؛؟.!:…»\)\]])/gu;
 const SPACE_INSIDE_GUILLEMETS_OPEN_REGEX = /«[ \t]+/gu;
 const SPACE_INSIDE_GUILLEMETS_CLOSE_REGEX = /[ \t]+»/gu;
 const SPACE_INSIDE_PARENS_OPEN_REGEX = /\([ \t]+/gu;
 const SPACE_INSIDE_PARENS_CLOSE_REGEX = /[ \t]+\)/gu;
+const SPACE_INSIDE_BRACKETS_OPEN_REGEX = /\[[ \t]+(?=[^\]\s])/gu;
+const SPACE_INSIDE_BRACKETS_CLOSE_REGEX = /(?<=[^\[\s])[ \t]+\]/gu;
 
-const PUNCT_SET = new Set(['،', '؛', '؟', '.', '!', ':']);
+const PUNCT_SET = new Set(['،', '؛', '؟', '.', '!', ':', '…']);
 const WHITESPACE_CHAR_REGEX = /^\s$/u;
 
-function ensureSingleSpaceAfterPunctuation(text: string): { text: string; count: number } {
+function protectedSpanEdgeCode(span: string, fromEnd: boolean): number | undefined {
+  const scalars = Array.from(span);
+  if (fromEnd) {
+    for (let i = scalars.length - 1; i >= 0; i -= 1) {
+      if (scalars[i] !== ' ' && scalars[i] !== '\t') {
+        return scalars[i].codePointAt(0);
+      }
+    }
+  } else {
+    for (let i = 0; i < scalars.length; i += 1) {
+      if (scalars[i] !== ' ' && scalars[i] !== '\t') {
+        return scalars[i].codePointAt(0);
+      }
+    }
+  }
+  return undefined;
+}
+
+function effectiveScalar(
+  chars: string[],
+  index: number,
+  protectedSpans: readonly string[],
+  fromEnd: boolean
+): { code: number; fromProtected: boolean } | undefined {
+  if (index < 0 || index >= chars.length) {
+    return undefined;
+  }
+  const code = chars[index].codePointAt(0);
+  if (code === undefined) {
+    return undefined;
+  }
+  if (fromEnd && code === PLACEHOLDER_END_CODE) {
+    const pIdx = decodePlaceholderAtEnd(chars, index);
+    if (pIdx !== null && pIdx < protectedSpans.length) {
+      const edge = protectedSpanEdgeCode(protectedSpans[pIdx], true);
+      if (edge !== undefined) {
+        return { code: edge, fromProtected: true };
+      }
+    }
+  } else if (!fromEnd && code === PLACEHOLDER_START_CODE) {
+    const decoded = decodePlaceholderAtStart(chars, index);
+    if (decoded !== null && decoded.index < protectedSpans.length) {
+      const edge = protectedSpanEdgeCode(protectedSpans[decoded.index], false);
+      if (edge !== undefined) {
+        return { code: edge, fromProtected: true };
+      }
+    }
+  }
+  return { code, fromProtected: false };
+}
+
+function quotedNonPersianIndices(chars: string[]): Set<number> {
+  const protectedIndices = new Set<number>();
+  let i = 0;
+  while (i < chars.length) {
+    const ch = chars[i];
+    if (ch === '"' || ch === '“') {
+      const closing = ch === '"' ? '"' : '”';
+      let j = i + 1;
+      let foundClose: number | null = null;
+      while (j < chars.length) {
+        if (chars[j] === '\n' || chars[j] === '\r') {
+          break;
+        }
+        if (chars[j] === closing) {
+          foundClose = j;
+          break;
+        }
+        j += 1;
+      }
+      if (foundClose !== null) {
+        for (let k = i; k <= foundClose; k += 1) {
+          protectedIndices.add(k);
+        }
+        i = foundClose + 1;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  return protectedIndices;
+}
+
+function ensureSingleSpaceAfterPunctuation(
+  text: string,
+  protectedSpans: readonly string[] = []
+): { text: string; count: number } {
   const chars = Array.from(text);
   if (chars.length < 2) {
     return { text, count: 0 };
@@ -410,7 +844,43 @@ function ensureSingleSpaceAfterPunctuation(text: string): { text: string; count:
 
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i];
+
+    if (ch === '«' && i > 0) {
+      const prev = chars[i - 1];
+      const prevCp = prev.codePointAt(0)!;
+      const prevAllowsSpaceBeforeGuillemet =
+        prev === '»' ||
+        prev === ')' ||
+        prev === ']' ||
+        prev === '}' ||
+        prevCp === PLACEHOLDER_END_CODE ||
+        isPersianLetterCode(prevCp) ||
+        isLatinLetterCode(prevCp) ||
+        isAnyDigitCode(prevCp);
+      if (prevAllowsSpaceBeforeGuillemet && out[out.length - 1] !== ' ') {
+        out.push(' ');
+        count += 1;
+      }
+    }
+
     out.push(ch);
+
+    if (ch === '»' && i + 1 < chars.length) {
+      const next = chars[i + 1];
+      const nextCp = next.codePointAt(0)!;
+      const shouldSpaceAfterGuillemet =
+        next === '«' ||
+        next === '(' ||
+        nextCp === PLACEHOLDER_START_CODE ||
+        isPersianLetterCode(nextCp) ||
+        isLatinLetterCode(nextCp) ||
+        isAnyDigitCode(nextCp);
+      if (shouldSpaceAfterGuillemet) {
+        out.push(' ');
+        count += 1;
+      }
+      continue;
+    }
 
     if (!PUNCT_SET.has(ch) || i + 1 >= chars.length) {
       continue;
@@ -424,6 +894,9 @@ function ensureSingleSpaceAfterPunctuation(text: string): { text: string; count:
       next === ')' ||
       next === ']' ||
       next === '}' ||
+      next === '"' ||
+      next === '”' ||
+      next === "'" ||
       PUNCT_SET.has(next) ||
       next === ',' ||
       next === ';' ||
@@ -432,16 +905,45 @@ function ensureSingleSpaceAfterPunctuation(text: string): { text: string; count:
       continue;
     }
 
-    const prevIsDigit = prev !== undefined && isAnyDigitCode(prev.codePointAt(0)!);
-    const nextIsDigit = isAnyDigitCode(next.codePointAt(0)!);
+    const prevEff = effectiveScalar(chars, i - 1, protectedSpans, true);
+    const nextEff = effectiveScalar(chars, i + 1, protectedSpans, false);
+
+    const prevIsDigit = prevEff !== undefined && isAnyDigitCode(prevEff.code);
+    const nextIsDigit = nextEff !== undefined && isAnyDigitCode(nextEff.code);
     if ((ch === '.' || ch === ':' || ch === ',') && prevIsDigit && nextIsDigit) {
       continue;
+    }
+
+    if (ch === '.') {
+      const prevIsAsciiAlnum =
+        prevEff !== undefined &&
+        (isLatinLetterCode(prevEff.code) || isAsciiDigitCode(prevEff.code));
+      const nextIsLowerLatin = nextEff !== undefined && isLowercaseLatinCode(nextEff.code);
+      const prevIsUpperLatin = prevEff !== undefined && isUppercaseLatinCode(prevEff.code);
+      const nextIsUpperLatin = nextEff !== undefined && isUppercaseLatinCode(nextEff.code);
+      if ((prevIsAsciiAlnum && nextIsLowerLatin) || (prevIsUpperLatin && nextIsUpperLatin)) {
+        continue;
+      }
+    }
+
+    if (ch === ':') {
+      const prevIsAsciiAlnumOrColon =
+        prev === ':' ||
+        (prevEff !== undefined &&
+          (isLatinLetterCode(prevEff.code) || isAsciiDigitCode(prevEff.code)));
+      const nextIsAsciiAlnum =
+        nextEff !== undefined &&
+        (isLatinLetterCode(nextEff.code) || isAsciiDigitCode(nextEff.code));
+      if (prevIsAsciiAlnumOrColon && nextIsAsciiAlnum) {
+        continue;
+      }
     }
 
     const nextCp = next.codePointAt(0)!;
     const shouldSpace =
       next === '«' ||
       next === '(' ||
+      nextCp === PLACEHOLDER_START_CODE ||
       isPersianLetterCode(nextCp) ||
       isLatinLetterCode(nextCp) ||
       isAnyDigitCode(nextCp);
@@ -457,28 +959,37 @@ function ensureSingleSpaceAfterPunctuation(text: string): { text: string; count:
 
 function normalizePunctuation(
   text: string,
-  allowPersianPunctuation: boolean
+  allowPersianPunctuation: boolean,
+  protectedSpans: readonly string[] = []
 ): { text: string; fixes: number } {
   let result = text;
   let fixes = 0;
 
   if (allowPersianPunctuation) {
-    result = result.replace(PERSIAN_QUOTED_REGEX, (match, inner: string) => {
-      if (!containsPersian(inner)) {
-        return match;
-      }
-      const replacement = `«${inner}»`;
-      if (replacement !== match) {
-        fixes += 1;
-      }
-      return replacement;
-    });
+    for (const quoteRegex of [PERSIAN_QUOTED_REGEX, PERSIAN_CURLY_QUOTED_REGEX]) {
+      result = result.replace(quoteRegex, (match, inner: string) => {
+        if (!containsPersian(inner)) {
+          return match;
+        }
+        const replacement = `«${inner}»`;
+        if (replacement !== match) {
+          fixes += 1;
+        }
+        return replacement;
+      });
+    }
 
     const chars = Array.from(result);
+    const nonPersianQuoted = quotedNonPersianIndices(chars);
     const out: string[] = [];
 
     for (let i = 0; i < chars.length; i += 1) {
       const ch = chars[i];
+      if (nonPersianQuoted.has(i)) {
+        out.push(ch);
+        continue;
+      }
+
       const prevCp = i > 0 ? chars[i - 1].codePointAt(0) : undefined;
       const nextCp = i + 1 < chars.length ? chars[i + 1].codePointAt(0) : undefined;
 
@@ -486,7 +997,7 @@ function normalizePunctuation(
       while (prevNonSpaceIdx >= 0 && (chars[prevNonSpaceIdx] === ' ' || chars[prevNonSpaceIdx] === '\t')) {
         prevNonSpaceIdx -= 1;
       }
-      const prevNonSpaceCp = prevNonSpaceIdx >= 0 ? chars[prevNonSpaceIdx].codePointAt(0) : undefined;
+      const prevNonSpace = effectiveScalar(chars, prevNonSpaceIdx, protectedSpans, true);
 
       let nextNonSpaceIdx = i + 1;
       while (
@@ -495,8 +1006,17 @@ function normalizePunctuation(
       ) {
         nextNonSpaceIdx += 1;
       }
-      const nextNonSpaceCp =
-        nextNonSpaceIdx < chars.length ? chars[nextNonSpaceIdx].codePointAt(0) : undefined;
+      const nextNonSpace = effectiveScalar(chars, nextNonSpaceIdx, protectedSpans, false);
+
+      const prevIsLatinish =
+        prevNonSpace !== undefined &&
+        (isLatinLetterCode(prevNonSpace.code) ||
+          (prevNonSpace.fromProtected && isAnyDigitCode(prevNonSpace.code)));
+      const nextIsLatinish =
+        nextNonSpace !== undefined &&
+        (isLatinLetterCode(nextNonSpace.code) ||
+          (nextNonSpace.fromProtected && isAnyDigitCode(nextNonSpace.code)));
+      const betweenLatin = prevIsLatinish && nextIsLatinish;
 
       if (ch === ',') {
         const betweenDigits =
@@ -504,11 +1024,6 @@ function normalizePunctuation(
           isAnyDigitCode(prevCp) &&
           nextCp !== undefined &&
           isAnyDigitCode(nextCp);
-        const betweenLatin =
-          prevNonSpaceCp !== undefined &&
-          isLatinLetterCode(prevNonSpaceCp) &&
-          nextNonSpaceCp !== undefined &&
-          isLatinLetterCode(nextNonSpaceCp);
         if (!betweenDigits && !betweenLatin) {
           out.push('،');
           fixes += 1;
@@ -516,11 +1031,6 @@ function normalizePunctuation(
           out.push(ch);
         }
       } else if (ch === ';') {
-        const betweenLatin =
-          prevNonSpaceCp !== undefined &&
-          isLatinLetterCode(prevNonSpaceCp) &&
-          nextNonSpaceCp !== undefined &&
-          isLatinLetterCode(nextNonSpaceCp);
         if (!betweenLatin) {
           out.push('؛');
           fixes += 1;
@@ -546,7 +1056,9 @@ function normalizePunctuation(
     [SPACE_INSIDE_GUILLEMETS_OPEN_REGEX, '«'],
     [SPACE_INSIDE_GUILLEMETS_CLOSE_REGEX, '»'],
     [SPACE_INSIDE_PARENS_OPEN_REGEX, '('],
-    [SPACE_INSIDE_PARENS_CLOSE_REGEX, ')']
+    [SPACE_INSIDE_PARENS_CLOSE_REGEX, ')'],
+    [SPACE_INSIDE_BRACKETS_OPEN_REGEX, '['],
+    [SPACE_INSIDE_BRACKETS_CLOSE_REGEX, ']']
   ];
   for (const [regex, template] of insidePairs) {
     const res = replaceWithTemplateCount(regex, result, template);
@@ -559,7 +1071,7 @@ function normalizePunctuation(
     return p1;
   });
 
-  const ensured = ensureSingleSpaceAfterPunctuation(result);
+  const ensured = ensureSingleSpaceAfterPunctuation(result, protectedSpans);
   result = ensured.text;
   fixes += ensured.count;
 
@@ -605,21 +1117,12 @@ function convertDigits(
   return { text: out.join(''), fixes };
 }
 
-export function normalizePersian(
-  text: string,
-  options: NormalizerOptions = DEFAULT_NORMALIZER_OPTIONS
+function normalizeSegmentBySegment(
+  originalText: string,
+  segments: readonly TextSegment[],
+  proseHasPersian: boolean,
+  options: NormalizerOptions
 ): NormalizerResult {
-  if (!text) {
-    return {
-      originalText: text,
-      normalizedText: text,
-      stats: { zwnjFixes: 0, charFixes: 0, punctuationFixes: 0, digitFixes: 0 }
-    };
-  }
-
-  const segments = splitIntoSegments(text);
-  const wholeTextHasPersian = containsPersian(text);
-
   let output = '';
   const stats: NormalizerStats = {
     zwnjFixes: 0,
@@ -649,10 +1152,7 @@ export function normalizePersian(
     }
 
     if (options.fixPunctuation) {
-      const res = normalizePunctuation(
-        current,
-        wholeTextHasPersian || containsPersian(current)
-      );
+      const res = normalizePunctuation(current, proseHasPersian || containsPersian(current));
       current = res.text;
       stats.punctuationFixes += res.fixes;
     }
@@ -665,6 +1165,85 @@ export function normalizePersian(
 
     output += current;
   }
+
+  return {
+    originalText,
+    normalizedText: output,
+    stats
+  };
+}
+
+export function normalizePersian(
+  text: string,
+  options: NormalizerOptions = DEFAULT_NORMALIZER_OPTIONS
+): NormalizerResult {
+  if (!text) {
+    return {
+      originalText: text,
+      normalizedText: text,
+      stats: { zwnjFixes: 0, charFixes: 0, punctuationFixes: 0, digitFixes: 0 }
+    };
+  }
+
+  const segments = splitIntoSegments(text);
+  const proseHasPersian = segments.some((s) => s.kind === 'prose' && containsPersian(s.text));
+
+  let hasReservedPUA = false;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)!;
+    if (cp >= 0xe000 && cp <= 0xe01f) {
+      hasReservedPUA = true;
+      break;
+    }
+  }
+  if (hasReservedPUA) {
+    return normalizeSegmentBySegment(text, segments, proseHasPersian, options);
+  }
+
+  const protectedSpans: string[] = [];
+  let working = '';
+  for (const segment of segments) {
+    if (segment.kind === 'protected') {
+      const idx = protectedSpans.length;
+      protectedSpans.push(segment.text);
+      working += encodePlaceholder(idx);
+    } else {
+      working += segment.text;
+    }
+  }
+
+  const stats: NormalizerStats = {
+    zwnjFixes: 0,
+    charFixes: 0,
+    punctuationFixes: 0,
+    digitFixes: 0
+  };
+
+  if (options.normalizeCharacters) {
+    const res = normalizeCharacters(working, options.digitConversion);
+    working = res.text;
+    stats.charFixes += res.fixes;
+  }
+
+  if (options.fixHalfSpace) {
+    const res = normalizeHalfSpaces(working);
+    working = res.text;
+    stats.zwnjFixes += res.fixes;
+  }
+
+  if (options.fixPunctuation) {
+    const res = normalizePunctuation(working, proseHasPersian, protectedSpans);
+    working = res.text;
+    stats.punctuationFixes += res.fixes;
+  }
+
+  if (options.digitConversion !== 'none') {
+    const res = convertDigits(working, options.digitConversion);
+    working = res.text;
+    stats.digitFixes += res.fixes;
+  }
+
+  const output = restorePlaceholders(working, protectedSpans);
 
   return {
     originalText: text,

@@ -148,6 +148,23 @@ function updatePreviewOnly(): void {
   }
 }
 
+function createBrandMarkSvg(size = 15): SVGSVGElement {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.3');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const path = document.createElementNS(svgNS, 'path');
+  path.setAttribute('d', 'M4 7h11M4 12h7M4 17h5M14 15l2.5 2.5L21 12');
+  svg.appendChild(path);
+  return svg;
+}
+
 function shortProviderLabel(provider: LLMProviderKind, lang: AppLanguage): string {
   switch (provider) {
     case 'gemini':
@@ -187,7 +204,7 @@ function render(): void {
   brand.className = 'brand-row';
   const mark = document.createElement('div');
   mark.className = 'brand-mark';
-  mark.textContent = '✓';
+  mark.appendChild(createBrandMarkSvg(15));
   const titles = document.createElement('div');
   titles.className = 'brand-titles';
   const t1 = document.createElement('div');

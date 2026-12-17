@@ -34,7 +34,11 @@ const CSS_NAME_OVERRIDES = {
   diffDeleteBackground: 'diff-delete-bg',
   diffDeleteForeground: 'diff-delete-fg',
   diffInsertBackground: 'diff-insert-bg',
-  diffInsertForeground: 'diff-insert-fg'
+  diffInsertForeground: 'diff-insert-fg',
+  successBackground: 'success-bg',
+  warningBackground: 'warning-bg',
+  errorBackground: 'error-bg',
+  errorForeground: 'error-fg'
 };
 
 function cssVarName(tokenKey) {
@@ -72,6 +76,20 @@ function generateSwiftTokens(tokens) {
   lines.push('public enum ViraDesignRadii {');
   for (const [key, value] of Object.entries(tokens.radii)) {
     lines.push(`    public static let ${key}: CGFloat = ${fmtNum(value)}`);
+  }
+  lines.push('}', '');
+
+  lines.push('public enum ViraDesignSpacing {');
+  for (const [key, value] of Object.entries(tokens.spacing)) {
+    lines.push(`    public static let ${key}: CGFloat = ${fmtNum(value)}`);
+  }
+  lines.push('}', '');
+
+  lines.push('public enum ViraDesignMotion {');
+  for (const [key, value] of Object.entries(tokens.motion)) {
+    if (typeof value === 'number') {
+      lines.push(`    public static let ${key}: Double = ${fmtNum(value)}`);
+    }
   }
   lines.push('}', '');
 
@@ -124,6 +142,14 @@ ${darkVars}
 :host([data-theme="light"]), :root[data-theme="light"] {
 ${lightVars}
   color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host, :root {
+    --vira-motion-snappy: 0ms linear;
+    --vira-motion-smooth: 0ms linear;
+    --vira-motion-tactile: 0ms linear;
+  }
 }
 `;
 }

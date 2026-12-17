@@ -4,9 +4,9 @@ import Observation
 import ViraMatnCore
 
 public enum EditorViewMode: String, Sendable, CaseIterable {
-    case overview
     case diff
     case clean
+    case overview
 }
 
 @Observable
@@ -33,8 +33,16 @@ public final class SessionViewModel {
     public var refinedText: String = ""
     public var diffSegments: [DiffSegment] = []
 
-    public var viewMode: EditorViewMode = .overview
+    public var viewMode: EditorViewMode = .diff {
+        didSet {
+            if viewMode != oldValue {
+                onViewModeChanged?()
+            }
+        }
+    }
     public var isScratchpadMode: Bool = false
+
+    public var isNormalizeOnlyMode: Bool { settings.normalizeOnlyMode }
 
     public var selectedTone: ToneMode
     public var selectedPronoun: PronounLevel
@@ -99,6 +107,7 @@ public final class SessionViewModel {
     public var onOpenAccessibilitySettings: (@MainActor () -> Void)?
     public var onUpdateHotkey: (@MainActor (HotkeyBinding) -> Void)?
     public var onUpdateDockVisibility: (@MainActor (Bool) -> Void)?
+    public var onViewModeChanged: (@MainActor () -> Void)?
 
     public init(
         settings: AppSettings = AppSettings(),
@@ -289,7 +298,7 @@ public final class SessionViewModel {
         }
 
         isScratchpadMode = false
-        viewMode = .overview
+        viewMode = .diff
         originalText = capturedText ?? cleanedCapture
 
         // Instant deterministic offline normalization (< 5 ms)
@@ -298,6 +307,11 @@ public final class SessionViewModel {
         normalizerStats = normResult.stats
         refinedText = normResult.normalizedText
         recomputeDiff()
+
+        if settings.normalizeOnlyMode {
+            lastResultText = normResult.normalizedText
+            return
+        }
 
         guard isProviderConfigured else { return }
 
@@ -334,6 +348,19 @@ public final class SessionViewModel {
         }
     }
 
+    public func toggleNormalizeOnlyMode() {
+        if settings.normalizeOnlyMode {
+            settings.normalizeOnlyMode = false
+            awaitingManualAI = settings.manualAIOnly && isProviderConfigured
+            if !settings.manualAIOnly {
+                reRunAIIfPossible()
+            }
+        } else {
+            settings.normalizeOnlyMode = true
+            applyNormalizerOnly()
+        }
+    }
+
     public func applyNormalizerOnly() {
         debounceTask?.cancel()
         debounceTask = nil
@@ -347,7 +374,7 @@ public final class SessionViewModel {
         servedFromCache = false
         lastRequestTokens = nil
         isBudgetPausedBannerVisible = false
-        awaitingManualAI = settings.manualAIOnly && isProviderConfigured
+        awaitingManualAI = !settings.normalizeOnlyMode && settings.manualAIOnly && isProviderConfigured
 
         let source = isScratchpadMode ? refinedText : originalText
         guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -364,11 +391,12 @@ public final class SessionViewModel {
         recomputeDiff()
 
         if !isScratchpadMode && viewMode == .clean {
-            viewMode = .overview
+            viewMode = .diff
         }
     }
 
     public func selectTone(_ tone: ToneMode) {
+        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
         selectedTone = tone
         if activeModifiers.contains(.proofreadOnly) {
             activeModifiers.remove(.proofreadOnly)
@@ -379,6 +407,7 @@ public final class SessionViewModel {
     }
 
     public func selectPronoun(_ pronoun: PronounLevel) {
+        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
         selectedPronoun = pronoun
         activeCustomInstruction = nil
         hasFollowUpChain = false
@@ -386,6 +415,7 @@ public final class SessionViewModel {
     }
 
     public func selectTaarof(_ taarof: TaarofLevel) {
+        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
         selectedTaarof = taarof
         activeCustomInstruction = nil
         hasFollowUpChain = false
@@ -393,6 +423,7 @@ public final class SessionViewModel {
     }
 
     public func toggleModifier(_ modifier: QuickModifier) {
+        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
         if activeModifiers.contains(modifier) {
             activeModifiers.remove(modifier)
         } else {
@@ -445,6 +476,7 @@ public final class SessionViewModel {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
+        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
         recentPrompts.record(trimmed)
         promptHistoryCursor = nil
         stashedPromptDraft = ""
@@ -509,6 +541,7 @@ public final class SessionViewModel {
         debounceTask?.cancel()
         debounceTask = nil
         cancelStreaming()
+        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
         errorMessage = nil
         fallbackNotice = nil
         servedFromCache = false
@@ -797,7 +830,7 @@ public final class SessionViewModel {
         stashedPromptDraft = ""
 
         isScratchpadMode = false
-        viewMode = .overview
+        viewMode = .diff
         selectedTone = item.tone
         usedAI = item.usedAI
 

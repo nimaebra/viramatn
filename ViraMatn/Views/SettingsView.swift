@@ -75,17 +75,17 @@ public struct SettingsView: View {
                         .padding(.vertical, 8)
                         .background {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                                     .fill(ViraColors.activeThumb)
                                     .shadow(color: Color.black.opacity(0.08), radius: 3, x: 0, y: 1)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                            .strokeBorder(ViraColors.brandPrimary.opacity(0.28), lineWidth: 0.8)
+                                        RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
+                                            .strokeBorder(ViraColors.brandBorder, lineWidth: 0.8)
                                     )
                                     .matchedGeometryEffect(id: "settingsSidebarThumb", in: sidebarNS)
                             }
                         }
-                        .viraHoverSurface(cornerRadius: 9, hoverFill: isSelected ? Color.clear : Color.primary.opacity(0.05))
+                        .viraHoverSurface(cornerRadius: ViraDesignRadii.button, hoverFill: isSelected ? Color.clear : ViraColors.surfaceHover)
                     }
                     .buttonStyle(.plain)
                 }
@@ -210,11 +210,11 @@ private struct GeneralSettingsTab: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(uiState.isRecordingHotkey ? ViraColors.brandPrimary.opacity(0.14) : ViraColors.controlTrack)
+                            RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
+                                .fill(uiState.isRecordingHotkey ? ViraColors.brandTint : ViraColors.controlTrack)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                                 .strokeBorder(
                                     uiState.isRecordingHotkey ? ViraColors.brandPrimary : ViraColors.hairlineBorder,
                                     lineWidth: uiState.isRecordingHotkey ? 1.4 : 0.9
@@ -615,12 +615,7 @@ private struct AIProviderSettingsTab: View {
                                     .foregroundStyle(isSelected ? ViraColors.brandPrimary : Color.secondary)
                                 Spacer()
                                 if kind == .ollama {
-                                    Text(lang == .persian ? "آفلاین" : "Local")
-                                        .font(ViraFont.ui(size: 9.5, weight: .semibold))
-                                        .foregroundStyle(ViraColors.brandPrimary)
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 1.5)
-                                        .background(Capsule().fill(ViraColors.brandPrimary.opacity(0.12)))
+                                    ViraStatusPill(lang == .persian ? "آفلاین" : "Local", tone: .brand)
                                 } else if hasKey {
                                     Circle()
                                         .fill(ViraColors.successEmerald)
@@ -639,17 +634,18 @@ private struct AIProviderSettingsTab: View {
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(isSelected ? ViraColors.brandPrimary.opacity(0.10) : ViraColors.cardSurface)
+                            RoundedRectangle(cornerRadius: ViraDesignRadii.dock, style: .continuous)
+                                .fill(isSelected ? ViraColors.brandTint : ViraColors.cardSurface)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            RoundedRectangle(cornerRadius: ViraDesignRadii.dock, style: .continuous)
                                 .strokeBorder(
-                                    isSelected ? ViraColors.brandPrimary.opacity(0.65) : ViraColors.hairlineBorder,
+                                    isSelected ? ViraColors.brandPrimary.opacity(0.70) : ViraColors.hairlineBorder,
                                     lineWidth: isSelected ? 1.3 : 0.85
                                 )
                         )
-                        .viraHoverSurface(cornerRadius: 11, hoverFill: isSelected ? Color.clear : Color.primary.opacity(0.04))
+                        .shadow(color: isSelected ? ViraColors.brandPrimary.opacity(0.12) : Color.clear, radius: 6, x: 0, y: 2)
+                        .viraHoverSurface(cornerRadius: ViraDesignRadii.dock, hoverFill: isSelected ? Color.clear : ViraColors.surfaceHover)
                     }
                     .buttonStyle(.plain)
                 }
@@ -791,9 +787,9 @@ private struct AIProviderSettingsTab: View {
                                     .foregroundStyle(selected ? ViraColors.brandPrimary : Color.secondary)
                                     .padding(.horizontal, 9.5)
                                     .padding(.vertical, 5)
-                                    .background(Capsule().fill(selected ? ViraColors.brandPrimary.opacity(0.14) : ViraColors.controlTrack))
-                                    .overlay(Capsule().strokeBorder(selected ? ViraColors.brandPrimary.opacity(0.45) : ViraColors.hairlineBorder, lineWidth: 0.75))
-                                    .viraHoverSurface(cornerRadius: 12, hoverFill: selected ? Color.clear : Color.primary.opacity(0.05))
+                                    .background(Capsule().fill(selected ? ViraColors.brandTint : ViraColors.controlTrack))
+                                    .overlay(Capsule().strokeBorder(selected ? ViraColors.brandBorder : ViraColors.hairlineBorder, lineWidth: 0.75))
+                                    .viraHoverSurface(cornerRadius: ViraDesignRadii.card, hoverFill: selected ? Color.clear : ViraColors.surfaceHover)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -913,7 +909,7 @@ private struct AIProviderSettingsTab: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(ViraColors.controlTrack))
+                .background(RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous).fill(ViraColors.controlTrack))
             } else {
                 VStack(spacing: 8) {
                     ForEach(Array(viewModel.settings.fallbackModels.enumerated()), id: \.element.id) { index, entry in
@@ -1054,8 +1050,8 @@ private struct AIProviderSettingsTab: View {
             }
         }
         .padding(9)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ViraColors.controlTrack))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.75))
+        .background(RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous).fill(ViraColors.controlTrack))
+        .overlay(RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.75))
     }
 
     private var guardrailsAndUsageCard: some View {
@@ -1134,7 +1130,7 @@ private struct AIProviderSettingsTab: View {
                 .foregroundStyle(.secondary)
             }
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(ViraColors.controlTrack))
+            .background(RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous).fill(ViraColors.controlTrack))
 
             Toggle(isOn: Binding(
                 get: { viewModel.settings.manualAIOnly },
@@ -1263,12 +1259,12 @@ private struct AIProviderSettingsTab: View {
 
     private func providerSubtitle(_ kind: LLMProviderKind) -> String {
         switch (kind, lang) {
-        case (.gemini, .persian): "رایگان • سریع"
+        case (.gemini, .persian): "رایگان ، سریع"
         case (.groq, .persian): "پاسخ‌دهی آنی"
-        case (.openRouter, .persian): "مدل‌های :free"
+        case (.openRouter, .persian): "مدل‌های free:"
         case (.deepSeek, .persian): "کیفیت و صرفه"
         case (.ollama, .persian): "۱۰۰٪ روی مک شما"
-        case (.custom, .persian): "OpenAI-Compatible"
+        case (.custom, .persian): "\u{2066}OpenAI\u{2069} سازگار"
         case (.gemini, .english): "Free tier • Fast"
         case (.groq, .english): "Ultra-fast inference"
         case (.openRouter, .english): "Includes :free models"
@@ -1477,7 +1473,7 @@ private struct NormalizerSettingsTab: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                             .fill(ViraColors.canvasSurface)
                     )
                     .textSelection(.enabled)
@@ -1708,7 +1704,7 @@ private struct PresetsSettingsTab: View {
                                 .padding(.vertical, 6)
                                 .background {
                                     if selected {
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                                             .fill(ViraColors.activeThumb)
                                             .shadow(color: Color.black.opacity(0.08), radius: 2, x: 0, y: 1)
                                             .matchedGeometryEffect(id: "presetSectionThumb", in: sectionNS)
@@ -1719,8 +1715,8 @@ private struct PresetsSettingsTab: View {
                     }
                 }
                 .padding(3)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ViraColors.controlTrack))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.75))
+                .background(RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous).fill(ViraColors.controlTrack))
+                .overlay(RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.75))
 
                 // Entry selector pills / list
                 VStack(spacing: 6) {
@@ -1758,13 +1754,13 @@ private struct PresetsSettingsTab: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
                             .background(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(isSelected ? ViraColors.brandPrimary.opacity(0.10) : ViraColors.controlTrack)
+                                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
+                                    .fill(isSelected ? ViraColors.brandTint : ViraColors.controlTrack)
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                                     .strokeBorder(
-                                        isSelected ? ViraColors.brandPrimary.opacity(0.45) : ViraColors.hairlineBorder,
+                                        isSelected ? ViraColors.brandBorder : ViraColors.hairlineBorder,
                                         lineWidth: isSelected ? 1.1 : 0.75
                                     )
                             )
@@ -1821,13 +1817,7 @@ private struct PresetsSettingsTab: View {
     }
 
     private var customizedBadge: some View {
-        Text(lang == .persian ? "سفارشی" : "Customized")
-            .font(ViraFont.ui(size: 9.5, weight: .semibold))
-            .foregroundStyle(ViraColors.brandPrimary)
-            .padding(.horizontal, 6.5)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(ViraColors.brandPrimary.opacity(0.14)))
-            .overlay(Capsule().strokeBorder(ViraColors.brandPrimary.opacity(0.28), lineWidth: 0.7))
+        ViraStatusPill(lang == .persian ? "سفارشی" : "Customized", tone: .brand)
     }
 
     private func promptEditorBox(text: Binding<String>, minHeight: CGFloat) -> some View {
@@ -1837,14 +1827,14 @@ private struct PresetsSettingsTab: View {
         )
         .frame(minHeight: minHeight, maxHeight: minHeight + 48)
         .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .fill(ViraColors.canvasSurface)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.9)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous))
     }
 
     private func sectionTitle(_ section: PresetSection) -> String {
@@ -1960,11 +1950,11 @@ private struct FallbackModelPresetsButton: View {
                 .foregroundStyle(isOpen ? ViraColors.brandPrimary : .secondary)
                 .frame(width: 26, height: 26)
                 .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: ViraDesignRadii.row, style: .continuous)
                         .fill(isOpen ? ViraColors.activeThumb : ViraColors.controlTrack)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: ViraDesignRadii.row, style: .continuous)
                         .strokeBorder(
                             isOpen ? ViraColors.brandPrimary.opacity(0.7) : ViraColors.hairlineBorder,
                             lineWidth: 0.75

@@ -117,8 +117,8 @@ public struct OnboardingView: View {
             )
         }
         .padding(3.5)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(ViraColors.controlTrack))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.75))
+        .background(RoundedRectangle(cornerRadius: ViraDesignRadii.dock, style: .continuous).fill(ViraColors.controlTrack))
+        .overlay(RoundedRectangle(cornerRadius: ViraDesignRadii.dock, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.75))
     }
 
     private func stepTabButton(step: Int, title: String, icon: String) -> some View {
@@ -140,7 +140,7 @@ public struct OnboardingView: View {
             .padding(.vertical, 6.5)
             .background {
                 if active {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                         .fill(ViraColors.activeThumb)
                         .shadow(color: Color.black.opacity(0.08), radius: 3, x: 0, y: 1)
                         .matchedGeometryEffect(id: "onboardStepThumb", in: onboardNS)
@@ -251,12 +251,12 @@ public struct OnboardingView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 7)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                                        .fill(selected ? ViraColors.brandPrimary.opacity(0.14) : ViraColors.controlTrack)
+                                    RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
+                                        .fill(selected ? ViraColors.brandTint : ViraColors.controlTrack)
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                                        .strokeBorder(selected ? ViraColors.brandPrimary.opacity(0.5) : ViraColors.hairlineBorder, lineWidth: 0.85)
+                                    RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
+                                        .strokeBorder(selected ? ViraColors.brandBorder : ViraColors.hairlineBorder, lineWidth: 0.85)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -353,7 +353,7 @@ public struct OnboardingView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ViraColors.controlTrack))
+        .background(RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous).fill(ViraColors.controlTrack))
     }
 
     // MARK: - Footer

@@ -117,15 +117,15 @@ public final class FloatingBadgeController {
                 badgePanel.alphaValue = 1
             } else {
                 NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.14
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    context.duration = Double(ViraDesignMotion.tactileMs) / 1000.0
+                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                     badgePanel.animator().alphaValue = 1
                 }
             }
         } else if badgePanel.frame != finalFrame {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                context.duration = Double(ViraDesignMotion.tactileMs) / 1000.0
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 badgePanel.animator().setFrame(finalFrame, display: true)
             }
         }
@@ -146,8 +146,8 @@ public final class FloatingBadgeController {
         hideGeneration += 1
         let expected = hideGeneration
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.10
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            context.duration = 0.12
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
             badgePanel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             Task { @MainActor [weak self] in

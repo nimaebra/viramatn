@@ -47,7 +47,7 @@ export function normalizerBadge(stats: NormalizerStats, lang: AppLanguage): stri
   if (stats.digitFixes > 0) {
     parts.push(`${formatNumber(stats.digitFixes, lang)} ${msg.normalizerTokens.digits}`);
   }
-  return parts.join(' • ');
+  return parts.join(lang === 'fa' ? '، ' : ' · ');
 }
 
 export function missingKeyMessage(provider: LLMProviderKind, lang: AppLanguage): string {

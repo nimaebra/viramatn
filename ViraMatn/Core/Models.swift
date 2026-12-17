@@ -182,16 +182,16 @@ public enum LLMProviderKind: String, Codable, Sendable, CaseIterable, Identifiab
         case .groq: "Groq"
         case .openRouter: "OpenRouter"
         case .deepSeek: "DeepSeek"
-        case .ollama: "Ollama (محلی / آفلاین)"
+        case .ollama: "\u{2066}Ollama\u{2069} (محلی / آفلاین)"
         case .custom: "Custom (OpenAI-Compatible)"
         }
     }
 
     public func localizedName(for language: AppLanguage) -> String {
         switch (self, language) {
-        case (.ollama, .persian): "Ollama (محلی / آفلاین)"
+        case (.ollama, .persian): "\u{2066}Ollama\u{2069} (محلی / آفلاین)"
         case (.ollama, .english): "Ollama (Local / Offline)"
-        case (.custom, .persian): "سفارشی (سازگار با OpenAI)"
+        case (.custom, .persian): "سفارشی (سازگار با \u{2066}OpenAI\u{2069})"
         case (.custom, .english): "Custom (OpenAI-Compatible)"
         default: displayName
         }
@@ -212,10 +212,10 @@ public enum LLMProviderKind: String, Codable, Sendable, CaseIterable, Identifiab
         switch self {
         case .gemini: "gemini-2.5-flash"
         case .groq: "llama-3.3-70b-versatile"
-        case .openRouter: "google/gemini-2.0-flash-exp:free"
+        case .openRouter: "meta-llama/llama-3.3-70b-instruct:free"
         case .deepSeek: "deepseek-chat"
         case .ollama: "qwen2.5:7b"
-        case .custom: "gpt-4o-mini"
+        case .custom: "gpt-4.1-mini"
         }
     }
 
@@ -224,20 +224,21 @@ public enum LLMProviderKind: String, Codable, Sendable, CaseIterable, Identifiab
         case .gemini:
             ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
         case .groq:
-            ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it"]
+            ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b"]
         case .openRouter:
             [
-                "google/gemini-2.0-flash-exp:free",
                 "meta-llama/llama-3.3-70b-instruct:free",
-                "qwen/qwen-2.5-72b-instruct:free",
-                "anthropic/claude-3.5-sonnet"
+                "google/gemma-3-27b-it:free",
+                "qwen/qwen3-32b:free",
+                "google/gemini-2.5-flash",
+                "anthropic/claude-sonnet-4"
             ]
         case .deepSeek:
             ["deepseek-chat", "deepseek-reasoner"]
         case .ollama:
-            ["qwen2.5:7b", "gemma3:12b", "llama3.1:8b", "aya-expanse:8b"]
+            ["qwen2.5:7b", "gemma3:12b", "qwen3:8b", "aya-expanse:8b"]
         case .custom:
-            ["gpt-4o-mini", "gpt-4o"]
+            ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"]
         }
     }
 

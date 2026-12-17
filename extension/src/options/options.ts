@@ -102,6 +102,23 @@ async function updateAndFlash(patch: Partial<ExtensionSettings>): Promise<void> 
   }, 1500);
 }
 
+function createBrandMarkSvg(size = 15): SVGSVGElement {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.3');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const path = document.createElementNS(svgNS, 'path');
+  path.setAttribute('d', 'M4 7h11M4 12h7M4 17h5M14 15l2.5 2.5L21 12');
+  svg.appendChild(path);
+  return svg;
+}
+
 function render(): void {
   applyDocSettings();
   const lang = settings.language;
@@ -115,7 +132,7 @@ function render(): void {
   brand.className = 'brand-row';
   const mark = document.createElement('div');
   mark.className = 'brand-mark';
-  mark.textContent = '✓';
+  mark.appendChild(createBrandMarkSvg(15));
   const titles = document.createElement('div');
   const h1 = document.createElement('div');
   h1.className = 'brand-title';
@@ -304,27 +321,48 @@ function renderAITab(): HTMLElement {
   const card = document.createElement('div');
   card.className = 'card';
 
-  // Provider
+  // Provider 2x3 Card Grid
   const provField = document.createElement('div');
   provField.className = 'field';
   const provLabel = document.createElement('label');
   provLabel.className = 'field-label';
   provLabel.textContent = msg.extension.providerLabel;
-  const provSelect = document.createElement('select');
-  provSelect.className = 'select';
+  const provGrid = document.createElement('div');
+  provGrid.className = 'provider-grid';
   for (const p of SHARED_PROVIDERS) {
-    const opt = document.createElement('option');
-    opt.value = p.id;
-    opt.textContent = lang === 'fa' ? p.displayNameFa : p.displayNameEn;
-    opt.selected = p.id === provider;
-    provSelect.appendChild(opt);
+    const isSelected = p.id === provider;
+    const hasKey = (settings.apiKeysByProvider[p.id as LLMProviderKind] ?? '').trim().length > 0;
+    const provBtn = document.createElement('button');
+    provBtn.type = 'button';
+    provBtn.className = `provider-card ${isSelected ? 'active' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'provider-card-top';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'provider-card-name';
+    nameEl.textContent = lang === 'fa' ? p.displayNameFa : p.displayNameEn;
+    top.appendChild(nameEl);
+
+    if (p.id === 'ollama') {
+      const tag = document.createElement('span');
+      tag.className = 'provider-card-tag';
+      tag.textContent = lang === 'fa' ? 'آفلاین' : 'Local';
+      top.appendChild(tag);
+    } else if (hasKey) {
+      const dot = document.createElement('span');
+      dot.className = 'provider-card-dot';
+      top.appendChild(dot);
+    }
+
+    provBtn.appendChild(top);
+    provBtn.addEventListener('click', () => {
+      testStatus = null;
+      void updateAndFlash({ provider: p.id as LLMProviderKind });
+    });
+    provGrid.appendChild(provBtn);
   }
-  provSelect.addEventListener('change', () => {
-    testStatus = null;
-    void updateAndFlash({ provider: provSelect.value as LLMProviderKind });
-  });
   provField.appendChild(provLabel);
-  provField.appendChild(provSelect);
+  provField.appendChild(provGrid);
   card.appendChild(provField);
 
   // API Key

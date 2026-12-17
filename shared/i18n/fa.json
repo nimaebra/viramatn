@@ -35,6 +35,7 @@
     "copy": "کپی",
     "regenerate": "تنظیم دوباره",
     "normalizeOnly": "فقط نرمال‌سازی",
+    "noAIBadge": "بدون AI",
     "refineWithAI": "ویرایش با هوش مصنوعی",
     "openSettings": "تنظیمات",
     "retry": "تلاش مجدد",
@@ -53,7 +54,8 @@
     "replaced": "متن جایگزین شد",
     "readOnlyHint": "متن انتخاب‌شده قابل ویرایش مستقیم نیست؛ از دکمهٔ کپی استفاده کنید.",
     "proofreadGuardWarning": "پاسخ مدل ساختار جمله را تغییر داد؛ نسخهٔ نرمال‌سازی‌شده حفظ شد.",
-    "missingKeyBanner": "نرمال‌ساز آفلاین انجام شد. برای بازنویسی لحن، کلید {provider} را در تنظیمات وارد کنید."
+    "missingKeyBanner": "نرمال‌ساز آفلاین انجام شد. برای بازنویسی لحن، کلید {provider} را در تنظیمات وارد کنید.",
+    "localNormalizerBanner": "نرمال‌ساز محلی • بدون هوش مصنوعی (۰ توکن)"
   },
   "tones": {
     "colloquial": "محاوره‌ای",
@@ -66,10 +68,20 @@
     "politeYou": "شما",
     "respectful": "محترمانه (بفرمایید)"
   },
+  "pronounsCompact": {
+    "informalYou": "تو",
+    "politeYou": "شما",
+    "respectful": "محترمانه"
+  },
   "taarof": {
     "minimal": "ساده و مستقیم",
     "balanced": "متعادل",
     "polite": "مؤدبانه و با تعارف"
+  },
+  "taarofCompact": {
+    "minimal": "ساده",
+    "balanced": "متعادل",
+    "polite": "با تعارف"
   },
   "modifiers": {
     "proofreadOnly": "فقط اصلاح خطا",
@@ -84,7 +96,9 @@
   "promptBar": {
     "placeholderEdit": "تغییر دلخواه بنویسید... (خلاصه، رسمی‌تر، نکات کلیدی...)",
     "placeholderDraft": "چه متنی بنویسم؟ (مثلاً: ایمیل رسمی مرخصی)",
-    "activePrefix": "دستور فعال:"
+    "activePrefix": "دستور فعال:",
+    "recentTooltip": "دستورهای اخیر (↑ / ↓)",
+    "clearRecent": "پاک کردن دستورهای اخیر"
   },
   "scratchpadHint": "متن خود را اینجا بنویسید یا بچسبانید، سپس نرمال‌سازی یا ویرایش با هوش مصنوعی را بزنید...",
   "extension": {

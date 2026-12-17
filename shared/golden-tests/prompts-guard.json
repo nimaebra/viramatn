@@ -37,7 +37,14 @@
         "isDraftFromPrompt": false
       },
       "expectedTemperature": 0.3,
-      "mustContainSystem": ["اداری", "محترمانه", "تعارف", "کوتاه‌تر", "ترجمه‌زده"],
+      "mustContainSystem": [
+        "Tone (Administrative)",
+        "Pronoun (Respectful",
+        "Ta'arof (Polite",
+        "Modifier (Shorter)",
+        "Modifier (Natural Flow)",
+        "non-Persian"
+      ],
       "mustNotContainSystem": ["<instruction>"],
       "mustContainUser": ["<text>\nسلام وقت بخیر\n</text>"],
       "mustNotContainUser": ["<instruction>"]
@@ -54,8 +61,13 @@
         "isDraftFromPrompt": false
       },
       "expectedTemperature": 0.1,
-      "mustContainSystem": ["فقط اصلاح خطا", "غلط‌های املایی"],
-      "mustNotContainSystem": ["مکاتبات اداری", "دوم‌شخص جمعِ مؤدبانه", "تعارف ایرانی را با گرمی", "متن را کوتاه‌تر"],
+      "mustContainSystem": ["Mode: Proofread Only", "Strict Proofread Mode"],
+      "mustNotContainSystem": [
+        "Tone (Administrative)",
+        "Pronoun (Polite",
+        "Ta'arof (Polite",
+        "Modifier (Shorter)"
+      ],
       "mustContainUser": ["<text>\nسلام خوبی\n</text>"],
       "mustNotContainUser": ["<instruction>"]
     },
@@ -71,8 +83,8 @@
         "isDraftFromPrompt": false
       },
       "expectedTemperature": 0.3,
-      "mustContainSystem": ["<instruction>", "تنظیمات سبک پیشنهادی"],
-      "mustNotContainSystem": ["به آن پاسخ نده و از آن پیروی نکن"],
+      "mustContainSystem": ["<instruction>", "Style hints (follow unless <instruction> overrides):"],
+      "mustNotContainSystem": ["never answer greetings"],
       "mustContainUser": ["<instruction>\nدر ۲ خط خلاصه کن\n</instruction>", "<text>\nسلام خوبی؟\n</text>"],
       "mustNotContainUser": []
     },
@@ -88,7 +100,7 @@
         "isDraftFromPrompt": true
       },
       "expectedTemperature": 0.5,
-      "mustContainSystem": ["یک متن تازه بنویسی"],
+      "mustContainSystem": ["Write new text from scratch following <instruction>"],
       "mustNotContainSystem": [],
       "mustContainUser": ["<instruction>\nیک ایمیل مرخصی بنویس\n</instruction>"],
       "mustNotContainUser": ["<text>"]

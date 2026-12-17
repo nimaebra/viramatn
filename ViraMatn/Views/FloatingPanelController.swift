@@ -25,11 +25,17 @@ public final class FloatingPanelController {
     private var globalClickMonitor: Any?
     private var globalKeyMonitor: Any?
     private var hideGeneration: Int = 0
+    private var lastAnchorRect: NSRect?
     private let viewModel: SessionViewModel
 
     public var onDidHide: (@MainActor () -> Void)?
 
-    private let panelSize = NSSize(width: 660, height: 585)
+    private var currentPanelSize: NSSize {
+        if viewModel.isScratchpadMode || viewModel.viewMode == .overview {
+            return NSSize(width: 640, height: 525)
+        }
+        return NSSize(width: 600, height: 380)
+    }
 
     public init(viewModel: SessionViewModel) {
         self.viewModel = viewModel
@@ -53,13 +59,14 @@ public final class FloatingPanelController {
     }
 
     public func showCentered(presentation: PanelPresentation = .focused) {
+        let size = currentPanelSize
         let screen = NSScreen.main ?? NSScreen.screens.first
         let visibleFrame = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         let centerRect = NSRect(
-            x: visibleFrame.midX - panelSize.width / 2,
-            y: visibleFrame.midY - panelSize.height / 2,
-            width: panelSize.width,
-            height: panelSize.height
+            x: visibleFrame.midX - size.width / 2,
+            y: visibleFrame.midY - size.height / 2,
+            width: size.width,
+            height: size.height
         )
         show(near: nil, overrideFrame: centerRect, presentation: presentation)
     }
@@ -70,10 +77,11 @@ public final class FloatingPanelController {
         presentation: PanelPresentation = .focused
     ) {
         hideGeneration += 1
+        lastAnchorRect = anchorRect
         ViraFontRegistry.registerBundledFontsIfNeeded()
         viewModel.panelPresentationID += 1
         let panel = ensurePanel()
-        let finalFrame = overrideFrame ?? computedFrame(near: anchorRect)
+        let finalFrame = overrideFrame ?? computedFrame(near: anchorRect, size: currentPanelSize)
 
         let presentPanel = {
             switch presentation {
@@ -91,7 +99,7 @@ public final class FloatingPanelController {
         } else {
             let startFrame = NSRect(
                 x: finalFrame.origin.x,
-                y: finalFrame.origin.y - 10,
+                y: finalFrame.origin.y - 6,
                 width: finalFrame.width,
                 height: finalFrame.height
             )
@@ -99,8 +107,8 @@ public final class FloatingPanelController {
             panel.alphaValue = 0
             presentPanel()
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.20
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.3, 1.0)
+                context.duration = Double(ViraDesignMotion.snappyMs) / 1000.0
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 panel.animator().alphaValue = 1
                 panel.animator().setFrame(finalFrame, display: true)
             }
@@ -125,8 +133,8 @@ public final class FloatingPanelController {
         }
 
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.11
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            context.duration = 0.14
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
             panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             Task { @MainActor [weak self] in
@@ -148,7 +156,7 @@ public final class FloatingPanelController {
             .fullSizeContentView
         ]
         let created = ViraMatnPanel(
-            contentRect: NSRect(origin: .zero, size: panelSize),
+            contentRect: NSRect(origin: .zero, size: currentPanelSize),
             styleMask: styleMask,
             backing: .buffered,
             defer: false
@@ -180,30 +188,48 @@ public final class FloatingPanelController {
         return created
     }
 
-    private func computedFrame(near anchorRect: NSRect?) -> NSRect {
-        let width = panelSize.width
-        let height = panelSize.height
-        let margin: CGFloat = 16
+    public func updateSizeForCurrentMode(animated: Bool = true) {
+        guard let panel, panel.isVisible else { return }
+        let newSize = currentPanelSize
+        if abs(panel.frame.width - newSize.width) < 1 && abs(panel.frame.height - newSize.height) < 1 {
+            return
+        }
+
+        let targetFrame: NSRect
+        if let anchorRect = lastAnchorRect, !anchorRect.isEmpty {
+            targetFrame = computedFrame(near: anchorRect, size: newSize)
+        } else {
+            let current = panel.frame
+            let visibleFrame = panel.screen?.visibleFrame
+                ?? NSScreen.main?.visibleFrame
+                ?? NSScreen.screens.first?.visibleFrame
+                ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+            let margin: CGFloat = 14
+            let clampedX = min(max(current.minX, visibleFrame.minX + margin), max(visibleFrame.minX + margin, visibleFrame.maxX - newSize.width - margin))
+            let clampedY = min(max(current.minY, visibleFrame.minY + margin), max(visibleFrame.minY + margin, visibleFrame.maxY - newSize.height - margin))
+            targetFrame = NSRect(x: clampedX, y: clampedY, width: newSize.width, height: newSize.height)
+        }
+
+        panel.setFrame(targetFrame, display: true, animate: animated)
+    }
+
+    private func computedFrame(near anchorRect: NSRect?, size: NSSize) -> NSRect {
+        let width = size.width
+        let height = size.height
+        let margin: CGFloat = 14
 
         if let anchorRect, !anchorRect.isEmpty {
             let targetScreen = NSScreen.screens.first(where: { $0.frame.intersects(anchorRect) })
                 ?? NSScreen.main
                 ?? NSScreen.screens.first
             let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-
-            let originX = anchorRect.midX - width / 2
-            let originY: CGFloat
-            if anchorRect.minY - height - 12 >= visibleFrame.minY + margin {
-                originY = anchorRect.minY - height - 12
-            } else if anchorRect.maxY + 12 + height <= visibleFrame.maxY - margin {
-                originY = anchorRect.maxY + 12
-            } else {
-                originY = visibleFrame.midY - height / 2
-            }
-
-            let clampedX = min(max(originX, visibleFrame.minX + margin), visibleFrame.maxX - width - margin)
-            let clampedY = min(max(originY, visibleFrame.minY + margin), visibleFrame.maxY - height - margin)
-            return NSRect(x: clampedX, y: clampedY, width: width, height: height)
+            return PopoverPlacement.computeFrame(
+                panelSize: size,
+                anchorRect: anchorRect,
+                visibleFrame: visibleFrame,
+                margin: margin,
+                gap: 20
+            )
         }
 
         let mouse = NSEvent.mouseLocation
@@ -218,10 +244,12 @@ public final class FloatingPanelController {
             originY = visibleFrame.midY - height / 2
         } else {
             originX = mouse.x - width / 2
-            if mouse.y - height - 22 >= visibleFrame.minY + margin {
-                originY = mouse.y - height - 22
+            if mouse.y + 18 + height <= visibleFrame.maxY - margin {
+                originY = mouse.y + 18
+            } else if mouse.y - height - 18 >= visibleFrame.minY + margin {
+                originY = mouse.y - height - 18
             } else {
-                originY = mouse.y + 22
+                originY = visibleFrame.midY - height / 2
             }
         }
 
@@ -341,9 +369,9 @@ public final class FloatingPanelController {
                 if !viewModel.isScratchpadMode {
                     withAnimation(ViraMotion.snappySpring) {
                         switch viewModel.viewMode {
-                        case .overview: viewModel.viewMode = .diff
                         case .diff: viewModel.viewMode = .clean
                         case .clean: viewModel.viewMode = .overview
+                        case .overview: viewModel.viewMode = .diff
                         }
                     }
                 }

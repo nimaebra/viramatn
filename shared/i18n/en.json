@@ -35,6 +35,7 @@
     "copy": "Copy",
     "regenerate": "Regenerate",
     "normalizeOnly": "Normalize Only",
+    "noAIBadge": "No AI",
     "refineWithAI": "Refine with AI",
     "openSettings": "Settings",
     "retry": "Retry",
@@ -53,7 +54,8 @@
     "replaced": "Text replaced",
     "readOnlyHint": "Selection is read-only; use Copy instead.",
     "proofreadGuardWarning": "AI output altered sentence structure in Proofread mode; kept offline normalized text.",
-    "missingKeyBanner": "Offline normalization applied. Add a {provider} key in Settings for AI tone refinement."
+    "missingKeyBanner": "Offline normalization applied. Add a {provider} key in Settings for AI tone refinement.",
+    "localNormalizerBanner": "Local Normalizer · No AI (0 tokens)"
   },
   "tones": {
     "colloquial": "Colloquial",
@@ -66,10 +68,20 @@
     "politeYou": "شما (Polite)",
     "respectful": "Respectful"
   },
+  "pronounsCompact": {
+    "informalYou": "تو",
+    "politeYou": "شما",
+    "respectful": "Respectful"
+  },
   "taarof": {
     "minimal": "Direct",
     "balanced": "Balanced",
     "polite": "Polite & Ta'arof"
+  },
+  "taarofCompact": {
+    "minimal": "Direct",
+    "balanced": "Balanced",
+    "polite": "Polite"
   },
   "modifiers": {
     "proofreadOnly": "Proofread Only",
@@ -84,7 +96,9 @@
   "promptBar": {
     "placeholderEdit": "Describe your change... (summarize, polish, bullet points...)",
     "placeholderDraft": "Ask ViraMatn to draft... (e.g., formal leave email)",
-    "activePrefix": "Applied:"
+    "activePrefix": "Applied:",
+    "recentTooltip": "Recent prompts (↑ / ↓)",
+    "clearRecent": "Clear Recent Prompts"
   },
   "scratchpadHint": "Type or paste Persian text here, then normalize or refine with AI...",
   "extension": {

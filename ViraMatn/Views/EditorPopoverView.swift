@@ -15,11 +15,18 @@ public struct EditorPopoverView: View {
         viewModel.settings.appLanguage
     }
 
+    private var preferredSize: CGSize {
+        if viewModel.isScratchpadMode || viewModel.viewMode == .overview {
+            return CGSize(width: 640, height: 525)
+        }
+        return CGSize(width: 600, height: 380)
+    }
+
     public var body: some View {
         ZStack {
-            GlassWindowBackground(material: .hudWindow, cornerRadius: 16)
+            GlassWindowBackground(material: .hudWindow, cornerRadius: ViraDesignRadii.window)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 headerBar
                 controlsDock
                 editorCanvas
@@ -29,24 +36,25 @@ public struct EditorPopoverView: View {
                 } else if viewModel.isBudgetPausedBannerVisible {
                     budgetPausedBanner
                         .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if !viewModel.isProviderConfigured && !viewModel.isScratchpadMode {
+                } else if !viewModel.isProviderConfigured && !viewModel.isScratchpadMode && !viewModel.isNormalizeOnlyMode {
                     missingProviderBanner
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 footerBar
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
         }
-        .frame(width: 660, height: 585)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(width: preferredSize.width, height: preferredSize.height)
+        .clipShape(RoundedRectangle(cornerRadius: ViraDesignRadii.window, style: .continuous))
         .environment(\.layoutDirection, lang.layoutDirection)
         .animation(reduceMotion ? nil : ViraMotion.smoothSpring, value: viewModel.errorMessage)
         .animation(reduceMotion ? nil : ViraMotion.smoothSpring, value: viewModel.isBudgetPausedBannerVisible)
         .animation(reduceMotion ? nil : ViraMotion.smoothSpring, value: viewModel.isStreaming)
         .animation(reduceMotion ? nil : ViraMotion.smoothSpring, value: viewModel.toastMessage)
         .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: viewModel.activeCustomInstruction)
+        .animation(reduceMotion ? nil : ViraMotion.smoothSpring, value: viewModel.viewMode)
+        .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: viewModel.isNormalizeOnlyMode)
     }
 
     // MARK: - Header
@@ -100,13 +108,13 @@ public struct EditorPopoverView: View {
             .padding(.vertical, 4)
             .background(
                 Capsule()
-                    .fill(hasFixes ? ViraColors.brandPrimary.opacity(0.12) : ViraColors.controlTrack)
+                    .fill(hasFixes ? ViraColors.brandTint : ViraColors.controlTrack)
             )
             .overlay(
                 Capsule()
-                    .strokeBorder(hasFixes ? ViraColors.brandPrimary.opacity(0.25) : ViraColors.hairlineBorder, lineWidth: 0.75)
+                    .strokeBorder(hasFixes ? ViraColors.brandBorder : ViraColors.hairlineBorder, lineWidth: 0.75)
             )
-            .viraHoverSurface(cornerRadius: 12)
+            .viraHoverSurface(cornerRadius: ViraDesignRadii.card)
         }
         .buttonStyle(.plain)
         .lineLimit(1)
@@ -130,7 +138,7 @@ public struct EditorPopoverView: View {
                     .foregroundStyle(ViraColors.successEmerald)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(ViraColors.successEmerald.opacity(0.14)))
+                    .background(Capsule().fill(ViraColors.successBackground))
             }
 
             Divider().opacity(0.3)
@@ -191,7 +199,7 @@ public struct EditorPopoverView: View {
                 .padding(.vertical, 2)
                 .background(
                     Capsule()
-                        .fill(active ? ViraColors.brandPrimary.opacity(0.14) : ViraColors.controlTrack)
+                        .fill(active ? ViraColors.brandTint : ViraColors.controlTrack)
                 )
         }
     }
@@ -239,10 +247,12 @@ public struct EditorPopoverView: View {
 
     private var controlsDock: some View {
         let proofreadOnly = viewModel.activeModifiers.contains(.proofreadOnly)
-        return VStack(spacing: 8) {
+        let normalizeOnly = viewModel.isNormalizeOnlyMode
+        let aiDimmed = proofreadOnly || normalizeOnly
+        return VStack(spacing: 7) {
             HStack(spacing: 4) {
                 ForEach(ToneMode.allCases) { tone in
-                    let isSelected = viewModel.selectedTone == tone && !proofreadOnly
+                    let isSelected = viewModel.selectedTone == tone && !aiDimmed
                     Button {
                         withAnimation(reduceMotion ? nil : ViraMotion.snappySpring) {
                             viewModel.selectTone(tone)
@@ -259,30 +269,30 @@ public struct EditorPopoverView: View {
                                 .opacity(isSelected ? 0.95 : 0.65)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 5.5)
                         .background {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
                                     .fill(ViraColors.activeThumb)
                                     .shadow(color: Color.black.opacity(0.09), radius: 3, x: 0, y: 1)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(ViraColors.brandPrimary.opacity(0.32), lineWidth: 0.8)
+                                        RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
+                                            .strokeBorder(ViraColors.brandBorder, lineWidth: 0.8)
                                     )
                                     .matchedGeometryEffect(id: "toneThumb", in: popoverNS)
                             }
                         }
-                        .viraHoverSurface(cornerRadius: 8, hoverFill: isSelected ? Color.clear : Color.primary.opacity(0.04))
+                        .viraHoverSurface(cornerRadius: ViraDesignRadii.button, hoverFill: isSelected ? Color.clear : ViraColors.surfaceHover)
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(3.5)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(ViraColors.controlTrack))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.8))
-            .opacity(proofreadOnly ? 0.55 : 1.0)
+            .background(RoundedRectangle(cornerRadius: ViraDesignRadii.dock, style: .continuous).fill(ViraColors.controlTrack))
+            .overlay(RoundedRectangle(cornerRadius: ViraDesignRadii.dock, style: .continuous).strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.8))
+            .opacity(aiDimmed ? 0.55 : 1.0)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 ViraDropdownSelect(
                     options: PronounLevel.allCases,
                     selection: Binding(
@@ -290,10 +300,12 @@ public struct EditorPopoverView: View {
                         set: { viewModel.selectPronoun($0) }
                     ),
                     leadingIcon: "person.2",
-                    style: .capsuleCompact
+                    style: .capsuleCompact,
+                    triggerTitle: { level in L10n.pronounCompactTitle(level, lang: lang) }
                 ) { level in
                     L10n.pronounTitle(level, lang: lang)
                 }
+                .opacity(normalizeOnly ? 0.65 : 1.0)
 
                 ViraDropdownSelect(
                     options: TaarofLevel.allCases,
@@ -302,21 +314,23 @@ public struct EditorPopoverView: View {
                         set: { viewModel.selectTaarof($0) }
                     ),
                     leadingIcon: "sparkles",
-                    style: .capsuleCompact
+                    style: .capsuleCompact,
+                    triggerTitle: { level in L10n.taarofCompactTitle(level, lang: lang) }
                 ) { level in
                     L10n.taarofTitle(level, lang: lang)
                 }
+                .opacity(normalizeOnly ? 0.65 : 1.0)
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
 
                 ForEach(QuickModifier.allCases) { modifier in
-                    let active = viewModel.activeModifiers.contains(modifier)
+                    let active = !normalizeOnly && viewModel.activeModifiers.contains(modifier)
                     Button {
                         withAnimation(reduceMotion ? nil : ViraMotion.snappySpring) {
                             viewModel.toggleModifier(modifier)
                         }
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3.5) {
                             if active {
                                 Image(systemName: "checkmark")
                                     .font(.system(size: 9.5, weight: .bold))
@@ -327,20 +341,23 @@ public struct EditorPopoverView: View {
                                 .lineLimit(1)
                         }
                         .foregroundStyle(active ? ViraColors.brandPrimary : Color.secondary)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 7.5)
                         .padding(.vertical, 4.5)
                         .background(
                             Capsule()
-                                .fill(active ? ViraColors.brandPrimary.opacity(0.14) : ViraColors.controlTrack)
+                                .fill(active ? ViraColors.brandTint : ViraColors.controlTrack)
                         )
                         .overlay(
                             Capsule()
-                                .strokeBorder(active ? ViraColors.brandPrimary.opacity(0.45) : ViraColors.hairlineBorder, lineWidth: 0.8)
+                                .strokeBorder(active ? ViraColors.brandBorder : ViraColors.hairlineBorder, lineWidth: 0.8)
                         )
                     }
                     .buttonStyle(.plain)
+                    .opacity(normalizeOnly ? 0.6 : 1.0)
                     .help(L10n.modifierTitle(modifier, lang: lang))
                 }
+
+                normalizeOnlyChip
             }
 
             customPromptBar
@@ -449,11 +466,11 @@ public struct EditorPopoverView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5.5)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .fill(ViraColors.inputBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.input, style: .continuous)
                 .strokeBorder(
                     isFocused ? ViraColors.brandPrimary.opacity(0.75) : ViraColors.hairlineBorder,
                     lineWidth: isFocused ? 1.2 : 0.8
@@ -487,7 +504,7 @@ public struct EditorPopoverView: View {
                 .foregroundStyle(ViraColors.brandPrimary)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2.5)
-                .background(Capsule().fill(ViraColors.brandPrimary.opacity(0.12)))
+                .background(Capsule().fill(ViraColors.brandTint))
             }
             .buttonStyle(.plain)
         }
@@ -517,77 +534,13 @@ public struct EditorPopoverView: View {
     // MARK: - Editorial Text Canvas
 
     private var editorCanvas: some View {
-        ZStack(alignment: .bottomLeading) {
+        Group {
             if viewModel.viewMode == .overview && !viewModel.isScratchpadMode {
                 overviewTriPanel
+                    .transition(.opacity)
             } else {
                 singlePanelCanvas
-            }
-
-            if viewModel.isStreaming {
-                let streamingModel = viewModel.activeModelLabel ?? viewModel.settings.model(for: viewModel.settings.selectedProvider)
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(ViraColors.brandPrimary)
-                        .symbolEffect(.pulse, isActive: !reduceMotion)
-                    Text(
-                        lang == .persian
-                            ? "در حال بازنویسی با \(streamingModel)..."
-                            : "Refining with \(streamingModel)..."
-                    )
-                    .font(ViraFont.ui(size: 11.5, weight: .medium))
-                    .lineLimit(1)
-                    if viewModel.usedFallbackModel {
-                        Text(L10n.fallbackBadge(lang))
-                            .font(ViraFont.ui(size: 9.5, weight: .semibold))
-                            .foregroundStyle(ViraColors.warningAmber)
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(ViraColors.warningAmber.opacity(0.14)))
-                    }
-                    Button(L10n.stopStreaming(lang)) {
-                        viewModel.cancelStreaming()
-                    }
-                    .buttonStyle(ViraSecondaryButtonStyle(quiet: false))
-                    .controlSize(.mini)
-                }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
-                .background(.ultraThickMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(ViraColors.brandPrimary.opacity(0.32), lineWidth: 0.8))
-                .shadow(color: Color.black.opacity(0.14), radius: 8, x: 0, y: 3)
-                .padding(12)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if viewModel.awaitingManualAI && !viewModel.isScratchpadMode {
-                Button {
-                    viewModel.runAIRefinement(isAutomatic: false, bypassCache: false, bypassBudget: false)
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 11.5, weight: .semibold))
-                        Text(L10n.refineWithAIAction(lang))
-                            .font(ViraFont.ui(size: 11.5, weight: .semibold))
-                        ViraKeycap("⌘R", prominent: true)
-                    }
-                }
-                .buttonStyle(ViraPrimaryButtonStyle())
-                .padding(12)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if let toast = viewModel.toastMessage {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 12))
-                    Text(toast)
-                        .font(ViraFont.ui(size: 11.5, weight: .semibold))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(ViraColors.successEmerald))
-                .shadow(color: ViraColors.successEmerald.opacity(0.35), radius: 8, x: 0, y: 3)
-                .padding(12)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -627,11 +580,11 @@ public struct EditorPopoverView: View {
                     )
                 }
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: ViraDesignRadii.card, style: .continuous)
                         .fill(ViraColors.cardSurface)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: ViraDesignRadii.card, style: .continuous)
                         .strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.9)
                 )
 
@@ -646,27 +599,12 @@ public struct EditorPopoverView: View {
                             .foregroundStyle(ViraColors.brandPrimary)
                         Spacer()
                         if viewModel.servedFromCache {
-                            Text(L10n.cachedBadge(lang))
-                                .font(ViraFont.ui(size: 9.5, weight: .semibold))
-                                .foregroundStyle(ViraColors.successEmerald)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1.5)
-                                .background(Capsule().fill(ViraColors.successEmerald.opacity(0.14)))
+                            ViraStatusPill(L10n.cachedBadge(lang), tone: .success)
                         } else if let tokens = viewModel.lastRequestTokens, tokens.totalTokens > 0 {
-                            Text(L10n.tokenPill(tokens.totalTokens, isEstimated: tokens.isEstimated, lang: lang))
-                                .font(ViraFont.ui(size: 9.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1.5)
-                                .background(Capsule().fill(ViraColors.controlTrack))
+                            ViraStatusPill(L10n.tokenPill(tokens.totalTokens, isEstimated: tokens.isEstimated, lang: lang), tone: .neutral)
                         }
                         if viewModel.usedFallbackModel {
-                            Text(L10n.fallbackBadge(lang))
-                                .font(ViraFont.ui(size: 9.5, weight: .semibold))
-                                .foregroundStyle(ViraColors.warningAmber)
-                                .padding(.horizontal, 5.5)
-                                .padding(.vertical, 1.5)
-                                .background(Capsule().fill(ViraColors.warningAmber.opacity(0.14)))
+                            ViraStatusPill(L10n.fallbackBadge(lang), tone: .warning)
                         }
                         if words > 0 {
                             Text(
@@ -691,12 +629,12 @@ public struct EditorPopoverView: View {
                     )
                 }
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: ViraDesignRadii.card, style: .continuous)
                         .fill(ViraColors.canvasSurface)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(ViraColors.brandPrimary.opacity(0.25), lineWidth: 0.9)
+                    RoundedRectangle(cornerRadius: ViraDesignRadii.card, style: .continuous)
+                        .strokeBorder(ViraColors.brandBorder, lineWidth: 0.9)
                 )
             }
             .frame(maxHeight: .infinity)
@@ -714,20 +652,10 @@ public struct EditorPopoverView: View {
                     Spacer()
 
                     if summary.additions > 0 {
-                        Text("+\(L10n.formatNumber(summary.additions, for: lang))")
-                            .font(ViraFont.ui(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Color(nsColor: ViraColors.diffInsertForeground))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(Color(nsColor: ViraColors.diffInsertBackground)))
+                        ViraStatusPill("+\(L10n.formatNumber(summary.additions, for: lang))", tone: .diffInsert, prominent: true)
                     }
                     if summary.deletions > 0 {
-                        Text("−\(L10n.formatNumber(summary.deletions, for: lang))")
-                            .font(ViraFont.ui(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Color(nsColor: ViraColors.diffDeleteForeground))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(Color(nsColor: ViraColors.diffDeleteBackground)))
+                        ViraStatusPill("−\(L10n.formatNumber(summary.deletions, for: lang))", tone: .diffDelete, prominent: true)
                     }
                     if summary.additions == 0 && summary.deletions == 0 {
                         Text(lang == .persian ? "بدون تغییر واژگانی" : "No changes")
@@ -748,11 +676,11 @@ public struct EditorPopoverView: View {
             }
             .frame(height: 138)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: ViraDesignRadii.card, style: .continuous)
                     .fill(ViraColors.canvasSurface)
             )
             .overlay(
-                StreamingAuraBorder(isActive: viewModel.isStreaming, cornerRadius: 12)
+                StreamingAuraBorder(isActive: viewModel.isStreaming, cornerRadius: ViraDesignRadii.card)
             )
         }
     }
@@ -820,33 +748,45 @@ public struct EditorPopoverView: View {
                                 .foregroundStyle(ViraColors.brandPrimary)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(Capsule().fill(ViraColors.brandPrimary.opacity(0.12)))
-                                .overlay(Capsule().strokeBorder(ViraColors.brandPrimary.opacity(0.30), lineWidth: 0.8))
+                                .background(Capsule().fill(ViraColors.brandTint))
+                                .overlay(Capsule().strokeBorder(ViraColors.brandBorder, lineWidth: 0.8))
                             }
                             .buttonStyle(.plain)
                             Spacer()
                         }
                     }
                     .padding(.horizontal, 14)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, ViraDesignSpacing.md)
                     .transition(.opacity)
                 }
             }
         }
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: ViraDesignRadii.panel, style: .continuous)
                 .fill(ViraColors.canvasSurface)
         )
         .overlay(
-            StreamingAuraBorder(isActive: viewModel.isStreaming, cornerRadius: 14)
+            StreamingAuraBorder(isActive: viewModel.isStreaming, cornerRadius: ViraDesignRadii.panel)
         )
     }
 
     private var canvasStatusBar: some View {
         let summary = viewModel.diffSummary
         let words = viewModel.wordCount
-        return HStack(spacing: 8) {
-            if viewModel.isScratchpadMode {
+        return HStack(spacing: ViraDesignSpacing.sm) {
+            if viewModel.isNormalizeOnlyMode {
+                HStack(spacing: 6) {
+                    ViraStatusPill(L10n.localNormalizerOnlyBanner(lang), tone: .success, prominent: true)
+                    if viewModel.viewMode == .diff {
+                        if summary.additions > 0 {
+                            ViraStatusPill("+\(L10n.formatNumber(summary.additions, for: lang))", tone: .diffInsert, prominent: true)
+                        }
+                        if summary.deletions > 0 {
+                            ViraStatusPill("−\(L10n.formatNumber(summary.deletions, for: lang))", tone: .diffDelete, prominent: true)
+                        }
+                    }
+                }
+            } else if viewModel.isScratchpadMode {
                 HStack(spacing: 5) {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 10.5))
@@ -858,20 +798,10 @@ public struct EditorPopoverView: View {
             } else if viewModel.viewMode == .diff {
                 HStack(spacing: 6) {
                     if summary.additions > 0 {
-                        Text("+\(L10n.formatNumber(summary.additions, for: lang))")
-                            .font(ViraFont.ui(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Color(nsColor: ViraColors.diffInsertForeground))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(Color(nsColor: ViraColors.diffInsertBackground)))
+                        ViraStatusPill("+\(L10n.formatNumber(summary.additions, for: lang))", tone: .diffInsert, prominent: true)
                     }
                     if summary.deletions > 0 {
-                        Text("−\(L10n.formatNumber(summary.deletions, for: lang))")
-                            .font(ViraFont.ui(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Color(nsColor: ViraColors.diffDeleteForeground))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(Color(nsColor: ViraColors.diffDeleteBackground)))
+                        ViraStatusPill("−\(L10n.formatNumber(summary.deletions, for: lang))", tone: .diffDelete, prominent: true)
                     }
                     if summary.additions == 0 && summary.deletions == 0 {
                         Text(lang == .persian ? "بدون تغییر واژگانی" : "No changes")
@@ -893,12 +823,7 @@ public struct EditorPopoverView: View {
                     .foregroundStyle(.secondary)
 
                     if viewModel.usedFallbackModel {
-                        Text(L10n.fallbackBadge(lang))
-                            .font(ViraFont.ui(size: 9.5, weight: .semibold))
-                            .foregroundStyle(ViraColors.warningAmber)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(ViraColors.warningAmber.opacity(0.14)))
+                        ViraStatusPill(L10n.fallbackBadge(lang), tone: .warning)
                     }
                 }
             }
@@ -906,19 +831,9 @@ public struct EditorPopoverView: View {
             Spacer()
 
             if viewModel.servedFromCache {
-                Text(L10n.cachedBadge(lang))
-                    .font(ViraFont.ui(size: 9.5, weight: .semibold))
-                    .foregroundStyle(ViraColors.successEmerald)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1.5)
-                    .background(Capsule().fill(ViraColors.successEmerald.opacity(0.14)))
+                ViraStatusPill(L10n.cachedBadge(lang), tone: .success)
             } else if let tokens = viewModel.lastRequestTokens, tokens.totalTokens > 0 {
-                Text(L10n.tokenPill(tokens.totalTokens, isEstimated: tokens.isEstimated, lang: lang))
-                    .font(ViraFont.ui(size: 9.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1.5)
-                    .background(Capsule().fill(ViraColors.controlTrack))
+                ViraStatusPill(L10n.tokenPill(tokens.totalTokens, isEstimated: tokens.isEstimated, lang: lang), tone: .neutral)
             }
 
             if words > 0 {
@@ -932,106 +847,64 @@ public struct EditorPopoverView: View {
                 .contentTransition(.numericText())
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, ViraDesignSpacing.md)
         .padding(.vertical, 6.5)
     }
 
     // MARK: - Banners
 
     private var missingProviderBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "key.fill")
-                .font(.system(size: 11.5))
-                .foregroundStyle(ViraColors.brandPrimary)
-            Text(L10n.missingKeyBanner(lang, provider: viewModel.settings.selectedProvider))
-                .font(ViraFont.ui(size: 11.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-            Spacer()
+        ViraBanner(
+            tone: .info,
+            icon: "key.fill",
+            message: L10n.missingKeyBanner(lang, provider: viewModel.settings.selectedProvider)
+        ) {
             Button(L10n.openSettings(lang)) {
                 viewModel.onOpenSettings?()
             }
             .buttonStyle(ViraSecondaryButtonStyle(quiet: false))
             .controlSize(.small)
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(ViraColors.controlTrack)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(ViraColors.hairlineBorder, lineWidth: 0.75)
-        )
     }
 
     private var budgetPausedBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "gauge.with.dots.needle.67percent")
-                .font(.system(size: 12))
-                .foregroundStyle(ViraColors.warningAmber)
-            Text(
-                L10n.dailyBudgetReachedBanner(
-                    lang,
-                    used: viewModel.budgetBannerCounts.used,
-                    budget: viewModel.budgetBannerCounts.budget
-                )
+        ViraBanner(
+            tone: .warning,
+            icon: "gauge.with.dots.needle.67percent",
+            message: L10n.dailyBudgetReachedBanner(
+                lang,
+                used: viewModel.budgetBannerCounts.used,
+                budget: viewModel.budgetBannerCounts.budget
             )
-            .font(ViraFont.ui(size: 11.5))
-            .foregroundStyle(.primary)
-            .lineLimit(2)
-            Spacer()
-            Button(L10n.continueAnywayAction(lang)) {
-                viewModel.runAIRefinement(isAutomatic: false, bypassCache: false, bypassBudget: true)
-            }
-            .buttonStyle(ViraSecondaryButtonStyle(quiet: false))
-            .controlSize(.small)
+        ) {
+            HStack(spacing: 6) {
+                Button(L10n.continueAnywayAction(lang)) {
+                    viewModel.runAIRefinement(isAutomatic: false, bypassCache: false, bypassBudget: true)
+                }
+                .buttonStyle(ViraSecondaryButtonStyle(quiet: false))
+                .controlSize(.small)
 
-            Button(L10n.openSettings(lang)) {
-                viewModel.onOpenSettings?()
+                Button(L10n.openSettings(lang)) {
+                    viewModel.onOpenSettings?()
+                }
+                .buttonStyle(ViraSecondaryButtonStyle(quiet: true))
+                .controlSize(.small)
             }
-            .buttonStyle(ViraSecondaryButtonStyle(quiet: true))
-            .controlSize(.small)
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(ViraColors.warningAmber.opacity(0.11))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(ViraColors.warningAmber.opacity(0.32), lineWidth: 0.8)
-        )
     }
 
     private func errorBanner(_ message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
-                .foregroundStyle(ViraColors.warningAmber)
-            Text(message)
-                .font(ViraFont.ui(size: 11.5))
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-            Spacer()
+        ViraBanner(
+            tone: .warning,
+            icon: "exclamationmark.triangle.fill",
+            message: message
+        ) {
             Button(L10n.retry(lang)) {
                 viewModel.runAIRefinement()
             }
             .buttonStyle(ViraSecondaryButtonStyle(quiet: false))
             .controlSize(.small)
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(ViraColors.warningAmber.opacity(0.11))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(ViraColors.warningAmber.opacity(0.32), lineWidth: 0.8)
-        )
     }
 
     // MARK: - Footer
@@ -1048,6 +921,7 @@ public struct EditorPopoverView: View {
                 }
             }
             .buttonStyle(ViraPrimaryButtonStyle())
+            .fixedSize(horizontal: true, vertical: false)
 
             Button {
                 viewModel.copyActiveResult()
@@ -1063,6 +937,7 @@ public struct EditorPopoverView: View {
                 }
             }
             .buttonStyle(ViraSecondaryButtonStyle())
+            .fixedSize(horizontal: true, vertical: false)
 
             Button {
                 viewModel.runAIRefinement(isAutomatic: false, bypassCache: true, bypassBudget: true)
@@ -1076,23 +951,106 @@ public struct EditorPopoverView: View {
                 }
             }
             .buttonStyle(ViraSecondaryButtonStyle())
+            .fixedSize(horizontal: true, vertical: false)
             .disabled(viewModel.isStreaming)
 
-            Spacer()
+            Spacer(minLength: 6)
 
-            Button {
-                withAnimation(reduceMotion ? nil : ViraMotion.snappySpring) {
-                    viewModel.applyNormalizerOnly()
+            if viewModel.isStreaming {
+                let streamingModel = viewModel.activeModelLabel ?? viewModel.settings.model(for: viewModel.settings.selectedProvider)
+                let streamingLabel = lang == .persian ? "در حال بازنویسی..." : "Refining..."
+                let streamingTooltip = lang == .persian
+                    ? "در حال بازنویسی با \(streamingModel)"
+                    : "Refining with \(streamingModel)"
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(ViraColors.brandPrimary)
+                        .symbolEffect(.pulse, isActive: !reduceMotion)
+                    Text(streamingLabel)
+                        .font(ViraFont.ui(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if viewModel.usedFallbackModel {
+                        ViraStatusPill(L10n.fallbackBadge(lang), tone: .warning)
+                    }
+                    Button(L10n.stopStreaming(lang)) {
+                        viewModel.cancelStreaming()
+                    }
+                    .buttonStyle(ViraSecondaryButtonStyle(quiet: false))
+                    .controlSize(.small)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "bolt.shield")
+                .help(streamingTooltip)
+                .transition(.opacity)
+            } else if viewModel.awaitingManualAI && !viewModel.isScratchpadMode {
+                Button {
+                    viewModel.runAIRefinement(isAutomatic: false, bypassCache: false, bypassBudget: false)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(L10n.refineWithAIAction(lang))
+                            .font(ViraFont.ui(size: 11.5, weight: .semibold))
+                    }
+                }
+                .buttonStyle(ViraSecondaryButtonStyle(quiet: false))
+                .controlSize(.small)
+                .fixedSize(horizontal: true, vertical: false)
+                .transition(.opacity)
+            } else if let toast = viewModel.toastMessage {
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 11))
-                    Text(L10n.normalizerOnlyAction(lang))
-                        .font(ViraFont.ui(size: 11.5, weight: .medium))
+                    Text(toast)
+                        .font(ViraFont.ui(size: 11, weight: .semibold))
+                        .lineLimit(1)
                 }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4.5)
+                .background(Capsule().fill(ViraColors.successEmerald))
+                .transition(.opacity)
             }
-            .buttonStyle(ViraSecondaryButtonStyle(quiet: true))
         }
+    }
+
+    private var normalizeOnlyChip: some View {
+        let active = viewModel.isNormalizeOnlyMode
+        return Button {
+            withAnimation(reduceMotion ? nil : ViraMotion.snappySpring) {
+                viewModel.toggleNormalizeOnlyMode()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: active ? "checkmark" : "bolt.shield")
+                    .font(.system(size: 9.5, weight: .semibold))
+                Text(L10n.normalizerOnlyAction(lang))
+                    .font(ViraFont.ui(size: 11, weight: active ? .semibold : .medium))
+                    .lineLimit(1)
+                Text(L10n.noAIBadge(lang))
+                    .font(ViraFont.ui(size: 9, weight: .bold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .foregroundStyle(active ? .white : ViraColors.successEmerald)
+                    .background(
+                        Capsule()
+                            .fill(active ? ViraColors.successEmerald : ViraColors.successEmerald.opacity(0.14))
+                    )
+            }
+            .foregroundStyle(active ? ViraColors.successEmerald : Color.secondary)
+            .padding(.horizontal, 7.5)
+            .padding(.vertical, 4)
+            .background(
+                Capsule()
+                    .fill(active ? ViraColors.successEmerald.opacity(0.12) : ViraColors.controlTrack)
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(active ? ViraColors.successEmerald.opacity(0.45) : ViraColors.hairlineBorder, lineWidth: 0.85)
+            )
+        }
+        .buttonStyle(.plain)
+        .help(L10n.localNormalizerOnlyBanner(lang))
     }
 }

@@ -212,4 +212,67 @@ struct PersianNormalizerTests {
         #expect(!PersianNormalizer.containsPersian("Hello World 12345!"))
         #expect(!PersianNormalizer.containsPersian("https://github.com/viramatn/viramatn"))
     }
+
+    @Test("Never glues unrelated words separated by space and stray ZWNJ (screenshot regression)")
+    func screenshotStrayZwnjRegression() {
+        let alreadyNormalized = "این محصول به دلیل کیفیت بسیار بالا و همچنین قیمت مناسب نسبت به سایر محصولات مشابه، توسط بسیاری از مشتریان انتخاب می‌شود."
+        let cleanResult = normalizer.normalize(alreadyNormalized)
+        #expect(cleanResult.normalizedText == alreadyNormalized)
+        #expect(cleanResult.stats.totalFixes == 0)
+
+        let brokenInput = "این محصول به دلیل کیفیت بسیار بالا و همچنین قیمت مناسب نسبت به سایر محصولات مشابه، توسط بسیاری از مشتریان انتخاب \u{200C}شود.می"
+        let fixed = normalizer.normalize(brokenInput)
+        #expect(fixed.normalizedText == "این محصول به دلیل کیفیت بسیار بالا و همچنین قیمت مناسب نسبت به سایر محصولات مشابه، توسط بسیاری از مشتریان انتخاب شود. می")
+        #expect(!fixed.normalizedText.contains("انتخاب\u{200C}شود"))
+
+        let variants = normalizer.normalize("انتخاب \u{200C}می‌شود. انتخاب\u{200C} می‌شود. سلام\u{200C} دنیا. من\u{200C} به\u{200C} خانه رفتم. می\u{200C} شود و می \u{200C}شود.")
+        #expect(variants.normalizedText == "انتخاب می‌شود. انتخاب می‌شود. سلام دنیا. من به خانه رفتم. می‌شود و می‌شود.")
+    }
+
+    @Test("Normalizes می شد and می بود while avoiding false positives for May, music, and wine")
+    func miShodAndFalsePositives() {
+        let verbs = normalizer.normalize("انتخاب می شد و بهتر می بود و پیدا نمی شد و ممکن نمی بود.")
+        #expect(verbs.normalizedText == "انتخاب می‌شد و بهتر می‌بود و پیدا نمی‌شد و ممکن نمی‌بود.")
+        #expect(verbs.stats.zwnjFixes == 4)
+
+        let falsePositives = normalizer.normalize("در ماه می میلادی هوا گرم می شود. روز جهانی کارگر در اول می برگزار می شود. دو ر می فا سل لا سی، نت می بمل و جام می نوشید.")
+        #expect(falsePositives.normalizedText == "در ماه می میلادی هوا گرم می‌شود. روز جهانی کارگر در اول می برگزار می‌شود. دو ر می فا سل لا سی، نت می بمل و جام می نوشید.")
+        #expect(falsePositives.stats.zwnjFixes == 2)
+    }
+
+    @Test("Handles این‌ها/آن‌ها, colloquial plurals, and guards against suffix and compound false positives")
+    func suffixesCompoundsAndFalsePositives() {
+        let plurals = normalizer.normalize("آن ها و این ها و آن های و این هاست و آن هاست و کتاب هامو و کار هاشو و دوست هاشون")
+        #expect(plurals.normalizedText == "آن‌ها و این‌ها و آن‌های و این‌هاست و آن‌هاست و کتاب‌هامو و کار‌هاشو و دوست‌هاشون")
+
+        let guarded = normalizer.normalize("سخن گر به جا باشد، دل گر تنگ شود، حفظ شان و منزلت، شهر ام القری، اینکه ای دوست، بلکه ای عزیز، ده ای کوچک و مه ای غلیظ، کار گر و تحلیل گر")
+        #expect(guarded.normalizedText == "سخن گر به جا باشد، دل گر تنگ شود، حفظ شان و منزلت، شهر ام القری، اینکه ای دوست، بلکه ای عزیز، ده‌ای کوچک و مه‌ای غلیظ، کار‌گر و تحلیل‌گر")
+
+        let compounds = normalizer.normalize("جلسه به روز دوشنبه موکول شد و به روز اول برگشتیم، اما سیستم به روز است و به روز رسانی انجام شد. سخت افزارها، وب سایتها، پیش فرض، ثبت نام، تصمیم گیری و بهینه سازی.")
+        #expect(compounds.normalizedText == "جلسه به روز دوشنبه موکول شد و به روز اول برگشتیم، اما سیستم به‌روز است و به‌روزرسانی انجام شد. سخت‌افزارها، وب‌سایتها، پیش‌فرض، ثبت‌نام، تصمیم‌گیری و بهینه‌سازی.")
+    }
+
+    @Test("Preserves filenames, domains, ports, model tags, C++ operators, checkboxes, and English quotes")
+    func technicalTextAndMarkdownPreservation() {
+        let tech = normalizer.normalize("من از Next.js و Vue.js استفاده می کنم، فایل README.md و PersianNormalizer.swift در دامنه viramatn.ir روی localhost:3000 و 127.0.0.1:11434 با مدل qwen2.5:7b و std::vector و GPT-4o.استفاده شد.")
+        #expect(tech.normalizedText == "من از Next.js و Vue.js استفاده می‌کنم، فایل README.md و PersianNormalizer.swift در دامنه viramatn.ir روی localhost:3000 و 127.0.0.1:11434 با مدل qwen2.5:7b و std::vector و GPT-4o. استفاده شد.")
+
+        let quotesAndBoxes = normalizer.normalize("جمله \"How are you?\" یعنی حالت چطور است? او گفت “نسخه v2.4.1 آماده است” و گفت«سلام»و رفت. سلام…خوبی؟ کتاب [ متن ] و - [ ] کار اول")
+        #expect(quotesAndBoxes.normalizedText == "جمله \"How are you?\" یعنی حالت چطور است؟ او گفت «نسخه v2.4.1 آماده است» و گفت «سلام» و رفت. سلام… خوبی؟ کتاب [متن] و - [ ] کار اول")
+
+        let englishWithPersianCodeComment = normalizer.normalize("Hello, world? How are you?\n```swift\n// سلام\n```")
+        #expect(englishWithPersianCodeComment.normalizedText == "Hello, world? How are you?\n```swift\n// سلام\n```")
+        #expect(englishWithPersianCodeComment.stats.totalFixes == 0)
+    }
+
+    @Test("Normalizes NBSP, decomposed Alef+Maddah, Latin-ZWNJ hybrids, and protected-span boundaries")
+    func nbspDecomposedAlefAndProtectedBoundaries() {
+        let input = "می\u{00A0}شود و کتاب\u{00A0}ها و سلام\u{00A0}، دنیا؛ ا\u{0653}مدم، React\u{200C}ها و API\u{200C}های جدید، hello\u{200C}world، لینک:https://viramatn.ir  است و ( https://viramatn.ir )."
+        let first = normalizer.normalize(input)
+        #expect(first.normalizedText == "می‌شود و کتاب‌ها و سلام، دنیا؛ آمدم، React\u{200C}ها و API\u{200C}های جدید، helloworld، لینک: https://viramatn.ir است و (https://viramatn.ir).")
+
+        let second = normalizer.normalize(first.normalizedText)
+        #expect(second.normalizedText == first.normalizedText)
+        #expect(second.stats.totalFixes == 0)
+    }
 }

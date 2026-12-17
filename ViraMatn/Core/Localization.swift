@@ -42,7 +42,7 @@ public enum L10n {
             let n = formatNumber(stats.digitFixes, for: lang)
             parts.append(lang == .persian ? "\(n) عدد" : "\(n) digits")
         }
-        return parts.joined(separator: " • ")
+        return parts.joined(separator: lang == .persian ? "، " : " · ")
     }
 
     public static func normalizerTooltip(stats: NormalizerStats, lang: AppLanguage) -> String {
@@ -116,6 +116,14 @@ public enum L10n {
         lang == .persian ? "فقط نرمال‌سازی" : "Normalize Only"
     }
 
+    public static func noAIBadge(_ lang: AppLanguage) -> String {
+        lang == .persian ? "بدون AI" : "No AI"
+    }
+
+    public static func localNormalizerOnlyBanner(_ lang: AppLanguage) -> String {
+        lang == .persian ? "نرمال‌ساز محلی • بدون هوش مصنوعی (۰ توکن)" : "Local Normalizer · No AI (0 tokens)"
+    }
+
     public static func scratchpadHint(_ lang: AppLanguage) -> String {
         lang == .persian
             ? "متن خود را اینجا بنویسید یا بچسبانید، سپس نرمال‌سازی یا ویرایش با هوش مصنوعی را بزنید..."
@@ -173,6 +181,17 @@ public enum L10n {
         }
     }
 
+    public static func pronounCompactTitle(_ level: PronounLevel, lang: AppLanguage) -> String {
+        switch (level, lang) {
+        case (.informalYou, .persian): "تو"
+        case (.informalYou, .english): "تو"
+        case (.politeYou, .persian): "شما"
+        case (.politeYou, .english): "شما"
+        case (.respectful, .persian): "محترمانه"
+        case (.respectful, .english): "Respectful"
+        }
+    }
+
     public static func taarofTitle(_ level: TaarofLevel, lang: AppLanguage) -> String {
         switch (level, lang) {
         case (.minimal, .persian): "ساده و مستقیم"
@@ -181,6 +200,17 @@ public enum L10n {
         case (.balanced, .english): "Balanced"
         case (.polite, .persian): "مؤدبانه و با تعارف"
         case (.polite, .english): "Polite & Ta'arof"
+        }
+    }
+
+    public static func taarofCompactTitle(_ level: TaarofLevel, lang: AppLanguage) -> String {
+        switch (level, lang) {
+        case (.minimal, .persian): "ساده"
+        case (.minimal, .english): "Direct"
+        case (.balanced, .persian): "متعادل"
+        case (.balanced, .english): "Balanced"
+        case (.polite, .persian): "با تعارف"
+        case (.polite, .english): "Polite"
         }
     }
 

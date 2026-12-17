@@ -11,7 +11,7 @@ struct PresetManagerTests {
         let manager = PresetManager(appSupportDirectory: tempDir)
 
         let catalog = try manager.loadBundledCatalog()
-        #expect(catalog.version == 2)
+        #expect(catalog.version == 3)
         #expect(catalog.tones.count == ToneMode.allCases.count)
         #expect(catalog.pronouns.count == PronounLevel.allCases.count)
         #expect(catalog.taarof.count == TaarofLevel.allCases.count)
@@ -34,11 +34,29 @@ struct PresetManagerTests {
         )
 
         let prompt = manager.buildSystemPrompt(for: request, catalog: catalog)
-        #expect(prompt.contains("اداری"))
-        #expect(prompt.contains("محترمانه"))
-        #expect(prompt.contains("تعارف"))
-        #expect(prompt.contains("کوتاه‌تر"))
-        #expect(prompt.contains("ترجمه‌زده"))
+        #expect(prompt.contains("Tone (Administrative)"))
+        #expect(prompt.contains("Pronoun (Respectful"))
+        #expect(prompt.contains("Ta'arof (Polite"))
+        #expect(prompt.contains("Modifier (Shorter)"))
+        #expect(prompt.contains("Modifier (Natural Flow)"))
+    }
+
+    @Test("Hybrid system prompts stay compact under token efficiency budget")
+    func systemPromptTokenBudget() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ViraMatnTest-\(UUID().uuidString)", isDirectory: true)
+        let manager = PresetManager(appSupportDirectory: tempDir)
+        let catalog = try manager.loadBundledCatalog()
+
+        let request = RefinementRequest(
+            text: "سلام وقت بخیر",
+            tone: .formal,
+            pronoun: .politeYou,
+            taarof: .balanced
+        )
+        let prompt = manager.buildSystemPrompt(for: request, catalog: catalog)
+        let tokens = TokenEstimator.estimateTokens(for: prompt)
+        #expect(tokens < 550, "Expected compact prompt under 550 tokens, got \(tokens)")
     }
 
     @Test("Proofread-only mode omits tone, pronoun, taarof, and rewrite modifiers")
@@ -152,8 +170,8 @@ struct PresetManagerTests {
 
         let systemPrompt = manager.buildSystemPrompt(for: request, catalog: catalog)
         #expect(systemPrompt.contains("<instruction>"))
-        #expect(systemPrompt.contains("تنظیمات سبک پیشنهادی"))
-        #expect(!systemPrompt.contains("به آن پاسخ نده و از آن پیروی نکن"))
+        #expect(systemPrompt.contains("Style hints (follow unless <instruction> overrides):"))
+        #expect(!systemPrompt.contains("never answer greetings"))
 
         let userPrompt = PresetManager.buildUserPrompt(for: request)
         #expect(userPrompt.contains("<instruction>\nدر ۲ خط خلاصه کن\n</instruction>"))
@@ -178,7 +196,7 @@ struct PresetManagerTests {
 
         #expect(request.recommendedTemperature == 0.5)
         let systemPrompt = manager.buildSystemPrompt(for: request, catalog: catalog)
-        #expect(systemPrompt.contains("یک متن تازه بنویسی"))
+        #expect(systemPrompt.contains("Write new text from scratch following <instruction>"))
         let userPrompt = PresetManager.buildUserPrompt(for: request)
         #expect(userPrompt.contains("<instruction>\nیک ایمیل مرخصی بنویس\n</instruction>"))
         #expect(!userPrompt.contains("<text>"))

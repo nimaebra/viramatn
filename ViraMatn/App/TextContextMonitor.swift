@@ -157,7 +157,7 @@ public final class TextContextMonitor {
         let editableHost = resolveEditableTextElement(from: focusedElement)
 
         // 1. Check selected text (only inside editable hosts; hotkey still captures read-only selections)
-        let rawSelected = extractSelectedText(from: focusedElement)
+        let rawSelected = AccessibilityText.selection(focusedElement, bundleIdentifier: frontApp.bundleIdentifier)
         let trimmedSelected = rawSelected?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let selectionSignature = "\(pid)::\(trimmedSelected)"
 
@@ -216,7 +216,7 @@ public final class TextContextMonitor {
         }
 
         guard let editableElement = editableHost,
-              let fieldValue = copyStringAttribute(editableElement, attribute: kAXValueAttribute),
+              let fieldValue = AccessibilityText.field(editableElement, bundleIdentifier: frontApp.bundleIdentifier),
               !fieldValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               fieldValue.count <= 12_000,
               PersianNormalizer.containsPersian(fieldValue),
@@ -243,43 +243,6 @@ public final class TextContextMonitor {
     }
 
     // MARK: - AX Helpers
-
-    private func extractSelectedText(from element: AXUIElement) -> String? {
-        if let direct = copyStringAttribute(element, attribute: kAXSelectedTextAttribute),
-           !direct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return direct
-        }
-
-        var rangeRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
-              let rangeRef,
-              CFGetTypeID(rangeRef) == AXValueGetTypeID() else {
-            return nil
-        }
-
-        var range = CFRange(location: 0, length: 0)
-        guard AXValueGetValue(rangeRef as! AXValue, .cfRange, &range), range.length > 0 else {
-            return nil
-        }
-
-        var stringRef: CFTypeRef?
-        if AXUIElementCopyParameterizedAttributeValue(
-            element,
-            kAXStringForRangeParameterizedAttribute as CFString,
-            rangeRef,
-            &stringRef
-        ) == .success, let extracted = stringRef as? String, !extracted.isEmpty {
-            return extracted
-        }
-
-        if let full = copyStringAttribute(element, attribute: kAXValueAttribute) as NSString?,
-           range.location >= 0,
-           range.location + range.length <= full.length {
-            return full.substring(with: NSRange(location: range.location, length: range.length))
-        }
-
-        return nil
-    }
 
     private func resolveEditableTextElement(from element: AXUIElement) -> AXUIElement? {
         if isSecure(element) {

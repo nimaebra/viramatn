@@ -113,6 +113,71 @@ button, input, select, textarea {
   gap: 10px;
 }
 
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vira-space-sm);
+}
+
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px;
+  border-radius: var(--vira-radius-dock);
+  background: var(--vira-card-surface);
+  border: 1px solid var(--vira-hairline-border);
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile), box-shadow var(--vira-motion-tactile), transform var(--vira-motion-tactile);
+}
+
+.provider-card:hover:not(.active) {
+  background: var(--vira-surface-hover);
+  border-color: var(--vira-input-hover-border);
+}
+
+.provider-card:active {
+  transform: scale(0.975);
+}
+
+.provider-card.active {
+  background: var(--vira-brand-tint);
+  border-color: var(--vira-brand-border);
+  box-shadow: 0 2px 10px rgba(13, 148, 136, 0.12);
+}
+
+.provider-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.provider-card-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--vira-web-text-primary);
+}
+
+.provider-card-tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1.5px 6px;
+  border-radius: var(--vira-radius-pill);
+  background: var(--vira-brand-tint);
+  color: var(--vira-brand-primary);
+}
+
+.provider-card-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vira-success-emerald);
+}
+
 .tabs {
   display: flex;
   gap: 4px;
@@ -210,13 +275,20 @@ button, input, select, textarea {
   font-weight: 500;
   color: var(--vira-web-text-secondary);
   cursor: pointer;
+  transition: background var(--vira-motion-tactile), color var(--vira-motion-snappy), border-color var(--vira-motion-tactile);
+}
+
+.tone-btn:hover:not(.active) {
+  background: var(--vira-surface-hover);
+  color: var(--vira-web-text-primary);
 }
 
 .tone-btn.active {
   background: var(--vira-active-thumb);
   color: var(--vira-web-text-primary);
   font-weight: 700;
-  border-color: rgba(13, 148, 136, 0.35);
+  border-color: var(--vira-brand-border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.09);
 }
 
 .btn {
@@ -233,12 +305,16 @@ button, input, select, textarea {
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: all var(--vira-motion-tactile);
+  transition: background var(--vira-motion-tactile), border-color var(--vira-motion-tactile), transform var(--vira-motion-tactile);
 }
 
 .btn:hover:not(:disabled) {
   background: var(--vira-active-thumb);
   border-color: var(--vira-input-hover-border);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.965);
 }
 
 .btn:disabled {
@@ -291,14 +367,14 @@ button, input, select, textarea {
 }
 
 .pill.has-fixes {
-  background: rgba(13, 148, 136, 0.13);
-  border-color: rgba(13, 148, 136, 0.3);
+  background: var(--vira-brand-tint);
+  border-color: var(--vira-brand-border);
   color: var(--vira-brand-primary);
 }
 
 .note-box {
   padding: 9px 11px;
-  border-radius: 9px;
+  border-radius: var(--vira-radius-input);
   font-size: 11.5px;
   background: var(--vira-control-track);
   border: 1px solid var(--vira-hairline-border);
@@ -312,7 +388,7 @@ button, input, select, textarea {
 }
 
 .status-err {
-  color: var(--vira-diff-delete-fg);
+  color: var(--vira-error-fg);
   font-weight: 600;
   font-size: 12px;
 }
@@ -322,15 +398,15 @@ button, input, select, textarea {
   align-items: center;
   justify-content: space-between;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--vira-radius-button);
   background: var(--vira-control-track);
   border: 1px solid var(--vira-hairline-border);
 }
 
 .output-preview {
   padding: 10px 12px;
-  border-radius: 9px;
-  background: var(--vira-control-track);
+  border-radius: var(--vira-radius-input);
+  background: var(--vira-canvas-surface);
   border: 1px solid var(--vira-hairline-border);
   min-height: 82px;
   max-height: 150px;
@@ -345,14 +421,31 @@ button, input, select, textarea {
   background: var(--vira-diff-delete-bg);
   color: var(--vira-diff-delete-fg);
   text-decoration: line-through;
-  border-radius: 3px;
-  padding: 0 2px;
+  border-radius: 4px;
+  padding: 1px 4px;
 }
 
 .diff-ins {
   background: var(--vira-diff-insert-bg);
   color: var(--vira-diff-insert-fg);
-  border-radius: 3px;
-  padding: 0 2px;
+  border-radius: 4px;
+  padding: 1px 4px;
   font-weight: 600;
+}
+
+.diff-del + .diff-ins,
+.diff-ins + .diff-del {
+  margin-inline-start: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-btn,
+  .tone-btn,
+  .btn,
+  .provider-card,
+  .input,
+  .select,
+  .textarea {
+    transition: none !important;
+  }
 }
