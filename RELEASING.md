@@ -55,6 +55,7 @@ https://api.github.com/repos/nimaebra/viramatn/releases/latest
 3. **Update `CHANGELOG.md`:**
    - Move items from `## [Unreleased]` under `## [1.1.0] - YYYY-MM-DD`.
    - Update comparison links at the bottom of `CHANGELOG.md`.
+   - This section is published on the release page. The release stops if it is missing. Preview it with `node scripts/release-notes.mjs v1.1.0`.
 
 4. **(Optional) Test release packaging locally:**
    ```bash
@@ -72,7 +73,7 @@ https://api.github.com/repos/nimaebra/viramatn/releases/latest
 
 6. **Verify Automated GitHub Release:**
    - Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) on `macos-15`.
-   - The workflow checks tag/version parity, runs TypeScript + Swift golden parity tests, fetches Vazirmatn OFL fonts, builds a universal (`arm64` + `x86_64`) `ViraMatn.app`, packages `.dmg`, `.zip`, Chrome Extension `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release with auto-generated notes.
+   - The workflow checks tag/version parity, runs TypeScript + Swift golden parity tests, fetches Vazirmatn OFL fonts, builds a universal (`arm64` + `x86_64`) `ViraMatn.app`, packages `.dmg`, `.zip`, Chrome Extension `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release with this version's changelog, the download table and GitHub's auto-generated notes.
    - Verify the live update endpoint:
      ```bash
      gh api repos/nimaebra/viramatn/releases/latest --jq '{tag_name, assets: [.assets[].name]}'

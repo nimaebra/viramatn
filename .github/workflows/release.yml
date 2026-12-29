@@ -42,6 +42,10 @@ jobs:
           node scripts/bump-version.mjs --check --tag "${{ steps.meta.outputs.tag }}"
           node scripts/sync-shared.mjs --check
 
+      # Runs before the build, so a missing changelog entry stops the release early.
+      - name: Read changelog for this version
+        run: node scripts/release-notes.mjs "${{ steps.meta.outputs.tag }}" > release-notes.md
+
       - name: Run TypeScript core, golden parity & extension tests
         run: node --test packages/core/test/*.test.ts extension/test/*.test.ts
 
@@ -64,9 +68,9 @@ jobs:
       - name: Verify universal binary architectures
         run: lipo -info build/ViraMatn.app/Contents/MacOS/ViraMatn
 
-      - name: Build release notes header
+      - name: Add downloads to release notes
         run: |
-          cat > release-notes.md <<'EOF'
+          cat >> release-notes.md <<'EOF'
           ## 📥 Downloads
 
           | Platform | Artifact | Notes |
