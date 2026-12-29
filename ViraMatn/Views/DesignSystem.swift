@@ -76,6 +76,8 @@ public enum ViraColors {
     // Signature Persian Turquoise / Lapis Teal
     public static let brandPrimary: Color = ViraDesignTokens.brandPrimary
     public static let brandDeep: Color = ViraDesignTokens.brandDeep
+    public static let brandSolid: Color = ViraDesignTokens.brandSolid
+    public static let brandSolidHover: Color = ViraDesignTokens.brandSolidHover
     public static let brandIndigo: Color = ViraDesignTokens.brandIndigo
     public static let brandTint: Color = ViraDesignTokens.brandTint
     public static let brandBorder: Color = ViraDesignTokens.brandBorder
@@ -320,26 +322,7 @@ public struct ViraPrimaryButtonStyle: ButtonStyle {
             .padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                ViraColors.brandPrimary.opacity(hover.isHovered ? 0.94 : 1.0),
-                                ViraColors.brandDeep
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .shadow(
-                        color: ViraColors.brandDeep.opacity(isEnabled ? (hover.isHovered ? 0.34 : 0.22) : 0),
-                        radius: hover.isHovered ? 8 : 5,
-                        x: 0,
-                        y: 2
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: ViraDesignRadii.button, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
+                    .fill(hover.isHovered ? ViraColors.brandSolidHover : ViraColors.brandSolid)
             )
             .opacity(isEnabled ? 1.0 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.965 : 1.0)
@@ -434,59 +417,6 @@ public struct ViraIconButtonStyle: ButtonStyle {
                     }
                 }
             }
-    }
-}
-
-// MARK: - Streaming Aura Border
-
-public struct StreamingAuraBorder: View {
-    public let isActive: Bool
-    public let cornerRadius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    public init(isActive: Bool, cornerRadius: CGFloat = ViraDesignRadii.panel) {
-        self.isActive = isActive
-        self.cornerRadius = cornerRadius
-    }
-
-    public var body: some View {
-        if isActive {
-            if reduceMotion {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(ViraColors.brandPrimary.opacity(0.65), lineWidth: 1.6)
-                    .allowsHitTesting(false)
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
-                    let angle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0) / 3.0 * 360.0
-                    ZStack {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(
-                                AngularGradient(
-                                    gradient: Gradient(colors: [
-                                        ViraColors.brandPrimary,
-                                        ViraColors.brandIndigo,
-                                        ViraColors.brandDeep.opacity(0.35),
-                                        ViraColors.brandPrimary
-                                    ]),
-                                    center: .center,
-                                    angle: .degrees(angle)
-                                ),
-                                lineWidth: 1.8
-                            )
-
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(ViraColors.brandPrimary.opacity(0.22), lineWidth: 4)
-                            .blur(radius: 4)
-                    }
-                    .allowsHitTesting(false)
-                }
-                .transition(.opacity)
-            }
-        } else {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(ViraColors.hairlineBorder, lineWidth: 1)
-                .allowsHitTesting(false)
-        }
     }
 }
 

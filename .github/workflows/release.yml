@@ -42,8 +42,8 @@ jobs:
           node scripts/bump-version.mjs --check --tag "${{ steps.meta.outputs.tag }}"
           node scripts/sync-shared.mjs --check
 
-      - name: Run TypeScript core & golden parity tests
-        run: node --test packages/core/test/*.test.ts
+      - name: Run TypeScript core, golden parity & extension tests
+        run: node --test packages/core/test/*.test.ts extension/test/*.test.ts
 
       - name: Run Swift unit & golden parity tests
         run: |

@@ -169,6 +169,38 @@ export const SHARED_I18N = {
 `;
 }
 
+function generateSwiftProviders(providers) {
+  const str = (v) => (v == null ? 'nil' : JSON.stringify(v));
+  const dict = (entries) => (entries.length === 0 ? '[:]' : `[\n${entries.map((e) => `                ${e}`).join(',\n')}\n            ]`);
+  const lines = [
+    '// AUTO-GENERATED from shared/providers.json by scripts/sync-shared.mjs',
+    '// Do not edit manually; run `node scripts/sync-shared.mjs` after changing shared/providers.json.',
+    '',
+    'enum GeneratedProviders {',
+    '    static let all: [String: ProviderMetadata] = ['
+  ];
+  for (const p of providers.providers) {
+    const params = Object.entries(p.modelParams).map(([model, v]) =>
+      `${str(model)}: ModelParameters(reasoningEffort: ${str(v.reasoningEffort)}, includeReasoning: ${v.includeReasoning ?? 'nil'}, thinking: ${str(v.thinking)})`
+    );
+    const retired = Object.entries(p.retiredModels).map(([from, to]) => `${str(from)}: ${str(to)}`);
+    lines.push(
+      `        ${str(p.id)}: ProviderMetadata(`,
+      `            defaultBaseURL: ${str(p.defaultBaseURL)},`,
+      `            defaultModel: ${str(p.defaultModel)},`,
+      `            recommendedModels: [${p.recommendedModels.map(str).join(', ')}],`,
+      `            requiresAPIKey: ${p.requiresAPIKey},`,
+      `            supportsCustomBaseURL: ${p.supportsCustomBaseURL},`,
+      `            apiKeyHelpURL: ${str(p.apiKeyHelpURL)},`,
+      `            modelParameters: ${dict(params)},`,
+      `            retiredModels: ${dict(retired)}`,
+      '        ),'
+    );
+  }
+  lines.push('    ]', '}', '');
+  return lines.join('\n');
+}
+
 async function syncFile(relPath, content) {
   const absPath = path.join(ROOT, relPath);
   if (CHECK_MODE) {
@@ -206,6 +238,7 @@ async function main() {
 
   const targets = [
     ['ViraMatn/Views/GeneratedTokens.swift', generateSwiftTokens(tokens)],
+    ['ViraMatn/Core/GeneratedProviders.swift', generateSwiftProviders(providers)],
     ['ViraMatn/Core/Resources/presets.json', presetsRaw],
     ['extension/src/styles/tokens.css', generateCssTokens(tokens)],
     ['packages/core/src/generated/shared-data.ts', generateSharedDataTs(presets, providers, i18nFa, i18nEn)]

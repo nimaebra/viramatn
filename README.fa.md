@@ -70,11 +70,12 @@
   - تبدیل حروف عربی (`ي`/`ى` ← `ی`، `ك` ← `ک`، `ۀ` ← `ه‌ی`) و حذف کشیده و کاراکترهای مزاحم بدون دستکاری `ئ`.
   - **موتور هوشمند نیم‌فاصله (`\u{200C}`):** پیشوندهای `می‌` / `نمی‌`، پسوندهای `ها`، `های`، `تر`، `ترین`، `ام`، `ای`، `اش`، `مان`، `تان`، `شان`، `گر`، `گان` و واژه‌های مرکب رایج، همراه با جلوگیری از خطا در عباراتی مانند «می ناب» یا «ای دوست».
   - اصلاح علائم نگارشی فارسی (`،`، `؛`، `؟`، `«»`) و فاصله‌گذاری استاندارد اطراف علائم.
-  - تبدیل هوشمند ارقام (`0-9` ↔ `۰-۹`) با حفظ خودکار URLها، ایمیل‌ها، مسیر فایل‌ها، کدها، نسخه‌ها و شناسه‌های فنی مثل `SwiftUI`، `GPT-4o` و `UTF-8`.
+  - تبدیل هوشمند اعداد (`0-9` ↔ `۰-۹` و `1,250.5` ↔ `۱٬۲۵۰٫۵`) با حفظ خودکار URLها، ایمیل‌ها، مسیر فایل‌ها، کدها، نسخه‌ها و شناسه‌های فنی مثل `SwiftUI`، `GPT-4o` و `UTF-8`.
 - **🎭 کنترل دقیق لحن، ضمیر و تعارف (هوش مصنوعی BYOK و محلی):**
   - چهار لحن اصلی: **محاوره‌ای** (`⌘1`)، **صمیمی** (`⌘2`)، **رسمی** (`⌘3`) و **اداری** (`⌘4`).
   - انتخاب سطح خطاب (**تو** / **شما** / **محترمانه — بفرمایید**) و میزان تعارف (**ساده و مستقیم** / **متعادل** / **مؤدبانه و با تعارف**).
-  - چیپ‌های سریع: **فقط اصلاح خطا**، **کوتاه‌تر**، **روان‌تر (رفع ترجمه‌زدگی)** و دکمهٔ ماندگار **فقط نرمال‌سازی (`بدون AI`)** برای استفادهٔ تماماً آفلاین.
+  - دکمه‌های سریع: **غلط‌گیری** (بدون بازنویسی)، **روان‌تر** و **کوتاه‌تر**. گزینهٔ **فقط آفلاین** در منوی ⋯ مصرف توکن را صفر نگه می‌دارد.
+  - با انتخاب متن فارسی، یک دکمهٔ کوچک کنار آن دیده می‌شود. تا روی آن کلیک نکنید یا میان‌بر را نزنید، هیچ درخواستی به هوش مصنوعی فرستاده نمی‌شود و متن ناتمام هم هرگز جایگزین متن شما نمی‌شود.
   - **نوار دستور دلخواه (`⌘L`):** اجرای هر دستور آزاد (خلاصه، تغییر لحن، نکات کلیدی یا ویرایش زنجیره‌ای) و **تولید متن از صفر** در حالت یادداشت سریع (Scratchpad).
 - **🔀 نمایشگر تفاوت کلمه‌به‌کلمهٔ راست‌به‌چپ (RTL + BiDi Diff):**
   - حفظ چیدمان صحیح عبارات انگلیسی، URL و کد در دل جملات فارسی با ایزوله‌سازی استاندارد BiDi.
@@ -94,7 +95,7 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <strong>نمای تفاوت کلمه‌به‌کلمه و نوار دستور دلخواه</strong><br />
+      <strong>تغییرات و دستور دلخواه</strong><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diff-mode-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/assets/diff-mode-light.png" />
@@ -102,7 +103,7 @@
       </picture>
     </td>
     <td align="center" width="50%">
-      <strong>تنظیمات هوش مصنوعی، Keychain و Ollama</strong><br />
+      <strong>تنظیمات اصلی: ارائه‌دهنده، لحن و انتخاب متن</strong><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/settings-ai-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/assets/settings-ai-light.png" />
@@ -122,7 +123,7 @@
 
 ### ۱. نصب روی macOS (نسخهٔ Universal برای Apple Silicon و Intel)
 
-1. فایل **`ViraMatn-1.1.0-macOS.dmg`** را از صفحهٔ [**آخرین نسخه در GitHub Releases**](https://github.com/nimaebra/viramatn/releases/latest) دانلود کنید.
+1. فایل **`ViraMatn-1.2.0-macOS.dmg`** را از صفحهٔ [**آخرین نسخه در GitHub Releases**](https://github.com/nimaebra/viramatn/releases/latest) دانلود کنید.
 2. فایل `.dmg` را باز کرده و **ViraMatn.app** را به پوشهٔ **Applications** بکشید.
 3. **نکتهٔ اولین اجرا (Gatekeeper):** از آنجا که برنامه متن‌باز است و با امضای Ad-Hoc منتشر می‌شود، ممکن است macOS در اولین اجرا پیغام *"cannot be opened because it is from an unidentified developer"* نشان دهد:
    - **روش ساده:** روی **ViraMatn.app** راست‌کلیک کنید ← **Open** را بزنید ← دوباره **Open** را تأیید کنید.
@@ -130,13 +131,13 @@
      ```bash
      xattr -cr /Applications/ViraMatn.app
      ```
-4. در اولین اجرا، دسترسی **Accessibility** را در `System Settings → Privacy & Security → Accessibility` فعال کنید تا ویرامتن بتواند هنگام زدن میان‌بر متن را بخواند و پس از تأیید جایگزین کند.
+4. در اولین اجرا، دسترسی **Accessibility** را در `System Settings → Privacy & Security → Accessibility` فعال کنید تا ویرامتن بتواند متن انتخاب‌شده را ببیند و پس از تأیید شما جایگزین کند.
 
 ---
 
 ### <a id="افزونه-مرورگر"></a>۲. نصب افزونهٔ Chrome / Edge / Brave (مک، ویندوز و لینوکس)
 
-1. فایل **`ViraMatn-Extension-1.1.0.zip`** را از [**GitHub Releases**](https://github.com/nimaebra/viramatn/releases/latest) دانلود و از حالت فشرده خارج کنید.
+1. فایل **`ViraMatn-Extension-1.2.0.zip`** را از [**GitHub Releases**](https://github.com/nimaebra/viramatn/releases/latest) دانلود و از حالت فشرده خارج کنید.
 2. در مرورگر نشانی `chrome://extensions` (یا `edge://extensions` / `brave://extensions`) را باز کنید.
 3. گزینهٔ **Developer mode** را روشن کنید.
 4. روی **Load unpacked** کلیک کرده و پوشهٔ استخراج‌شده را انتخاب نمایید.
@@ -148,10 +149,10 @@
 
 | سرویس‌دهنده | هزینه / حریم خصوصی | مدل پیشنهادی | لینک دریافت کلید |
 | :--- | :--- | :--- | :--- |
-| **Google Gemini** | دارای سهمیهٔ رایگان | `gemini-2.5-flash` | [Google AI Studio](https://aistudio.google.com/apikey) |
-| **Groq** | رایگان و بسیار سریع | `llama-3.3-70b-versatile` | [Groq Console](https://console.groq.com/keys) |
-| **OpenRouter** | پشتیبانی از مدل‌های `:free` | مدل‌های رایگان | [OpenRouter](https://openrouter.ai/keys) |
-| **DeepSeek** | اقتصادی | `deepseek-chat` | [DeepSeek Platform](https://platform.deepseek.com/api_keys) |
+| **Google Gemini** | دارای سهمیهٔ رایگان | `gemini-3.5-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
+| **Groq** | رایگان و بسیار سریع | `openai/gpt-oss-120b` | [Groq Console](https://console.groq.com/keys) |
+| **OpenRouter** | پشتیبانی از مدل‌های `:free` | `google/gemma-4-31b-it:free` | [OpenRouter](https://openrouter.ai/keys) |
+| **DeepSeek** | اقتصادی | `deepseek-flash` | [DeepSeek Platform](https://platform.deepseek.com/api_keys) |
 | **Ollama (محلی)** | **۱۰۰٪ آفلاین روی مک شما** | `qwen2.5:7b` / `gemma3:12b` | [ollama.com](https://ollama.com/download) |
 
 > **نکته:** بدون هیچ کلید API نیز نرمال‌ساز آفلاین ویرامتن به‌صورت کامل و آنی کار می‌کند!
@@ -160,14 +161,14 @@
 
 ## <a id="میانبرهای-صفحهکلید"></a>⌨️ میان‌برهای صفحه‌کلید
 
-- `⌥⇧Space` (قابل تغییر): دریافت متن انتخاب‌شده و باز کردن پنجرهٔ شناور (یا یادداشت سریع)
-- `Enter` (در نمای تغییرات) / `⌘Enter`: جایگزینی متن در جای قبلی و بازگرداندن کلیپ‌بورد
+- `⌥⇧Space` (قابل تغییر): باز کردن کارت برای متن انتخاب‌شده (یا کارت خالی، اگر متنی انتخاب نشده باشد)
+- `Enter` / `⌘Enter`: جایگزینی متن در جای قبلی و بازگرداندن کلیپ‌بورد
 - `⌘C`: کپی متن اصلاح‌شده
-- `⌘R`: بازتولید پاسخ هوش مصنوعی
-- `⌘D`: جابه‌جایی بین **تغییرات (Diff)**، **نهایی (Clean)** و **کامل (All)**
+- `⌘R`: پاسخ تازه از هوش مصنوعی
+- `⌘D`: جابه‌جایی بین تغییرات، متن نهایی و هر دو
 - `⌘1` تا `⌘4`: تغییر لحن (**محاوره‌ای**، **صمیمی**، **رسمی**، **اداری**)
-- `⌘L`: تمرکز روی نوار دستور دلخواه (با `↑` / `↓` برای یادآوری دستورهای قبلی)
-- `Esc`: بستن پنجره
+- `⌘L`: نوشتن دستور دلخواه (با `↑` / `↓` برای یادآوری دستورهای قبلی)
+- `Esc`: بستن کارت
 
 ---
 

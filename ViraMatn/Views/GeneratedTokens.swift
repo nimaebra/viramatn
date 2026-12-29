@@ -23,6 +23,42 @@ public enum ViraDesignTokens {
 
     public static let brandDeep = Color(nsColor: brandDeepNS)
 
+    public static let brandSolidNS = NSColor(name: "ViraBrandSolid") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.059, green: 0.463, blue: 0.431, alpha: 1.0)
+            : NSColor(calibratedRed: 0.059, green: 0.463, blue: 0.431, alpha: 1.0)
+    }
+
+    public static let brandSolid = Color(nsColor: brandSolidNS)
+
+    public static let brandSolidHoverNS = NSColor(name: "ViraBrandSolidHover") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.067, green: 0.369, blue: 0.349, alpha: 1.0)
+            : NSColor(calibratedRed: 0.067, green: 0.369, blue: 0.349, alpha: 1.0)
+    }
+
+    public static let brandSolidHover = Color(nsColor: brandSolidHoverNS)
+
+    public static let brandTextNS = NSColor(name: "ViraBrandText") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.176, green: 0.831, blue: 0.749, alpha: 1.0)
+            : NSColor(calibratedRed: 0.059, green: 0.463, blue: 0.431, alpha: 1.0)
+    }
+
+    public static let brandText = Color(nsColor: brandTextNS)
+
+    public static let surfaceSolidNS = NSColor(name: "ViraSurfaceSolid") { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return isDark
+            ? NSColor(calibratedRed: 0.106, green: 0.129, blue: 0.161, alpha: 1.0)
+            : NSColor(calibratedRed: 0.988, green: 0.992, blue: 0.992, alpha: 1.0)
+    }
+
+    public static let surfaceSolid = Color(nsColor: surfaceSolidNS)
+
     public static let brandIndigoNS = NSColor(name: "ViraBrandIndigo") { appearance in
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return isDark

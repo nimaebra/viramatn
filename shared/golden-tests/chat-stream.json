@@ -1,0 +1,120 @@
+{
+  "cases": [
+    {
+      "name": "normal answer",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}",
+        "data: {\"choices\": [{\"delta\": {\"content\": \" دنیا\"}}]}",
+        "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"stop\"}]}",
+        "data: [DONE]"
+      ],
+      "outcome": "complete",
+      "text": "سلام دنیا"
+    },
+    {
+      "name": "finish_reason in the last text chunk",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}, \"finish_reason\": \"stop\"}]}"
+      ],
+      "outcome": "complete",
+      "text": "سلام"
+    },
+    {
+      "name": "DONE without a finish_reason",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}",
+        "data: [DONE]"
+      ],
+      "outcome": "complete",
+      "text": "سلام"
+    },
+    {
+      "name": "plain JSON instead of a stream",
+      "lines": [
+        "{\"choices\": [{\"message\": {\"content\": \"سلام\"}, \"finish_reason\": \"stop\"}]}"
+      ],
+      "outcome": "complete",
+      "text": "سلام"
+    },
+    {
+      "name": "keep-alive comments and null content",
+      "lines": [
+        ": keep-alive",
+        "",
+        "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":null}}]}",
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}",
+        "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"stop\"}]}",
+        "data: [DONE]"
+      ],
+      "outcome": "complete",
+      "text": "سلام"
+    },
+    {
+      "name": "usage chunk after the answer",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}",
+        "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"stop\"}]}",
+        "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":2}}",
+        "data: [DONE]"
+      ],
+      "outcome": "complete",
+      "text": "سلام"
+    },
+    {
+      "name": "cut off by the token limit",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}",
+        "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"length\"}]}",
+        "data: [DONE]"
+      ],
+      "outcome": "incomplete",
+      "text": ""
+    },
+    {
+      "name": "stopped by a content filter",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}",
+        "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"content_filter\"}]}",
+        "data: [DONE]"
+      ],
+      "outcome": "incomplete",
+      "text": ""
+    },
+    {
+      "name": "all tokens spent on hidden reasoning",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"length\"}]}",
+        "data: [DONE]"
+      ],
+      "outcome": "incomplete",
+      "text": ""
+    },
+    {
+      "name": "connection closed midway",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}"
+      ],
+      "outcome": "incomplete",
+      "text": ""
+    },
+    {
+      "name": "provider error midway",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {\"content\": \"سلام\"}}]}",
+        "data: {\"error\":{\"message\":\"overloaded\"}}",
+        "data: [DONE]"
+      ],
+      "outcome": "error",
+      "text": ""
+    },
+    {
+      "name": "no text at all",
+      "lines": [
+        "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"stop\"}]}",
+        "data: [DONE]"
+      ],
+      "outcome": "empty",
+      "text": ""
+    }
+  ]
+}

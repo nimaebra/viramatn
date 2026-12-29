@@ -1,3 +1,5 @@
+import { SHARED_PROVIDERS } from './generated/shared-data.ts';
+
 export type AppLanguage = 'fa' | 'en';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -130,34 +132,53 @@ export interface ExtensionSettings {
   recentPrompts: string[];
 }
 
+export interface ModelParameters {
+  reasoningEffort?: string;
+  includeReasoning?: boolean;
+  thinking?: string;
+}
+
+export interface ProviderMeta {
+  id: LLMProviderKind;
+  displayNameEn: string;
+  displayNameFa: string;
+  defaultBaseURL: string;
+  defaultModel: string;
+  recommendedModels: readonly string[];
+  requiresAPIKey: boolean;
+  supportsCustomBaseURL: boolean;
+  apiKeyHelpURL: string | null;
+  modelParams: Readonly<Record<string, ModelParameters>>;
+  retiredModels: Readonly<Record<string, string>>;
+}
+
+const PROVIDERS = SHARED_PROVIDERS as unknown as readonly ProviderMeta[];
+
+export function getProviderMeta(provider: LLMProviderKind): ProviderMeta {
+  return PROVIDERS.find((p) => p.id === provider) ?? PROVIDERS[0];
+}
+
+/**
+ * Replaces a model its provider has shut down with that provider's successor.
+ * A custom endpoint may still serve the old name, so there it only applies to the default (OpenAI) URL.
+ */
+export function currentModel(provider: LLMProviderKind, model: string, baseURL: string): string {
+  const meta = getProviderMeta(provider);
+  if (provider === 'custom' && baseURL !== meta.defaultBaseURL) return model;
+  return Object.hasOwn(meta.retiredModels, model) ? meta.retiredModels[model] : model;
+}
+
+function perProvider<T>(value: (meta: ProviderMeta) => T): Record<LLMProviderKind, T> {
+  return Object.fromEntries(PROVIDERS.map((p) => [p.id, value(p)])) as Record<LLMProviderKind, T>;
+}
+
 export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   language: 'fa',
   theme: 'system',
   provider: 'gemini',
-  modelsByProvider: {
-    gemini: 'gemini-2.5-flash',
-    groq: 'llama-3.3-70b-versatile',
-    openRouter: 'meta-llama/llama-3.3-70b-instruct:free',
-    deepSeek: 'deepseek-chat',
-    ollama: 'qwen2.5:7b',
-    custom: 'gpt-4.1-mini'
-  },
-  apiKeysByProvider: {
-    gemini: '',
-    groq: '',
-    openRouter: '',
-    deepSeek: '',
-    ollama: '',
-    custom: ''
-  },
-  customBaseUrls: {
-    gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    groq: 'https://api.groq.com/openai/v1',
-    openRouter: 'https://openrouter.ai/api/v1',
-    deepSeek: 'https://api.deepseek.com/v1',
-    ollama: 'http://localhost:11434/v1',
-    custom: 'https://api.openai.com/v1'
-  },
+  modelsByProvider: perProvider((p) => p.defaultModel),
+  apiKeysByProvider: perProvider(() => ''),
+  customBaseUrls: perProvider((p) => p.defaultBaseURL),
   tone: 'friendly',
   pronoun: 'politeYou',
   taarof: 'balanced',

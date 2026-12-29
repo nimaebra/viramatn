@@ -90,7 +90,6 @@ public final class ResilientLLMService: @unchecked Sendable {
                             )
                             continue
                         } else {
-                            circuitBreaker.recordFullChainFailure()
                             continuation.finish(throwing: error)
                             return
                         }
@@ -111,14 +110,12 @@ public final class ResilientLLMService: @unchecked Sendable {
                             )
                             continue
                         } else {
-                            circuitBreaker.recordFullChainFailure()
                             continuation.finish(throwing: error)
                             return
                         }
                     }
                 }
 
-                circuitBreaker.recordFullChainFailure()
                 continuation.finish(throwing: lastError)
             }
 
@@ -228,6 +225,7 @@ public final class ResilientLLMService: @unchecked Sendable {
              .modelNotFound,
              .ollamaNotRunning,
              .emptyResponse,
+             .incompleteResponse,
              .firstTokenTimeout,
              .runawayStream,
              .unauthorized,
@@ -236,9 +234,7 @@ public final class ResilientLLMService: @unchecked Sendable {
             return true
         case .budgetExceeded,
              .rateLimitGuard,
-             .inputTooLong,
-             .circuitBreakerOpen,
-             .loopDetected:
+             .inputTooLong:
             return false
         }
     }

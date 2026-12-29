@@ -1,125 +1,66 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import ViraMatnCore
 
-@Suite("PopoverPlacement Tests")
+@Suite("Card placement")
 struct PopoverPlacementTests {
-    private let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
-    private let compactPanelSize = CGSize(width: 600, height: 380)
-    private let expandedPanelSize = CGSize(width: 640, height: 525)
-
-    @Test("Opens directly above badge anchor aligned to badge leading edge")
-    func prefersAboveBadgeAnchor() {
-        let badge = CGRect(x: 240, y: 180, width: 78, height: 40)
-        let frame = PopoverPlacement.computeFrame(
-            panelSize: compactPanelSize,
-            anchorRect: badge,
-            visibleFrame: screen,
-            margin: 14,
-            gap: 20
-        )
-
-        #expect(frame.minY == badge.maxY + 20)
-        #expect(frame.minX == badge.minX)
-        #expect(!frame.intersects(badge))
+    private struct Fixture: Decodable {
+        struct Case: Decodable {
+            let name: String
+            let anchor: [CGFloat]
+            let viewport: [CGFloat]
+            let width: CGFloat
+            let maxHeight: CGFloat
+            let height: CGFloat
+            let rtl: Bool
+            let side: String
+            let left: CGFloat
+            let top: CGFloat
+            let cap: CGFloat
+        }
+        let cases: [Case]
     }
 
-    @Test("Clamps horizontally inside screen margin when badge is near right edge")
-    func clampsInsideRightMargin() {
-        let badge = CGRect(x: 1320, y: 180, width: 78, height: 40)
-        let frame = PopoverPlacement.computeFrame(
-            panelSize: compactPanelSize,
-            anchorRect: badge,
-            visibleFrame: screen,
-            margin: 14,
-            gap: 20
-        )
-
-        #expect(frame.minY == badge.maxY + 20)
-        #expect(frame.maxX == screen.maxX - 14)
-        #expect(!frame.intersects(badge))
+    @Test("Matches the shared golden cases")
+    func matchesGolden() throws {
+        for item in try loadGolden(Fixture.self, "placement.json").cases {
+            // Golden cases measure from the top, as browsers do; AppKit measures from the bottom.
+            let screen = CGRect(x: 0, y: 0, width: item.viewport[0], height: item.viewport[1])
+            let anchor = CGRect(
+                x: item.anchor[0],
+                y: screen.height - item.anchor[3],
+                width: item.anchor[2] - item.anchor[0],
+                height: item.anchor[3] - item.anchor[1]
+            )
+            let placement = CardPlacement.choose(
+                anchor: anchor,
+                visibleFrame: screen,
+                width: item.width,
+                maxHeight: item.maxHeight,
+                rightAligned: item.rtl
+            )
+            let frame = placement.frame(height: item.height)
+            #expect(placement.side.rawValue == item.side, Comment(rawValue: item.name))
+            #expect(placement.maxHeight == item.cap, Comment(rawValue: item.name))
+            #expect(frame.minX == item.left, Comment(rawValue: item.name))
+            #expect(screen.height - frame.maxY == item.top, Comment(rawValue: item.name))
+        }
     }
 
-    @Test("Falls back directly below anchor when there is no room above")
-    func fallsBackBelowNearTop() {
-        let anchor = CGRect(x: 300, y: 650, width: 78, height: 40)
-        let frame = PopoverPlacement.computeFrame(
-            panelSize: expandedPanelSize,
-            anchorRect: anchor,
-            visibleFrame: screen,
-            margin: 14,
-            gap: 20
-        )
-
-        #expect(frame.maxY == anchor.minY - 20)
-        #expect(frame.minX == anchor.minX)
-        #expect(!frame.intersects(anchor))
-    }
-
-    @Test("Places beside tall anchor when neither above nor below fits")
-    func placesBesideTallAnchor() {
-        let tallAnchor = CGRect(x: 750, y: 150, width: 640, height: 600)
-        let frame = PopoverPlacement.computeFrame(
-            panelSize: compactPanelSize,
-            anchorRect: tallAnchor,
-            visibleFrame: screen,
-            margin: 14,
-            gap: 20
-        )
-
-        #expect(frame.maxX == tallAnchor.minX - 20)
-        #expect(!frame.intersects(tallAnchor))
-        #expect(frame.minX >= screen.minX + 14)
-    }
-
-    @Test("Uses least-overlap fallback for full-screen anchors")
-    func leastOverlapForHugeAnchor() {
-        let textBox = CGRect(x: 40, y: 20, width: 1360, height: 700)
-        let frame = PopoverPlacement.computeFrame(
-            panelSize: expandedPanelSize,
-            anchorRect: textBox,
-            visibleFrame: screen,
-            margin: 14,
-            gap: 20
-        )
-
-        #expect(frame.maxY == screen.maxY - 14)
-        #expect(frame.minX == textBox.minX)
-    }
-
-    @Test("Effective anchor clears multi-line chat box while staying pinned horizontally to badge")
-    func effectiveAnchorClearsChatInputBox() {
-        let textBox = CGRect(x: 180, y: 80, width: 820, height: 110)
-        let badge = CGRect(x: 186, y: 84, width: 78, height: 40)
-        let effective = PopoverPlacement.effectiveAnchor(badgeRect: badge, textBoxRect: textBox)
-        let frame = PopoverPlacement.computeFrame(
-            panelSize: compactPanelSize,
-            anchorRect: effective,
-            visibleFrame: screen,
-            margin: 14,
-            gap: 20
-        )
-
-        #expect(frame.minX == badge.minX)
-        #expect(frame.minY == textBox.maxY + 20)
-        #expect(!frame.intersects(textBox))
-    }
-
-    @Test("Effective anchor keeps generous gap above badge for tall full-screen editors")
-    func effectiveAnchorHandlesTallEditor() {
-        let textBox = CGRect(x: 120, y: 80, width: 1000, height: 700)
-        let badge = CGRect(x: 126, y: 84, width: 78, height: 40)
-        let effective = PopoverPlacement.effectiveAnchor(badgeRect: badge, textBoxRect: textBox)
-        let frame = PopoverPlacement.computeFrame(
-            panelSize: compactPanelSize,
-            anchorRect: effective,
-            visibleFrame: screen,
-            margin: 14,
-            gap: 20
-        )
-
-        #expect(frame.minX == badge.minX)
-        #expect(frame.minY == badge.maxY + 40)
-        #expect(!frame.intersects(badge))
+    @Test("The edge next to the text stays put as the card grows")
+    func anchoredEdgeIsStable() {
+        let screen = CGRect(x: 1440, y: -200, width: 1920, height: 1080) // A second display.
+        func grow(_ anchor: CGRect) -> (CGRect, CGRect) {
+            let placement = CardPlacement.choose(
+                anchor: anchor, visibleFrame: screen, width: 440, maxHeight: 420, rightAligned: true
+            )
+            return (placement.frame(height: 160), placement.frame(height: 420))
+        }
+        let below = grow(CGRect(x: 2000, y: 600, width: 200, height: 20))
+        #expect(below.0.maxY == below.1.maxY)
+        let above = grow(CGRect(x: 2000, y: -150, width: 200, height: 20))
+        #expect(above.0.minY == above.1.minY)
+        #expect(screen.contains(below.1) && screen.contains(above.1))
     }
 }

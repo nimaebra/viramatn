@@ -121,6 +121,31 @@ function restorePlaceholders(text: string, protectedSpans: readonly string[]): s
   return out.join('');
 }
 
+/** Words after which "3.14" is a label (version 3.14, section 3.14) and not a decimal number. */
+const VERSION_WORDS = new Set([
+  'نسخه', 'نسخۀ', 'نگارش', 'ورژن', 'بخش', 'فصل', 'شکل', 'جدول', 'بند', 'ماده', 'ساعت', 'پیوست', 'تمرین', 'مثال', 'درس', 'شماره', 'شمارۀ'
+]);
+const DECIMAL_NUMBER_REGEX = /^[0-9]{1,3}\.[0-9]{1,6}$/u;
+const WORD_BEFORE_NUMBER_REGEX = /([\p{L}\u0654]+)(?:[ \t\u200C]?ی)?[ \t(]*(?:[0-9۰-۹]{1,3},)*$/u;
+/** "version 3.14 and 3.15": the second number belongs to the same word. */
+const NUMBER_LIST_REGEX = /[0-9۰-۹]+\.[0-9۰-۹]+[ \t]*(?:و|یا|تا|،|,|-)[ \t]*$/u;
+
+function isVersionContext(text: string, location: number): boolean {
+  let before = text.slice(Math.max(0, location - 80), location);
+  let list = NUMBER_LIST_REGEX.exec(before);
+  while (list) {
+    before = before.slice(0, list.index);
+    list = NUMBER_LIST_REGEX.exec(before);
+  }
+  const match = WORD_BEFORE_NUMBER_REGEX.exec(before);
+  if (!match) {
+    // A protected token such as GPT-4 directly before the number.
+    return before.trimEnd().endsWith(PLACEHOLDER_END);
+  }
+  const word = match[1].replaceAll('\u0654', '');
+  return VERSION_WORDS.has(word) || /[A-Za-z]/.test(word);
+}
+
 export function splitIntoSegments(text: string): TextSegment[] {
   PROTECTED_REGEX.lastIndex = 0;
   const segments: TextSegment[] = [];
@@ -130,6 +155,9 @@ export function splitIntoSegments(text: string): TextSegment[] {
   while ((match = PROTECTED_REGEX.exec(text)) !== null) {
     const start = match.index;
     const matched = match[0];
+    if (DECIMAL_NUMBER_REGEX.test(matched) && !isVersionContext(text, start)) {
+      continue;
+    }
     if (start > cursor) {
       segments.push({ kind: 'prose', text: text.slice(cursor, start) });
     }
@@ -440,6 +468,45 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
   ['بی[ \\t]+نقص', '', 'بی‌نقص'],
   ['بی[ \\t]+پاسخ', '', 'بی‌پاسخ'],
   ['بی[ \\t]+نیاز', '', 'بی‌نیاز'],
+  ['هم[ \\t]+کلاسی', '', 'هم‌کلاسی'],
+  ['هم[ \\t]+اتاقی', '', 'هم‌اتاقی'],
+  ['هم[ \\t]+تیمی', '', 'هم‌تیمی'],
+  ['بی[ \\t]+ادب', '', 'بی‌ادب'],
+  ['بی[ \\t]+ادبی', '', 'بی‌ادبی'],
+  ['بی[ \\t]+احترامی', '', 'بی‌احترامی'],
+  ['بی[ \\t]+توجه', '', 'بی‌توجه'],
+  ['بی[ \\t]+توجهی', '', 'بی‌توجهی'],
+  ['بی[ \\t]+دقت', '', 'بی‌دقت'],
+  ['بی[ \\t]+دقتی', '', 'بی‌دقتی'],
+  ['بی[ \\t]+عدالتی', '', 'بی‌عدالتی'],
+  ['بی[ \\t]+مسئولیت', '', 'بی‌مسئولیت'],
+  ['بی[ \\t]+مسئولیتی', '', 'بی‌مسئولیتی'],
+  ['بی[ \\t]+ربط', '', 'بی‌ربط'],
+  ['بی[ \\t]+معنی', '', 'بی‌معنی'],
+  ['بی[ \\t]+معنا', '', 'بی‌معنا'],
+  ['بی[ \\t]+خبر', '', 'بی‌خبر'],
+  ['بی[ \\t]+خبری', '', 'بی‌خبری'],
+  ['بی[ \\t]+حوصله', '', 'بی‌حوصله'],
+  ['بی[ \\t]+حوصلگی', '', 'بی‌حوصلگی'],
+  ['بی[ \\t]+گناه', '', 'بی‌گناه'],
+  ['بی[ \\t]+گناهی', '', 'بی‌گناهی'],
+  ['بی[ \\t]+قرار', '', 'بی‌قرار'],
+  ['بی[ \\t]+قراری', '', 'بی‌قراری'],
+  ['بی[ \\t]+رحم', '', 'بی‌رحم'],
+  ['بی[ \\t]+رحمی', '', 'بی‌رحمی'],
+  ['بی[ \\t]+رحمانه', '', 'بی‌رحمانه'],
+  ['بی[ \\t]+انصاف', '', 'بی‌انصاف'],
+  ['بی[ \\t]+انصافی', '', 'بی‌انصافی'],
+  ['بی[ \\t]+اعتماد', '', 'بی‌اعتماد'],
+  ['بی[ \\t]+اعتمادی', '', 'بی‌اعتمادی'],
+  ['بی[ \\t]+اهمیت', '', 'بی‌اهمیت'],
+  ['بی[ \\t]+ارزش', '', 'بی‌ارزش'],
+  ['بی[ \\t]+صدا', '', 'بی‌صدا'],
+  ['بی[ \\t]+طرف', '', 'بی‌طرف'],
+  ['بی[ \\t]+طرفانه', '', 'بی‌طرفانه'],
+  ['بی[ \\t]+ثبات', '', 'بی‌ثبات'],
+  ['بی[ \\t]+ثباتی', '', 'بی‌ثباتی'],
+  ['بی[ \\t]+پایان', '', 'بی‌پایان'],
   ['پیش[ \\t]+فرض', '', 'پیش‌فرض'],
   ['پیش[ \\t]+نمایش', '', 'پیش‌نمایش'],
   ['پیش[ \\t]+نیاز', '', 'پیش‌نیاز'],
@@ -510,6 +577,14 @@ const HEH_EY_SUFFIX_REGEX = new RegExp(
   `(?<![${PERSIAN_LETTERS_CLASS}\\u200C])([${PERSIAN_LETTERS_CLASS}]+(?:\\u200C[${PERSIAN_LETTERS_CLASS}]+)*ه)[ \\t]+(ای)(?![${PERSIAN_LETTERS_CLASS}\\u200C])`,
   'gu'
 );
+
+const HEH_EZAFE_REGEX = new RegExp(
+  `(?<![${PERSIAN_LETTERS_CLASS}\\u200C])([${PERSIAN_LETTERS_CLASS}]+(?:\\u200C[${PERSIAN_LETTERS_CLASS}]+)*ه)[ \\t]+ی(?=[ \\t]+[${PERSIAN_LETTERS_CLASS}A-Za-z0-9۰-۹\uE000«])`,
+  'gu'
+);
+
+/** The final "ه" is pronounced, so "ی" joins without a half-space. */
+const PRONOUNCED_HEH_STEMS = new Set(['گروه', 'کوه', 'انبوه', 'شکوه', 'اندوه', 'ستوه']);
 
 const SUFFIX_LEFT_WORD_STOPLIST = new Set([
   'و', 'یا', 'که', 'را', 'از', 'به', 'با', 'در', 'بر', 'تا', 'اگر', 'اما', 'ولی',
@@ -726,6 +801,15 @@ function normalizeHalfSpaces(text: string): { text: string; fixes: number } {
     return replacement;
   });
 
+  // Ezafe "ی" after a silent "ه" ("خانه ی ما" -> "خانه‌ی ما")
+  result = result.replace(HEH_EZAFE_REGEX, (match, stem: string) => {
+    if (stem.endsWith('اه') || PRONOUNCED_HEH_STEMS.has(stem) || SUFFIX_LEFT_WORD_STOPLIST.has(stem)) {
+      return match;
+    }
+    fixes += 1;
+    return `${stem}\u200Cی`;
+  });
+
   const cleanupFinal = replaceWithTemplateCount(ZWNJ_BAD_BOUNDARY_REGEX, result, '');
   result = cleanupFinal.text;
   fixes += cleanupFinal.count;
@@ -828,6 +912,27 @@ function quotedNonPersianIndices(chars: string[]): Set<number> {
     i += 1;
   }
   return protectedIndices;
+}
+
+const PARENTHESES_REGEX = /\(([^()\n]+)\)/gu;
+
+/** Optional endings written in parentheses, as in "کتاب(ها)". */
+const OPTIONAL_ENDINGS = new Set(['ها', 'های', 'هایی', 'ان', 'ات', 'ین', 'یان', 'گان', 'تر', 'ترین', 'ی', 'ای']);
+
+/** "علی(دوست من)آمد" -> "علی (دوست من) آمد" */
+function spaceAroundParentheses(text: string): { text: string; count: number } {
+  let count = 0;
+  const spaced = text.replace(PARENTHESES_REGEX, (match, inner: string, offset: number) => {
+    if (Array.from(inner).length <= 1 || OPTIONAL_ENDINGS.has(inner)) {
+      return match;
+    }
+    const end = offset + match.length;
+    const before = offset > 0 && isPersianClassCode(text.charCodeAt(offset - 1)) ? ' ' : '';
+    const after = end < text.length && isPersianClassCode(text.charCodeAt(end)) ? ' ' : '';
+    count += before.length + after.length;
+    return `${before}${match}${after}`;
+  });
+  return { text: spaced, count };
 }
 
 function ensureSingleSpaceAfterPunctuation(
@@ -1071,11 +1176,44 @@ function normalizePunctuation(
     return p1;
   });
 
+  if (allowPersianPunctuation) {
+    const parens = spaceAroundParentheses(result);
+    result = parens.text;
+    fixes += parens.count;
+  }
+
   const ensured = ensureSingleSpaceAfterPunctuation(result, protectedSpans);
   result = ensured.text;
   fixes += ensured.count;
 
   return { text: result, fixes };
+}
+
+const NUMBER_REGEX =
+  /(?<![\p{L}\uE0010-9۰-۹٠-٩.,٬٫/:_])([0-9۰-۹٠-٩]{1,3}(?:,[0-9۰-۹٠-٩]{3})*)(?:\.([0-9۰-۹٠-٩]{1,6}))?(?![\p{L}\uE0000-9۰-۹٠-٩_]|[.,٬٫/:][0-9۰-۹٠-٩])/gu;
+const PERSIAN_SEPARATOR_REGEX = /(?<=[0-9۰-۹٠-٩])[٬٫](?=[0-9۰-۹٠-٩])/gu;
+
+/** 1,250.75 <-> ۱٬۲۵۰٫۷۵ (the digits themselves change in `convertDigits`). */
+function convertNumberSeparators(text: string, mode: DigitConversionMode): { text: string; count: number } {
+  let count = 0;
+  if (mode === 'toLatin') {
+    const latin = text.replace(PERSIAN_SEPARATOR_REGEX, (separator) => {
+      count += 1;
+      return separator === '٬' ? ',' : '.';
+    });
+    return { text: latin, count };
+  }
+  const persian = text.replace(
+    NUMBER_REGEX,
+    (number, _whole: string, fraction: string | undefined, offset: number) => {
+      if (!/[.,]/.test(number) || (fraction !== undefined && isVersionContext(text, offset))) {
+        return number;
+      }
+      count += 1;
+      return number.replaceAll(',', '٬').replaceAll('.', '٫');
+    }
+  );
+  return { text: persian, count };
 }
 
 function convertDigits(
@@ -1086,10 +1224,11 @@ function convertDigits(
     return { text, fixes: 0 };
   }
 
-  let fixes = 0;
+  const separated = convertNumberSeparators(text, mode);
+  let fixes = separated.count;
   const out: string[] = [];
 
-  for (const ch of text) {
+  for (const ch of separated.text) {
     const v = ch.codePointAt(0)!;
     if (mode === 'toPersian') {
       if (v >= 0x0030 && v <= 0x0039) {

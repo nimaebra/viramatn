@@ -40,7 +40,11 @@ public final class PasteboardCaptureService {
         kAXComboBoxRole as String
     ]
 
-    private var manualAXAttemptedPIDs: Set<pid_t> = []
+    public enum ReplaceOutcome: Sendable {
+        case replaced
+        /// The original app or field was not available, so the text is on the clipboard instead.
+        case copied
+    }
 
     public init() {}
 
@@ -73,7 +77,7 @@ public final class PasteboardCaptureService {
         }
 
         let focusedElement = focusedUIElement(for: frontmost)
-        if let focusedElement, isSecure(focusedElement) {
+        if let focusedElement, focusedElement.isSecure {
             return CaptureResult(
                 text: nil,
                 sourceApp: frontmost,
@@ -83,7 +87,7 @@ public final class PasteboardCaptureService {
             )
         }
 
-        let anchorRect = focusedElement.flatMap { selectionBounds(for: $0) ?? elementFrame(for: $0) }
+        let anchorRect = focusedElement.flatMap { $0.selectionBounds ?? $0.frame }
 
         let directText = focusedElement.flatMap {
             AccessibilityText.selection($0, bundleIdentifier: frontmost?.bundleIdentifier)
@@ -120,19 +124,12 @@ public final class PasteboardCaptureService {
     func captureDraft(_ context: ActiveTextContext) async -> String? {
         let element = context.focusedElement
         let app = context.sourceApp
-        func stillFocused() -> Bool {
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
-                  let focused = focusedUIElement(for: app), !isSecure(focused) else { return false }
-            if CFEqual(focused, element) { return true }
-            return ["AXHighestEditableAncestor", "AXEditableAncestor"].contains { name in
-                copyElementAttribute(focused, attribute: name).map { CFEqual($0, element) } == true
-            }
-        }
-        guard stillFocused(), !isSecure(element) else { return nil }
+        func stillFocused() -> Bool { isFocused(element, in: app) }
+        guard stillFocused(), !element.isSecure else { return nil }
         let fallback = AccessibilityText.editorText(for: context)
         let key = kAXSelectedTextRangeAttribute as CFString
         var previous: CFTypeRef?
-        guard let current = copyStringAttribute(element, attribute: kAXValueAttribute),
+        guard let current = element.string(kAXValueAttribute),
               current == context.text || TextCapturePolicy.reconcile(direct: current, editor: context.text) == context.text
         else { return nil }
         var range = CFRange(location: 0, length: current.utf16.count)
@@ -180,43 +177,45 @@ public final class PasteboardCaptureService {
         element: AXUIElement? = nil,
         in targetApp: NSRunningApplication?,
         with text: String
-    ) async -> Bool {
-        guard isAccessibilityGranted() else {
+    ) async -> ReplaceOutcome {
+        guard isAccessibilityGranted(), let targetApp, await activateTargetApp(targetApp) else {
             copyToClipboard(text)
-            return false
+            return .copied
         }
-
-        await activateTargetApp(targetApp)
 
         // Tier 1: Verified direct Accessibility selection replacement on native macOS controls
         if let element,
-           !isSecure(element),
+           !element.isSecure,
            isNativeEditableControl(element, in: targetApp),
            selectedTextLength(of: element) > 0,
-           let beforeValue = copyStringAttribute(element, attribute: kAXValueAttribute) {
+           let beforeValue = element.string(kAXValueAttribute) {
             let beforeSelected = AccessibilityText.selection(element)
             if beforeSelected == text {
-                return true
+                return .replaced
             }
             var isSettable = DarwinBoolean(false)
             if AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &isSettable) == .success,
                isSettable.boolValue {
                 let status = AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef)
                 if status == .success {
-                    let afterValue = copyStringAttribute(element, attribute: kAXValueAttribute)
+                    let afterValue = element.string(kAXValueAttribute)
                     if InsertionPolicy.didSelectionWriteSucceed(
                         beforeValue: beforeValue,
                         beforeSelected: beforeSelected,
                         replacement: text,
                         afterValue: afterValue
                     ) {
-                        return true
+                        return .replaced
                     }
                 }
             }
         }
 
         // Tier 2: Transient clipboard fallback (ignored by clipboard managers)
+        guard isFrontmost(targetApp) else {
+            copyToClipboard(text)
+            return .copied
+        }
         let pasteboard = NSPasteboard.general
         let snapshot = captureSnapshot(from: pasteboard)
 
@@ -228,7 +227,7 @@ public final class PasteboardCaptureService {
         if pasteboard.changeCount == writtenChangeCount {
             restoreSnapshot(snapshot, to: pasteboard)
         }
-        return true
+        return .replaced
     }
 
     @discardableResult
@@ -236,51 +235,44 @@ public final class PasteboardCaptureService {
         element: AXUIElement?,
         in targetApp: NSRunningApplication?,
         with text: String
-    ) async -> Bool {
-        guard isAccessibilityGranted() else {
+    ) async -> ReplaceOutcome {
+        guard isAccessibilityGranted(), let targetApp, await activateTargetApp(targetApp) else {
             copyToClipboard(text)
-            return false
+            return .copied
         }
-
-        await activateTargetApp(targetApp)
 
         // Tier 1: Verified direct Accessibility value replacement on native macOS controls
         if let element,
-           !isSecure(element),
+           !element.isSecure,
            isNativeEditableControl(element, in: targetApp),
-           let beforeValue = copyStringAttribute(element, attribute: kAXValueAttribute) {
+           let beforeValue = element.string(kAXValueAttribute) {
             if beforeValue == text {
-                return true
+                return .replaced
             }
             var isSettable = DarwinBoolean(false)
             if AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &isSettable) == .success,
                isSettable.boolValue {
                 let status = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFTypeRef)
                 if status == .success {
-                    let afterValue = copyStringAttribute(element, attribute: kAXValueAttribute)
+                    let afterValue = element.string(kAXValueAttribute)
                     if InsertionPolicy.didWholeFieldWriteSucceed(expected: text, readBack: afterValue) {
-                        return true
+                        return .replaced
                     }
                 }
             }
         }
 
-        // Tier 2: Fallback for Chromium/Electron/rich editors: focus element if needed, Select All (⌘A), Paste (⌘V), restore clipboard
+        // Tier 2: Select All and Paste. Only in the field the text came from: in any other
+        // field this would erase what the user has there.
+        guard let element, await focus(element, in: targetApp) else {
+            copyToClipboard(text)
+            return .copied
+        }
         let pasteboard = NSPasteboard.general
         let snapshot = captureSnapshot(from: pasteboard)
 
         writeTransientString(text, to: pasteboard)
         let writtenChangeCount = pasteboard.changeCount
-
-        if let element {
-            let currentFocused = focusedUIElement(for: targetApp)
-            let alreadyFocused = currentFocused.map { CFEqual($0, element) } ?? false
-            if !alreadyFocused {
-                if AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success {
-                    try? await Task.sleep(for: .milliseconds(25))
-                }
-            }
-        }
 
         await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_A), flags: .maskCommand)
         try? await Task.sleep(for: .milliseconds(60))
@@ -289,7 +281,7 @@ public final class PasteboardCaptureService {
         if pasteboard.changeCount == writtenChangeCount {
             restoreSnapshot(snapshot, to: pasteboard)
         }
-        return true
+        return .replaced
     }
 
     public func copyToClipboard(_ text: String) {
@@ -322,11 +314,11 @@ public final class PasteboardCaptureService {
         }
     }
 
-    private func activateTargetApp(_ targetApp: NSRunningApplication?) async {
-        guard let targetApp,
-              targetApp.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+    /// Brings the original app back to the front. Returns false when that did not work.
+    private func activateTargetApp(_ targetApp: NSRunningApplication) async -> Bool {
+        guard targetApp.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               !targetApp.isTerminated else {
-            return
+            return false
         }
 
         if NSApp.isActive {
@@ -334,19 +326,16 @@ public final class PasteboardCaptureService {
         }
         targetApp.activate(options: [])
 
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier != targetApp.processIdentifier {
+        if !isFrontmost(targetApp) {
             let appElement = AXUIElementCreateApplication(targetApp.processIdentifier)
             AXUIElementSetAttributeValue(appElement, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         }
 
-        for _ in 0..<20 {
-            if NSWorkspace.shared.frontmostApplication?.processIdentifier == targetApp.processIdentifier {
-                break
-            }
+        for _ in 0..<20 where !isFrontmost(targetApp) {
             try? await Task.sleep(for: .milliseconds(15))
         }
-
         try? await Task.sleep(for: .milliseconds(65))
+        return isFrontmost(targetApp)
     }
 
     private func selectedTextLength(of element: AXUIElement) -> Int {
@@ -363,132 +352,65 @@ public final class PasteboardCaptureService {
         return max(0, range.length)
     }
 
+    /// True when `element`, or text inside it, has keyboard focus in the frontmost app.
+    private func isFocused(_ element: AXUIElement, in app: NSRunningApplication) -> Bool {
+        guard isFrontmost(app), let focused = focusedUIElement(for: app), !focused.isSecure else { return false }
+        if CFEqual(focused, element) { return true }
+        return ["AXHighestEditableAncestor", "AXEditableAncestor"].contains { name in
+            focused.element(name).map { CFEqual($0, element) } == true
+        }
+    }
+
+    private func focus(_ element: AXUIElement, in app: NSRunningApplication) async -> Bool {
+        if isFocused(element, in: app) { return true }
+        AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        try? await Task.sleep(for: .milliseconds(40))
+        return isFocused(element, in: app)
+    }
+
+    private func isFrontmost(_ app: NSRunningApplication) -> Bool {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+    }
+
     private func focusedUIElement(for app: NSRunningApplication?) -> AXUIElement? {
         if let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             let pid = app.processIdentifier
             let appElement = AXUIElementCreateApplication(pid)
-            if !manualAXAttemptedPIDs.contains(pid) {
-                manualAXAttemptedPIDs.insert(pid)
-                AXUIElementSetAttributeValue(appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-                AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-            }
-            if let focused = copyElementAttribute(appElement, attribute: kAXFocusedUIElementAttribute) {
+            WebAccessibility.prepare(app)
+            if let focused = appElement.element(kAXFocusedUIElementAttribute) {
                 return focused
             }
         }
         let systemWide = AXUIElementCreateSystemWide()
-        return copyElementAttribute(systemWide, attribute: kAXFocusedUIElementAttribute)
+        return systemWide.element(kAXFocusedUIElementAttribute)
     }
 
     private func isNativeEditableControl(_ element: AXUIElement, in targetApp: NSRunningApplication?) -> Bool {
         if InsertionPolicy.shouldPreferClipboardPaste(bundleIdentifier: targetApp?.bundleIdentifier) {
             return false
         }
-        guard let role = copyStringAttribute(element, attribute: kAXRoleAttribute),
+        guard let role = element.string(kAXRoleAttribute),
               Self.nativeTextRoles.contains(role) else {
             return false
         }
-        if InsertionPolicy.webElementAttributes.contains(where: { hasAttribute(element, attribute: $0) }) {
+        if InsertionPolicy.webElementAttributes.contains(where: { element.has($0) }) {
             return false
         }
-        var current = copyElementAttribute(element, attribute: kAXParentAttribute)
+        var current = element.element(kAXParentAttribute)
         for _ in 0..<64 {
             guard let candidate = current else { break }
-            let candidateRole = copyStringAttribute(candidate, attribute: kAXRoleAttribute)
+            let candidateRole = candidate.string(kAXRoleAttribute)
             if candidateRole == "AXWebArea"
-                || hasAttribute(candidate, attribute: "AXDOMIdentifier")
-                || hasAttribute(candidate, attribute: "AXDOMClassList") {
+                || candidate.has("AXDOMIdentifier")
+                || candidate.has("AXDOMClassList") {
                 return false
             }
             if candidateRole == kAXWindowRole as String || candidateRole == kAXApplicationRole as String {
                 break
             }
-            current = copyElementAttribute(candidate, attribute: kAXParentAttribute)
+            current = candidate.element(kAXParentAttribute)
         }
         return true
-    }
-
-    private func isSecure(_ element: AXUIElement) -> Bool {
-        copyStringAttribute(element, attribute: kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String
-    }
-
-    private func hasAttribute(_ element: AXUIElement, attribute: String) -> Bool {
-        var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success && value != nil
-    }
-
-    private func copyElementAttribute(_ element: AXUIElement, attribute: String) -> AXUIElement? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
-              let value,
-              CFGetTypeID(value) == AXUIElementGetTypeID() else {
-            return nil
-        }
-        return (value as! AXUIElement)
-    }
-
-    private func copyStringAttribute(_ element: AXUIElement, attribute: String) -> String? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
-            return nil
-        }
-        return value as? String
-    }
-
-    private func elementFrame(for element: AXUIElement) -> NSRect? {
-        var posRef: CFTypeRef?
-        var sizeRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef) == .success,
-              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef) == .success,
-              let posRef, let sizeRef,
-              CFGetTypeID(posRef) == AXValueGetTypeID(),
-              CFGetTypeID(sizeRef) == AXValueGetTypeID() else {
-            return nil
-        }
-
-        var origin = CGPoint.zero
-        var size = CGSize.zero
-        guard AXValueGetValue(posRef as! AXValue, .cgPoint, &origin),
-              AXValueGetValue(sizeRef as! AXValue, .cgSize, &size) else {
-            return nil
-        }
-
-        return quartzRectToAppKit(CGRect(origin: origin, size: size))
-    }
-
-    private func selectionBounds(for element: AXUIElement) -> NSRect? {
-        var rangeRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
-              let rangeRef else {
-            return nil
-        }
-
-        var boundsRef: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(
-            element,
-            kAXBoundsForRangeParameterizedAttribute as CFString,
-            rangeRef,
-            &boundsRef
-        ) == .success,
-              let boundsRef,
-              CFGetTypeID(boundsRef) == AXValueGetTypeID() else {
-            return nil
-        }
-
-        var rect = CGRect.zero
-        guard AXValueGetValue(boundsRef as! AXValue, .cgRect, &rect), !rect.isEmpty else {
-            return nil
-        }
-
-        return quartzRectToAppKit(rect)
-    }
-
-    private func quartzRectToAppKit(_ rect: CGRect) -> NSRect {
-        let primaryScreenHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
-            ?? NSScreen.screens.first?.frame.height
-            ?? 900
-        let appKitY = primaryScreenHeight - rect.origin.y - rect.size.height
-        return NSRect(x: rect.origin.x, y: appKitY, width: rect.size.width, height: rect.size.height)
     }
 
     private func captureSnapshot(from pasteboard: NSPasteboard) -> [PasteboardItemSnapshot] {

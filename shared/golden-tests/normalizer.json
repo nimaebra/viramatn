@@ -348,6 +348,138 @@
         "punctuationFixes": 0,
         "digitFixes": 11
       }
+    },
+    {
+      "name": "heh-ezafe-ye",
+      "input": "خانه ی ما و نامه ی او و همه ی دوستان",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "خانه\u200Cی ما و نامه\u200Cی او و همه\u200Cی دوستان"
+    },
+    {
+      "name": "heh-ezafe-ye-left-alone",
+      "input": "راه ی دور، که ی گفت، گروه ی ما، گزینه ی",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "راه ی دور، که ی گفت، گروه ی ما، گزینه ی"
+    },
+    {
+      "name": "grouped-and-decimal-numbers",
+      "input": "قیمت 1,250,000 تومان، نرخ 3.14 و ۲.۵ درصد، مبلغ 1,250.75 و فهرست 1, 2, 3",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "قیمت ۱٬۲۵۰٬۰۰۰ تومان، نرخ ۳٫۱۴ و ۲٫۵ درصد، مبلغ ۱٬۲۵۰٫۷۵ و فهرست ۱، ۲، ۳"
+    },
+    {
+      "name": "version-and-section-numbers-keep-their-dot",
+      "input": "نسخهٔ 3.14 و 3.15 و نسخه ی ۲.۱ و فصل 3.2 و Python 3.12 و v2.4.1 و 192.168.1.10",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "نسخهٔ 3.14 و 3.15 و نسخه\u200Cی ۲.۱ و فصل 3.2 و Python 3.12 و v2.4.1 و 192.168.1.10"
+    },
+    {
+      "name": "numbers-that-are-not-grouped",
+      "input": "کد 1,25 و 12,3456 و تاریخ ۱۴۰۵.۱.۲ و سال 1400.20 نفر",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "کد ۱,۲۵ و ۱۲,۳۴۵۶ و تاریخ ۱۴۰۵.۱.۲ و سال 1400.20 نفر"
+    },
+    {
+      "name": "persian-separators-to-latin",
+      "input": "قیمت ۱٬۲۵۰٬۰۰۰ تومان و نرخ ۳٫۱۴",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toLatin"
+      },
+      "expectedText": "قیمت 1,250,000 تومان و نرخ 3.14"
+    },
+    {
+      "name": "number-separators-untouched-when-off",
+      "input": "قیمت 1,250,000 تومان و نرخ 3.14 و ۳٫۱۴",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "none"
+      },
+      "expectedText": "قیمت 1,250,000 تومان و نرخ 3.14 و ۳٫۱۴"
+    },
+    {
+      "name": "parentheses-spacing",
+      "input": "علی(دوست من)آمد و کتاب(جلد اول)، خوب بود( خیلی )",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "علی (دوست من) آمد و کتاب (جلد اول)، خوب بود (خیلی)"
+    },
+    {
+      "name": "parentheses-optional-endings-and-code",
+      "input": "کتاب(ها) و دانشجو(یان) و کتاب(های)خوب و f(x) و `علی(من)آمد`",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "کتاب(ها) و دانشجو(یان) و کتاب(های)خوب و f(x) و `علی(من)آمد`"
+    },
+    {
+      "name": "safe-joins",
+      "input": "هم کلاسی من بی ادب نبود و بی احترامی نکرد؛ هم تیمی ها بی گناه بودند",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "هم\u200Cکلاسی من بی\u200Cادب نبود و بی\u200Cاحترامی نکرد؛ هم\u200Cتیمی\u200Cها بی\u200Cگناه بودند"
+    },
+    {
+      "name": "ambiguous-pairs-stay-apart",
+      "input": "او پیش رفت و هم کار کرد و هم خانه خرید",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "او پیش رفت و هم کار کرد و هم خانه خرید"
+    },
+    {
+      "name": "urls-code-emails-versions-untouched",
+      "input": "https://a.ir/1,250?x=3.14 و `1,250` و a.b@c.ir و v1.2.0",
+      "options": {
+        "normalizeCharacters": true,
+        "fixHalfSpace": true,
+        "fixPunctuation": true,
+        "digitConversion": "toPersian"
+      },
+      "expectedText": "https://a.ir/1,250?x=3.14 و `1,250` و a.b@c.ir و v1.2.0"
     }
   ],
   "idempotencySamples": [
@@ -361,7 +493,9 @@
     "این محصول توسط مشتریان انتخاب \u200Cشود.می و انتخاب \u200Cمی‌شود.",
     "انتخاب می شد و در ماه می میلادی برگزار می شود؛ دو ر می فا، جام می.",
     "آن ها و این ها با Next.js روی localhost:3000 و فایل README.md و std::vector کار می کنند.",
-    "جمله \"How are you?\" یعنی چه? او گفت “نسخه v2.4.1 آماده است” و گفت«سلام»و رفت. - [ ] کار اول"
+    "جمله \"How are you?\" یعنی چه? او گفت “نسخه v2.4.1 آماده است” و گفت«سلام»و رفت. - [ ] کار اول",
+    "خانه ی ما 1,250,000 تومان و 3.14 درصد؛ علی(دوست من)آمد",
+    "نسخه ی 3.14 و بی ادب(خیلی)بود"
   ],
   "containsPersianCases": [
     { "input": "سلام دنیا", "expected": true },

@@ -30,15 +30,17 @@ public final class TextContextMonitor {
     private var isMouseDragging: Bool = false
     private var suppressedSelectionSignature: String?
     private var suppressedUntilDate: Date = .distantPast
-    private var manualAXAttemptedPIDs: Set<pid_t> = []
     private var lastObservedSelection: String = ""
     private var pendingSelection: (signature: String, firstSeen: Date)?
     private var lastEmittedFieldSignature: String?
-    private var recentSelectionTriggers: [String: Date] = [:]
+    private var emittedSelectionSignature: String?
 
     public private(set) var latestTypingContext: ActiveTextContext?
 
-    public var onPersianSelectionDetected: ((ActiveTextContext) -> Void)?
+    public private(set) var latestSelectionContext: ActiveTextContext?
+
+    /// Called once when a Persian selection settles, and with nil when it goes away.
+    public var onPersianSelectionChanged: ((ActiveTextContext?) -> Void)?
     public var onPersianTypingFieldUpdated: ((ActiveTextContext?) -> Void)?
 
     public init(settings: AppSettings, isPopoverOpen: @escaping () -> Bool) {
@@ -48,6 +50,9 @@ public final class TextContextMonitor {
 
     public func start() {
         guard pollingTask == nil else { return }
+
+        // Applies to every call this process makes, so a hung app cannot freeze ours.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
 
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
             let eventType = event.type
@@ -68,11 +73,18 @@ public final class TextContextMonitor {
 
         pollingTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await Task.sleep(for: Self.pollInterval())
                 guard !Task.isCancelled else { break }
                 self?.pollOnce()
             }
         }
+    }
+
+    /// Nothing on screen changes without input, so polling slows down when the user is idle.
+    private static func pollInterval() -> Duration {
+        let anyInput = CGEventType(rawValue: ~0)!
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        return idle > 4 ? .milliseconds(1500) : .milliseconds(300)
     }
 
     public func stop() {
@@ -94,7 +106,16 @@ public final class TextContextMonitor {
     public func pauseBriefly(milliseconds: Int = 650) {
         suppressedUntilDate = Date().addingTimeInterval(Double(milliseconds) / 1000.0)
         suppressCurrentSelection()
+        clearSelection()
         clearTypingField()
+    }
+
+    private func clearSelection() {
+        pendingSelection = nil
+        guard emittedSelectionSignature != nil else { return }
+        emittedSelectionSignature = nil
+        latestSelectionContext = nil
+        onPersianSelectionChanged?(nil)
     }
 
     private func clearTypingField() {
@@ -107,6 +128,7 @@ public final class TextContextMonitor {
 
     private func pollOnce() {
         guard AXIsProcessTrusted() else {
+            clearSelection()
             clearTypingField()
             return
         }
@@ -121,12 +143,14 @@ public final class TextContextMonitor {
 
         guard let frontApp = NSWorkspace.shared.frontmostApplication,
               frontApp.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            clearSelection()
             clearTypingField()
             return
         }
 
         // Skip if neither automatic feature is enabled
-        guard settings.showFloatingBadgeWhileTyping || settings.autoOpenOnPersianSelection else {
+        guard settings.showFloatingBadgeWhileTyping || settings.selectionBehavior != .nothing else {
+            clearSelection()
             clearTypingField()
             return
         }
@@ -134,22 +158,19 @@ public final class TextContextMonitor {
         let pid = frontApp.processIdentifier
         let appElement = AXUIElementCreateApplication(pid)
 
-        // Enable Accessibility tree exposure in Chromium (Chrome/Arc/Brave) & Electron (Slack/VS Code) apps once per PID
-        if !manualAXAttemptedPIDs.contains(pid) {
-            manualAXAttemptedPIDs.insert(pid)
-            AXUIElementSetAttributeValue(appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-            AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-        }
+        WebAccessibility.prepare(frontApp)
 
         let systemWide = AXUIElementCreateSystemWide()
-        guard let focusedElement = copyElementAttribute(appElement, attribute: kAXFocusedUIElementAttribute)
-                ?? copyElementAttribute(systemWide, attribute: kAXFocusedUIElementAttribute) else {
+        guard let focusedElement = appElement.element(kAXFocusedUIElementAttribute)
+                ?? systemWide.element(kAXFocusedUIElementAttribute) else {
+            clearSelection()
             clearTypingField()
             return
         }
 
         // Security: never read or surface password fields
-        if isSecure(focusedElement) {
+        if focusedElement.isSecure {
+            clearSelection()
             clearTypingField()
             return
         }
@@ -164,53 +185,47 @@ public final class TextContextMonitor {
         if trimmedSelected.isEmpty {
             lastObservedSelection = ""
             suppressedSelectionSignature = nil
-            pendingSelection = nil
+            clearSelection()
         } else {
             lastObservedSelection = selectionSignature
         }
 
-        if settings.autoOpenOnPersianSelection,
+        if settings.selectionBehavior != .nothing,
            !isMouseDragging,
            editableHost != nil,
            trimmedSelected.count >= 2,
            PersianNormalizer.containsPersian(trimmedSelected),
            suppressedSelectionSignature != selectionSignature {
-            let now = Date()
+            // The button belongs to this selection; it needs no further work until that changes.
+            if emittedSelectionSignature == selectionSignature { return }
             if pendingSelection?.signature != selectionSignature {
-                pendingSelection = (selectionSignature, now)
+                clearSelection()
+                pendingSelection = (selectionSignature, Date())
                 return
             }
             guard let pending = pendingSelection,
-                  now.timeIntervalSince(pending.firstSeen) >= 0.25 else {
+                  Date().timeIntervalSince(pending.firstSeen) >= 0.25 else {
                 return
             }
-            pendingSelection = nil
-
-            recentSelectionTriggers = recentSelectionTriggers.filter { now.timeIntervalSince($0.value) < 5.0 }
-            if let lastTriggered = recentSelectionTriggers[selectionSignature],
-               now.timeIntervalSince(lastTriggered) < 5.0 {
-                return
-            }
-            recentSelectionTriggers[selectionSignature] = now
-
-            let anchor = selectionBounds(for: focusedElement)
-                ?? elementFrame(for: focusedElement)
-                ?? cursorFallbackRect()
-            suppressedSelectionSignature = selectionSignature
             clearTypingField()
+            pendingSelection = nil
+            emittedSelectionSignature = selectionSignature
             let context = ActiveTextContext(
                 text: rawSelected ?? trimmedSelected,
                 isSelection: true,
-                anchorRect: anchor,
+                anchorRect: focusedElement.selectionBounds ?? focusedElement.frame ?? cursorFallbackRect(),
                 sourceApp: frontApp,
                 focusedElement: focusedElement
             )
-            onPersianSelectionDetected?(context)
+            latestSelectionContext = context
+            onPersianSelectionChanged?(context)
             return
         }
+        clearSelection()
 
         // 2. Check active editable Persian typing box for Grammarly-style hover badge
         guard settings.showFloatingBadgeWhileTyping else {
+            clearSelection()
             clearTypingField()
             return
         }
@@ -220,9 +235,10 @@ public final class TextContextMonitor {
               !fieldValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               fieldValue.count <= 12_000,
               PersianNormalizer.containsPersian(fieldValue),
-              let frame = elementFrame(for: editableElement),
+              let frame = editableElement.frame,
               frame.width >= 36,
               frame.height >= 16 else {
+            clearSelection()
             clearTypingField()
             return
         }
@@ -245,15 +261,15 @@ public final class TextContextMonitor {
     // MARK: - AX Helpers
 
     private func resolveEditableTextElement(from element: AXUIElement) -> AXUIElement? {
-        if isSecure(element) {
+        if element.isSecure {
             return nil
         }
 
         for attr in ["AXHighestEditableAncestor", "AXEditableAncestor"] {
-            if let host = copyElementAttribute(element, attribute: attr),
-               !isSecure(host),
-               isEnabled(host),
-               let role = copyStringAttribute(host, attribute: kAXRoleAttribute),
+            if let host = element.element(attr),
+               !host.isSecure,
+               host.isEnabled,
+               let role = host.string(kAXRoleAttribute),
                Self.editableHostRoles.contains(role) {
                 return host
             }
@@ -262,133 +278,30 @@ public final class TextContextMonitor {
         var current: AXUIElement? = element
         for _ in 0..<4 {
             guard let candidate = current else { break }
-            if isSecure(candidate) {
+            if candidate.isSecure {
                 return nil
             }
-            if let role = copyStringAttribute(candidate, attribute: kAXRoleAttribute),
+            if let role = candidate.string(kAXRoleAttribute),
                Self.containerStopRoles.contains(role) {
                 break
             }
             if isEditableTextElement(candidate) {
                 return candidate
             }
-            current = copyElementAttribute(candidate, attribute: kAXParentAttribute)
+            current = candidate.element(kAXParentAttribute)
         }
         return nil
     }
 
     private func isEditableTextElement(_ element: AXUIElement) -> Bool {
-        guard let role = copyStringAttribute(element, attribute: kAXRoleAttribute),
+        guard let role = element.string(kAXRoleAttribute),
               Self.textInputRoles.contains(role) else {
             return false
         }
-        guard !isSecure(element), isEnabled(element) else {
+        guard !element.isSecure, element.isEnabled else {
             return false
         }
-        return isValueSettable(element)
-    }
-
-    private func isSecure(_ element: AXUIElement) -> Bool {
-        copyStringAttribute(element, attribute: kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String
-    }
-
-    private func isEnabled(_ element: AXUIElement) -> Bool {
-        copyBoolAttribute(element, attribute: kAXEnabledAttribute as String) ?? true
-    }
-
-    private func isValueSettable(_ element: AXUIElement) -> Bool {
-        var isSettable = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &isSettable) == .success
-            && isSettable.boolValue
-    }
-
-    private func copyBoolAttribute(_ element: AXUIElement, attribute: String) -> Bool? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
-              let value else {
-            return nil
-        }
-        if let boolVal = value as? Bool {
-            return boolVal
-        }
-        if let numberVal = value as? NSNumber {
-            return numberVal.boolValue
-        }
-        return nil
-    }
-
-    private func copyElementAttribute(_ element: AXUIElement, attribute: String) -> AXUIElement? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
-              let value,
-              CFGetTypeID(value) == AXUIElementGetTypeID() else {
-            return nil
-        }
-        return (value as! AXUIElement)
-    }
-
-    private func copyStringAttribute(_ element: AXUIElement, attribute: String) -> String? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else {
-            return nil
-        }
-        return value as? String
-    }
-
-    private func elementFrame(for element: AXUIElement) -> NSRect? {
-        var posRef: CFTypeRef?
-        var sizeRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef) == .success,
-              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef) == .success,
-              let posRef, let sizeRef,
-              CFGetTypeID(posRef) == AXValueGetTypeID(),
-              CFGetTypeID(sizeRef) == AXValueGetTypeID() else {
-            return nil
-        }
-
-        var origin = CGPoint.zero
-        var size = CGSize.zero
-        guard AXValueGetValue(posRef as! AXValue, .cgPoint, &origin),
-              AXValueGetValue(sizeRef as! AXValue, .cgSize, &size) else {
-            return nil
-        }
-
-        return quartzRectToAppKit(CGRect(origin: origin, size: size))
-    }
-
-    private func selectionBounds(for element: AXUIElement) -> NSRect? {
-        var rangeRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
-              let rangeRef else {
-            return nil
-        }
-
-        var boundsRef: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(
-            element,
-            kAXBoundsForRangeParameterizedAttribute as CFString,
-            rangeRef,
-            &boundsRef
-        ) == .success,
-              let boundsRef,
-              CFGetTypeID(boundsRef) == AXValueGetTypeID() else {
-            return nil
-        }
-
-        var rect = CGRect.zero
-        guard AXValueGetValue(boundsRef as! AXValue, .cgRect, &rect), !rect.isEmpty else {
-            return nil
-        }
-
-        return quartzRectToAppKit(rect)
-    }
-
-    private func quartzRectToAppKit(_ rect: CGRect) -> NSRect {
-        let primaryScreenHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
-            ?? NSScreen.screens.first?.frame.height
-            ?? 900
-        let appKitY = primaryScreenHeight - rect.origin.y - rect.size.height
-        return NSRect(x: rect.origin.x, y: appKitY, width: rect.size.width, height: rect.size.height)
+        return element.isSettable(kAXValueAttribute)
     }
 
     private func cursorFallbackRect() -> NSRect {

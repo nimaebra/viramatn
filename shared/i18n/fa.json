@@ -8,54 +8,18 @@
     "punctuation": "علائم نگارشی",
     "digits": "عدد"
   },
-  "normalizerBreakdownTitle": "جزئیات نرمال‌ساز آفلاین",
-  "zeroTokens": "۰ توکن",
-  "normalizerRows": {
-    "zwnjTitle": "نیم‌فاصله (ZWNJ)",
-    "zwnjExample": "می‌روم، کتاب‌ها",
-    "charsTitle": "تبدیل حروف عربی",
-    "charsExample": "ي/ك ← ی/ک",
-    "punctTitle": "علائم نگارشی و فاصله",
-    "punctExample": "، ؛ ؟ «»",
-    "digitsTitle": "تبدیل هوشمند ارقام",
-    "digitsExample": "123 → ۱۲۳"
-  },
-  "tabs": {
-    "overview": "کامل",
-    "diff": "تغییرات",
-    "clean": "نهایی"
-  },
-  "sections": {
-    "original": "متن نوشته‌شده",
-    "fixed": "نسخهٔ اصلاح‌شده",
-    "wordDiff": "تفاوت کلمه‌به‌کلمه"
-  },
   "actions": {
     "replace": "جایگزینی",
     "copy": "کپی",
-    "regenerate": "تنظیم دوباره",
-    "normalizeOnly": "فقط نرمال‌سازی",
-    "noAIBadge": "بدون AI",
     "refineWithAI": "ویرایش با هوش مصنوعی",
     "openSettings": "تنظیمات",
     "retry": "تلاش مجدد",
     "stop": "توقف",
     "reset": "بازگشت به اصل",
     "close": "بستن",
-    "save": "ذخیره",
     "testConnection": "آزمایش اتصال",
     "fetchOllamaModels": "دریافت مدل‌های Ollama",
-    "paste": "چسباندن",
     "clear": "پاک کردن"
-  },
-  "status": {
-    "streaming": "در حال ویرایش هوشمند...",
-    "copied": "در کلیپ‌بورد کپی شد",
-    "replaced": "متن جایگزین شد",
-    "readOnlyHint": "متن انتخاب‌شده قابل ویرایش مستقیم نیست؛ از دکمهٔ کپی استفاده کنید.",
-    "proofreadGuardWarning": "پاسخ مدل ساختار جمله را تغییر داد؛ نسخهٔ نرمال‌سازی‌شده حفظ شد.",
-    "missingKeyBanner": "نرمال‌ساز آفلاین انجام شد. برای بازنویسی لحن، کلید {provider} را در تنظیمات وارد کنید.",
-    "localNormalizerBanner": "نرمال‌ساز محلی • بدون هوش مصنوعی (۰ توکن)"
   },
   "tones": {
     "colloquial": "محاوره‌ای",
@@ -68,20 +32,10 @@
     "politeYou": "شما",
     "respectful": "محترمانه (بفرمایید)"
   },
-  "pronounsCompact": {
-    "informalYou": "تو",
-    "politeYou": "شما",
-    "respectful": "محترمانه"
-  },
   "taarof": {
     "minimal": "ساده و مستقیم",
     "balanced": "متعادل",
     "polite": "مؤدبانه و با تعارف"
-  },
-  "taarofCompact": {
-    "minimal": "ساده",
-    "balanced": "متعادل",
-    "polite": "با تعارف"
   },
   "modifiers": {
     "proofreadOnly": "فقط اصلاح خطا",
@@ -94,44 +48,110 @@
     "toLatin": "تبدیل به ارقام انگلیسی (0-9)"
   },
   "promptBar": {
-    "placeholderEdit": "تغییر دلخواه بنویسید... (خلاصه، رسمی‌تر، نکات کلیدی...)",
-    "placeholderDraft": "چه متنی بنویسم؟ (مثلاً: ایمیل رسمی مرخصی)",
-    "activePrefix": "دستور فعال:",
-    "recentTooltip": "دستورهای اخیر (↑ / ↓)",
-    "clearRecent": "پاک کردن دستورهای اخیر"
+    "placeholderEdit": "تغییر دلخواه بنویسید... (خلاصه، رسمی‌تر، نکات کلیدی...)"
   },
-  "scratchpadHint": "متن خود را اینجا بنویسید یا بچسبانید، سپس نرمال‌سازی یا ویرایش با هوش مصنوعی را بزنید...",
   "extension": {
-    "badgeTooltip": "باز کردن ویرامتن",
-    "enableOnSite": "نمایش نشانگر شناور در این سایت",
-    "openFullSettings": "تنظیمات کامل افزونه",
-    "privacyNote": "کلید API فقط به‌صورت محلی در مرورگر شما (chrome.storage.local) ذخیره می‌شود و مستقیماً به ارائه‌دهندهٔ انتخابی ارسال می‌گردد.",
-    "shortcutHint": "میان‌بر باز کردن پنجره در صفحات وب: Alt+Shift+E",
-    "generalTab": "عمومی",
-    "aiTab": "هوش مصنوعی",
-    "normalizerTab": "نرمال‌ساز",
-    "sitesTab": "سایت‌ها",
-    "themeLabel": "ظاهر (Theme)",
+    "privacyNote": "کلید فقط در همین مرورگر ذخیره می‌شود و مستقیم به ارائه‌دهندهٔ انتخابی شما فرستاده می‌شود.",
+    "shortcutHint": "میان‌بر باز کردن کارت در صفحه‌ها: Alt+Shift+E",
+    "themeLabel": "پوسته",
     "themeSystem": "هماهنگ با سیستم",
     "themeLight": "روشن",
     "themeDark": "تیره",
     "languageLabel": "زبان رابط",
-    "showBadgeLabel": "نمایش دکمهٔ شناور ویرامتن هنگام نوشتن فارسی",
-    "autoRunAILabel": "اجرای خودکار هوش مصنوعی هنگام باز شدن پنجره",
-    "providerLabel": "ارائه‌دهندهٔ هوش مصنوعی",
+    "providerLabel": "ارائه‌دهنده",
     "apiKeyLabel": "کلید API",
     "apiKeyPlaceholder": "کلید خود را وارد کنید...",
     "modelLabel": "مدل",
-    "customModelPlaceholder": "نام دلخواه مدل...",
-    "baseUrlLabel": "نشانی پایه (Base URL)",
+    "baseUrlLabel": "نشانی سرور",
     "disabledHostsLabel": "سایت‌های غیرفعال‌شده",
     "disabledHostsEmpty": "هیچ سایتی غیرفعال نشده است.",
     "removeSite": "حذف",
-    "connectionOk": "اتصال موفق بود!",
     "savedToast": "تنظیمات ذخیره شد",
     "normChars": "اصلاح حروف عربی به فارسی (ي/ك ← ی/ک، حذف کشیده)",
     "normHalfSpace": "تنظیم نیم‌فاصلهٔ خودکار (می‌، ها، تر، واژه‌های مرکب)",
     "normPunctuation": "علائم نگارشی و فاصله‌گذاری فارسی (، ؛ ؟ «»)",
     "normDigits": "تبدیل ارقام"
-  }
+  },
+  "card": {
+    "open": "بررسی متن با ویرامتن",
+    "working": "در حال ویرایش…",
+    "noChanges": "نیازی به اصلاح نبود",
+    "oneChange": "۱ اصلاح",
+    "changes": "{count} اصلاح",
+    "newText": "متن تازه",
+    "more": "گزینه‌های بیشتر",
+    "view": "نمایش",
+    "viewDiff": "متن با تغییرات",
+    "viewClean": "متن نهایی (قابل ویرایش)",
+    "viewCompare": "مقایسه با متن اصلی",
+    "tone": "لحن",
+    "pronoun": "ضمیر",
+    "taarof": "تعارف",
+    "offlineOnly": "فقط آفلاین (بدون هوش مصنوعی)",
+    "offlineNotice": "هوش مصنوعی خاموش است.",
+    "turnOn": "روشن کردن",
+    "custom": "دستور دلخواه",
+    "send": "ارسال دستور",
+    "newAnswer": "پاسخ تازه",
+    "copied": "کپی شد",
+    "copiedInstead": "جایگزینی در این صفحه ممکن نبود. متن کپی شد؛ آن را بچسبانید.",
+    "copyFailed": "کپی انجام نشد. متن را انتخاب و دستی کپی کنید.",
+    "proofreadGuard": "مدل به‌جای اصلاح خطا، متن را بازنویسی کرد؛ فقط اصلاحات آفلاین اعمال شد.",
+    "reloadPage": "افزونه به‌روز شده است؛ این صفحه را دوباره بارگذاری کنید.",
+    "chips": {
+      "proofreadOnly": "غلط‌گیری",
+      "naturalFlow": "روان‌تر",
+      "shorter": "کوتاه‌تر"
+    }
+  },
+  "errors": {
+    "missingKey": "برای ویرایش با هوش مصنوعی، کلید {provider} را در تنظیمات وارد کنید.",
+    "invalidBaseURL": "نشانی سرور معتبر نیست. آن را در تنظیمات بررسی کنید.",
+    "unauthorized": "کلید API پذیرفته نشد. آن را در تنظیمات بررسی کنید.",
+    "rateLimited": "سقف درخواست {provider} پر شده است. کمی بعد دوباره تلاش کنید.",
+    "modelNotFound": "این مدل در دسترس نیست. مدل دیگری در تنظیمات انتخاب کنید.",
+    "ollamaNotRunning": "Ollama روی این رایانه اجرا نیست. آن را باز کنید و دوباره تلاش کنید.",
+    "network": "اتصال به {provider} برقرار نشد. اینترنت را بررسی کنید.",
+    "server": "{provider} خطا داد. دوباره تلاش کنید.",
+    "empty": "مدل پاسخی نداد. دوباره تلاش کنید.",
+    "incomplete": "پاسخ ناتمام ماند و استفاده نشد. دوباره تلاش کنید.",
+    "runaway": "پاسخ مدل تکراری شد و متوقف شد. دوباره تلاش کنید.",
+    "cancelled": "درخواست متوقف شد.",
+    "inputTooLong": "متن برای هوش مصنوعی بلند است (حداکثر {limit} نویسه). اصلاحات آفلاین انجام شد.",
+    "rateLimitGuard": "درخواست‌ها پشت سر هم زیاد شد. {seconds} ثانیهٔ دیگر تلاش کنید."
+  },
+  "options": {
+    "writing": "نگارش",
+    "advanced": "تنظیمات پیشرفته",
+    "defaultTone": "لحن پیش‌فرض",
+    "defaultPronoun": "ضمیر پیش‌فرض",
+    "defaultTaarof": "تعارف پیش‌فرض",
+    "getKey": "دریافت کلید",
+    "otherModel": "مدل دیگر…",
+    "testing": "در حال آزمایش…",
+    "connected": "اتصال برقرار است.",
+    "ollamaFound": "{count} مدل پیدا شد.",
+    "ollamaNone": "هنوز مدلی روی Ollama نصب نشده است.",
+    "showButton": "دکمهٔ ویرامتن کنار متن فارسی دیده شود",
+    "autoRun": "با باز شدن کارت، هوش مصنوعی خودکار اجرا شود",
+    "autoRunHint": "اگر خاموش باشد، کارت فقط اصلاحات آفلاین را نشان می‌دهد و توکنی مصرف نمی‌شود.",
+    "offlineHint": "هیچ متنی به سرور هوش مصنوعی فرستاده نمی‌شود.",
+    "offlineRules": "اصلاحات آفلاین",
+    "version": "نسخهٔ {version}",
+    "releases": "نسخه‌های جدید",
+    "ai": "هوش مصنوعی",
+    "appearance": "زبان و ظاهر",
+    "modelName": "نام مدل"
+  },
+  "popup": {
+    "editField": "بررسی متن در این صفحه",
+    "noField": "اول روی کادر متن کلیک کنید یا متنی را انتخاب کنید.",
+    "placeholder": "متن فارسی را اینجا بنویسید یا بچسبانید…",
+    "check": "بررسی متن",
+    "edit": "ویرایش متن اصلی",
+    "siteToggle": "دکمهٔ ویرامتن در {host}",
+    "setUp": "افزودن کلید"
+  },
+  "original": "متن اصلی",
+  "edited": "متن ویرایش‌شده"
 }

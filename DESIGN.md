@@ -10,9 +10,11 @@ ViraMatn is a Persian-first editorial writing tool. Its interface pairs native t
 
 | Token | Light Mode | Dark Mode | Usage |
 | :--- | :--- | :--- | :--- |
-| `brandPrimary` | `#0D9488` | `#2DD4BF` | Primary CTAs, active indicators, focus rings, brand accents |
-| `brandDeep` | `#0F766E` | `#14B8A6` | Gradient end stops on primary buttons and `ViraMark` emblem |
-| `brandIndigo` | `#4F46E5` | `#818CF8` | Subtle ambient corner aura & streaming border accent |
+| `brandPrimary` | `#0D9488` | `#2DD4BF` | Active indicators, focus rings, brand accents |
+| `brandDeep` | `#0F766E` | `#14B8A6` | Gradient end stop of the `ViraMark` emblem |
+| `brandSolid` / `brandSolidHover` | `#0F766E` / `#115E59` | `#0F766E` / `#115E59` | Primary button fill, with white text |
+| `brandText` | `#0F766E` | `#2DD4BF` | Brand-coloured text on a surface |
+| `brandIndigo` | `#4F46E5` | `#818CF8` | Subtle ambient corner aura |
 | `brandTint` | `rgba(13, 148, 136, 0.12)` | `rgba(45, 212, 191, 0.15)` | Selected chip/card/pill fills |
 | `brandBorder` | `rgba(13, 148, 136, 0.36)` | `rgba(45, 212, 191, 0.40)` | Selected state borders & active dock thumb outlines |
 | `successEmerald` / `successBackground` | `#059669` / `0.13` alpha | `#33D499` / `0.16` alpha | Connected status, cache hit badge, healthy normalizer |
@@ -43,7 +45,7 @@ ViraMatn is a Persian-first editorial writing tool. Its interface pairs native t
 | Display / Onboarding Title | `20px` | Bold (700) | `1.3` | Onboarding hero title |
 | Window / Tab Heading | `18px` | Bold (700) | `1.3` | Settings detail pane header |
 | Popover / Brand Heading | `14–15px` | Bold (700) | `1.35` | Editor popover & popup brand title |
-| Prose Canvas (Single / Overview) | `15px` / `14px` | Regular (400) | `1.65` (macOS) / `1.75` (web) | Persian editorial input, output & diff text |
+| Card text | `14.5px` (macOS) / `15px` (web) | Regular (400) | `1.35` × font height (macOS) / see `card.css` (web) | Persian editorial input, output & diff text |
 | Section / Card Title | `13.5px` | Semibold (600) | `1.4` | Settings card headers |
 | Controls & Body | `12–12.5px` | Medium (500) / Semibold (600) | `1.45` | Tone segments, dropdowns, buttons, inputs |
 | Micro / Status / Labels | `10.5–11.5px` | Medium (500) / Semibold (600) | `1.4` | Panel subheaders, status pills, chips |
@@ -83,7 +85,7 @@ Motion must feel **fluid, physical, and restrained**—guiding spatial continuit
 
 - **Floating Panel Enter/Exit:** Enters over `220ms` with subtle `8px` vertical lift and `0.985 → 1.0` scale; exits over `140ms` fade-out.
 - **Non-Destructive Web Updates:** Never tear down and recreate the Shadow DOM popover during streaming or state updates; patch mutated nodes in place and throttle SSE canvas renders via `requestAnimationFrame`.
-- **Mandatory Reduced Motion:** Respect `accessibilityReduceMotion` (macOS) and `@media (prefers-reduced-motion: reduce)` (Extension). Collapse springs/durations to `nil` / `0ms` and replace the rotating `StreamingAuraBorder` with a static `brandPrimary` border.
+- **Mandatory Reduced Motion:** Respect `accessibilityReduceMotion` (macOS) and `@media (prefers-reduced-motion: reduce)` (Extension). Collapse springs/durations to `nil` / `0ms`.
 
 ---
 
@@ -96,17 +98,27 @@ Motion must feel **fluid, physical, and restrained**—guiding spatial continuit
 
 ---
 
-## 6. Component Inventory & States
+## 6. The Card
+
+- `440px` wide. Its height follows the text up to `460px`, then the text scrolls.
+- Order: status and tone menu, text with changes, at most one message, quick options, main button.
+- One main button. Pronoun, ta'arof, view, offline only and settings are behind ⋯. Token counts are in Settings only.
+- Position: `8px` below the selected text, above it when there is no room, and right-aligned for Persian. The edge nearest the text stays still while the card grows. `shared/golden-tests/placement.json` holds the exact cases.
+- The main button works only on finished text: the offline result or a complete AI answer.
+
+---
+
+## 7. Component Inventory & States
 
 | Component | macOS Primitive | Extension Primitive | Interactive States |
 | :--- | :--- | :--- | :--- |
-| Brand Mark | `ViraMark` | `.vira-mark` (SVG) | Static gradient badge (`20–46px`) |
-| Segmented Pill | `viewModeSegmentedPill` | `.vira-segmented` + `.vira-seg-thumb` | Default, Hover, Sliding Active Thumb |
-| Tone Dock | `controlsDock` | `.vira-tones` + `.vira-tone-thumb` | Default, Hover, Sliding Active Thumb, Dimmed (`proofreadOnly`) |
-| Glass Dropdown | `ViraDropdownSelect` | `.vira-dropdown` | Closed, Hover, Open (chevron 180° + menu), Option Selected |
-| Quick Chip | `QuickModifier` capsule | `.vira-chip` | Inactive, Hover, Active (`brandTint` + `brandBorder` + checkmark) |
-| Prompt Bar | `customPromptBar` | `.vira-prompt-row` | Idle, Focused (`brandPrimary` + `inputFocusRing`), Sending disabled |
-| Status Pill | `ViraStatusPill` | `.vira-pill` / `.vira-status-pill` | Neutral, Brand, Success, Warning, Diff Insert/Delete |
-| Banner | `ViraBanner` | `.vira-banner` | Info (`controlTrack`), Warning (`warningBackground`), Error (`errorBackground`) |
-| Card | `SettingsCard` | `.card` / `.vira-breakdown` | Static elevated glass container |
-| Primary / Secondary Button | `ViraPrimaryButtonStyle` / `ViraSecondaryButtonStyle` | `.vira-btn-primary` / `.vira-btn` | Default, Hover, Pressed (`scale 0.965–0.97`), Disabled (`0.45` opacity) |
+| Brand Mark | `ViraMark` | `.mark` (SVG) | Static gradient badge (`20–46px`) |
+| Card | `EditorCardView` | `ui/card.ts` + `card.css` | Working, Changes, No changes, Offline, Missing key, Error, Empty |
+| Selection button | `FloatingBadgeController` | `content/selection-button.ts` | Default, Hover |
+| Glass Dropdown | `ViraDropdownSelect` | native `<select>` | Closed, Hover, Open (chevron 180° + menu), Option Selected |
+| Quick Chip | `QuickModifier` capsule | `.chip` | Inactive, Hover, Active (`brandTint` + `brandBorder` + checkmark) |
+| Prompt field | `CardChips` | `ui/card.ts` | Idle, Focused (`brandPrimary` + `inputFocusRing`), Sending disabled |
+| Status Pill | `ViraStatusPill` | — | Neutral, Brand, Success, Warning, Diff Insert/Delete |
+| Banner | `ViraBanner` | status row in `card.css` | Info (`controlTrack`), Warning (`warningBackground`), Error (`errorBackground`) |
+| Settings group | `SettingsCard` | `pages.css` | Static container |
+| Primary / Secondary Button | `ViraPrimaryButtonStyle` / `ViraSecondaryButtonStyle` | `.primary` / `.quiet` | Default, Hover, Pressed (`scale 0.965–0.97`), Disabled (`0.45` opacity) |

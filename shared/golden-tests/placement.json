@@ -1,0 +1,13 @@
+{
+  "cases": [
+    { "name": "opens below a selection, right-aligned for Persian", "anchor": [500, 200, 800, 224], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": true, "side": "below", "left": 360, "top": 232, "cap": 420 },
+    { "name": "left-aligned for left-to-right", "anchor": [500, 200, 800, 224], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": false, "side": "below", "left": 500, "top": 232, "cap": 420 },
+    { "name": "flips above near the bottom and stays attached", "anchor": [500, 700, 800, 724], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": true, "side": "above", "left": 360, "top": 452, "cap": 420 },
+    { "name": "stays inside the left edge", "anchor": [20, 200, 120, 224], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": true, "side": "below", "left": 12, "top": 232, "cap": 420 },
+    { "name": "stays inside the right edge", "anchor": [1300, 200, 1430, 224], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": false, "side": "below", "left": 988, "top": 232, "cap": 420 },
+    { "name": "shorter card on the roomier side in a small window", "anchor": [300, 300, 600, 324], "viewport": [1000, 640], "width": 440, "maxHeight": 420, "height": 240, "rtl": true, "side": "below", "left": 160, "top": 332, "cap": 296 },
+    { "name": "beside a tall field", "anchor": [700, 100, 1400, 800], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": true, "side": "beside", "left": 252, "top": 100, "cap": 420 },
+    { "name": "docks over a full-window editor", "anchor": [40, 100, 1400, 880], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": true, "side": "dockTop", "left": 960, "top": 12, "cap": 420 },
+    { "name": "selection scrolled partly out of view", "anchor": [500, -80, 800, 100], "viewport": [1440, 900], "width": 440, "maxHeight": 420, "height": 240, "rtl": true, "side": "below", "left": 360, "top": 108, "cap": 420 }
+  ]
+}

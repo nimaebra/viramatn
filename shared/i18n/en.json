@@ -8,54 +8,18 @@
     "punctuation": "punctuation",
     "digits": "digits"
   },
-  "normalizerBreakdownTitle": "Offline Normalizer Breakdown",
-  "zeroTokens": "0 tokens",
-  "normalizerRows": {
-    "zwnjTitle": "Half-Space (ZWNJ)",
-    "zwnjExample": "می‌روم، کتاب‌ها",
-    "charsTitle": "Arabic → Persian Chars",
-    "charsExample": "ي/ك ← ی/ک",
-    "punctTitle": "Punctuation & Spacing",
-    "punctExample": "، ؛ ؟ «»",
-    "digitsTitle": "Smart Digits",
-    "digitsExample": "123 → ۱۲۳"
-  },
-  "tabs": {
-    "overview": "All",
-    "diff": "Diff",
-    "clean": "Clean"
-  },
-  "sections": {
-    "original": "Original",
-    "fixed": "Fixed",
-    "wordDiff": "Word Diff"
-  },
   "actions": {
     "replace": "Replace",
     "copy": "Copy",
-    "regenerate": "Regenerate",
-    "normalizeOnly": "Normalize Only",
-    "noAIBadge": "No AI",
     "refineWithAI": "Refine with AI",
     "openSettings": "Settings",
     "retry": "Retry",
     "stop": "Stop",
     "reset": "Reset",
     "close": "Close",
-    "save": "Save",
     "testConnection": "Test Connection",
     "fetchOllamaModels": "Fetch Ollama Models",
-    "paste": "Paste",
     "clear": "Clear"
-  },
-  "status": {
-    "streaming": "Refining...",
-    "copied": "Copied to clipboard",
-    "replaced": "Text replaced",
-    "readOnlyHint": "Selection is read-only; use Copy instead.",
-    "proofreadGuardWarning": "AI output altered sentence structure in Proofread mode; kept offline normalized text.",
-    "missingKeyBanner": "Offline normalization applied. Add a {provider} key in Settings for AI tone refinement.",
-    "localNormalizerBanner": "Local Normalizer · No AI (0 tokens)"
   },
   "tones": {
     "colloquial": "Colloquial",
@@ -68,20 +32,10 @@
     "politeYou": "شما (Polite)",
     "respectful": "Respectful"
   },
-  "pronounsCompact": {
-    "informalYou": "تو",
-    "politeYou": "شما",
-    "respectful": "Respectful"
-  },
   "taarof": {
     "minimal": "Direct",
     "balanced": "Balanced",
     "polite": "Polite & Ta'arof"
-  },
-  "taarofCompact": {
-    "minimal": "Direct",
-    "balanced": "Balanced",
-    "polite": "Polite"
   },
   "modifiers": {
     "proofreadOnly": "Proofread Only",
@@ -94,44 +48,110 @@
     "toLatin": "Convert to Latin (0-9)"
   },
   "promptBar": {
-    "placeholderEdit": "Describe your change... (summarize, polish, bullet points...)",
-    "placeholderDraft": "Ask ViraMatn to draft... (e.g., formal leave email)",
-    "activePrefix": "Applied:",
-    "recentTooltip": "Recent prompts (↑ / ↓)",
-    "clearRecent": "Clear Recent Prompts"
+    "placeholderEdit": "Describe your change... (summarize, polish, bullet points...)"
   },
-  "scratchpadHint": "Type or paste Persian text here, then normalize or refine with AI...",
   "extension": {
-    "badgeTooltip": "Open ViraMatn",
-    "enableOnSite": "Show floating badge on this site",
-    "openFullSettings": "Open Full Settings",
-    "privacyNote": "Your API key is stored locally in chrome.storage.local and sent directly to your chosen provider with no middleman server.",
-    "shortcutHint": "Page overlay shortcut: Alt+Shift+E",
-    "generalTab": "General",
-    "aiTab": "AI Provider",
-    "normalizerTab": "Normalizer",
-    "sitesTab": "Sites",
-    "themeLabel": "Appearance",
+    "privacyNote": "Your key is stored only in this browser and sent straight to the provider you chose.",
+    "shortcutHint": "Shortcut to open the card on pages: Alt+Shift+E",
+    "themeLabel": "Theme",
     "themeSystem": "Match System",
     "themeLight": "Light",
     "themeDark": "Dark",
     "languageLabel": "Interface Language",
-    "showBadgeLabel": "Show floating ViraMatn badge when writing Persian",
-    "autoRunAILabel": "Automatically run AI refinement when popover opens",
-    "providerLabel": "AI Provider",
+    "providerLabel": "Provider",
     "apiKeyLabel": "API Key",
     "apiKeyPlaceholder": "Paste your API key...",
     "modelLabel": "Model",
-    "customModelPlaceholder": "Custom model name...",
-    "baseUrlLabel": "Base URL",
+    "baseUrlLabel": "Server address",
     "disabledHostsLabel": "Disabled Websites",
     "disabledHostsEmpty": "No websites disabled.",
     "removeSite": "Remove",
-    "connectionOk": "Connection succeeded!",
     "savedToast": "Settings saved",
     "normChars": "Normalize Arabic letters (ي/ك → ی/ک, strip tatweel)",
     "normHalfSpace": "Auto ZWNJ half-spaces (می‌, ها, تر, compounds)",
     "normPunctuation": "Persian punctuation & spacing (، ؛ ؟ «»)",
     "normDigits": "Digit conversion"
-  }
+  },
+  "card": {
+    "open": "Check text with ViraMatn",
+    "working": "Working…",
+    "noChanges": "No changes needed",
+    "oneChange": "1 change",
+    "changes": "{count} changes",
+    "newText": "New text",
+    "more": "More options",
+    "view": "View",
+    "viewDiff": "Marked changes",
+    "viewClean": "Final text (editable)",
+    "viewCompare": "Compare with original",
+    "tone": "Tone",
+    "pronoun": "Pronoun",
+    "taarof": "Ta'arof",
+    "offlineOnly": "Offline only (no AI)",
+    "offlineNotice": "AI is turned off.",
+    "turnOn": "Turn on",
+    "custom": "Custom instruction",
+    "send": "Send instruction",
+    "newAnswer": "New answer",
+    "copied": "Copied",
+    "copiedInstead": "This page did not allow replacing. The text was copied; paste it instead.",
+    "copyFailed": "Copying failed. Select the text and copy it yourself.",
+    "proofreadGuard": "The model rewrote the text instead of only fixing errors, so only the offline fixes were applied.",
+    "reloadPage": "The extension was updated. Reload this page.",
+    "chips": {
+      "proofreadOnly": "Fix errors",
+      "naturalFlow": "Smoother",
+      "shorter": "Shorter"
+    }
+  },
+  "errors": {
+    "missingKey": "To edit with AI, add your {provider} key in Settings.",
+    "invalidBaseURL": "The server address is not valid. Check it in Settings.",
+    "unauthorized": "The API key was not accepted. Check it in Settings.",
+    "rateLimited": "The {provider} request limit was reached. Try again shortly.",
+    "modelNotFound": "This model is not available. Choose another one in Settings.",
+    "ollamaNotRunning": "Ollama is not running on this computer. Open it and try again.",
+    "network": "Could not connect to {provider}. Check your internet connection.",
+    "server": "{provider} returned an error. Try again.",
+    "empty": "The model gave no answer. Try again.",
+    "incomplete": "The answer was cut off, so it was not used. Try again.",
+    "runaway": "The model started repeating itself and was stopped. Try again.",
+    "cancelled": "The request was stopped.",
+    "inputTooLong": "This text is too long for AI (limit: {limit} characters). Offline fixes were applied.",
+    "rateLimitGuard": "Too many requests in a row. Try again in {seconds} seconds."
+  },
+  "options": {
+    "writing": "Writing",
+    "advanced": "Advanced",
+    "defaultTone": "Default tone",
+    "defaultPronoun": "Default pronoun",
+    "defaultTaarof": "Default ta'arof",
+    "getKey": "Get a key",
+    "otherModel": "Other model…",
+    "testing": "Testing…",
+    "connected": "Connected.",
+    "ollamaFound": "Found {count} models.",
+    "ollamaNone": "No models are installed in Ollama yet.",
+    "showButton": "Show the ViraMatn button next to Persian text",
+    "autoRun": "Run AI when the card opens",
+    "autoRunHint": "When off, the card shows offline fixes only and uses no tokens.",
+    "offlineHint": "No text is sent to an AI server.",
+    "offlineRules": "Offline fixes",
+    "version": "Version {version}",
+    "releases": "New releases",
+    "ai": "AI",
+    "appearance": "Language and appearance",
+    "modelName": "Model name"
+  },
+  "popup": {
+    "editField": "Check text on this page",
+    "noField": "Click a text field or select some text first.",
+    "placeholder": "Type or paste Persian text here…",
+    "check": "Check text",
+    "edit": "Edit original",
+    "siteToggle": "ViraMatn button on {host}",
+    "setUp": "Add a key"
+  },
+  "original": "Original",
+  "edited": "Edited"
 }

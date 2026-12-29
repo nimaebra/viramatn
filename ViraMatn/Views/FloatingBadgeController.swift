@@ -21,7 +21,6 @@ final class FloatingBadgePanel: NSPanel {
 private struct FloatingBadgeView: View {
     @Bindable var state: FloatingBadgeState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let onHoverChanged: (Bool) -> Void
     let onActivate: () -> Void
 
     var body: some View {
@@ -41,10 +40,6 @@ private struct FloatingBadgeView: View {
                         .contentTransition(.numericText())
                 }
 
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(state.isHovered ? ViraColors.brandPrimary : Color.secondary)
-                    .offset(y: state.isHovered ? -1.5 : 0)
             }
             .padding(.horizontal, 7)
             .padding(.vertical, 5)
@@ -67,10 +62,11 @@ private struct FloatingBadgeView: View {
             .animation(reduceMotion ? nil : ViraMotion.tactilePress, value: state.isHovered)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(L10n.openCardAction(state.language))
+        .help(L10n.openCardAction(state.language))
         .padding(4)
         .onHover { inside in
             state.isHovered = inside
-            onHoverChanged(inside)
         }
     }
 }
@@ -79,11 +75,17 @@ private struct FloatingBadgeView: View {
 public final class FloatingBadgeController {
     private var panel: FloatingBadgePanel?
     private let state = FloatingBadgeState()
-    private var hoverDwellTask: Task<Void, Never>?
     private var hideGeneration: Int = 0
     private var lastAnchorRect: NSRect = .zero
 
-    public var onActivate: (@MainActor (NSRect, PanelPresentation) -> Void)?
+    public enum Placement: Sendable {
+        /// Outside the bottom-left corner of a text field.
+        case field
+        /// Just under the end of a selection.
+        case selection
+    }
+
+    public var onActivate: (@MainActor (NSRect) -> Void)?
 
     public init() {}
 
@@ -96,7 +98,12 @@ public final class FloatingBadgeController {
         return panel.frame
     }
 
-    public func show(anchoredTo targetRect: NSRect, fixCount: Int, language: AppLanguage) {
+    public func show(
+        anchoredTo targetRect: NSRect,
+        placement: Placement,
+        fixCount: Int,
+        language: AppLanguage
+    ) {
         hideGeneration += 1
         ViraFontRegistry.registerBundledFontsIfNeeded()
 
@@ -106,7 +113,7 @@ public final class FloatingBadgeController {
 
         let badgePanel = ensurePanel()
         let desiredSize = badgePanel.contentView?.fittingSize ?? NSSize(width: 78, height: 40)
-        let targetOrigin = computedOrigin(for: targetRect, badgeSize: desiredSize)
+        let targetOrigin = computedOrigin(for: targetRect, placement: placement, badgeSize: desiredSize)
         let finalFrame = NSRect(origin: targetOrigin, size: desiredSize)
 
         if !badgePanel.isVisible {
@@ -132,8 +139,6 @@ public final class FloatingBadgeController {
     }
 
     public func hide() {
-        hoverDwellTask?.cancel()
-        hoverDwellTask = nil
         state.isHovered = false
 
         guard let badgePanel = panel, badgePanel.isVisible else { return }
@@ -180,11 +185,9 @@ public final class FloatingBadgeController {
 
         let badgeView = FloatingBadgeView(
             state: state,
-            onHoverChanged: { [weak self] hovered in
-                self?.handleHoverChange(hovered)
-            },
             onActivate: { [weak self] in
-                self?.triggerActivation(.focused)
+                guard let self else { return }
+                self.onActivate?(self.panel?.frame ?? self.lastAnchorRect)
             }
         )
 
@@ -197,26 +200,7 @@ public final class FloatingBadgeController {
         return created
     }
 
-    private func handleHoverChange(_ hovered: Bool) {
-        hoverDwellTask?.cancel()
-        hoverDwellTask = nil
-
-        guard hovered else { return }
-        hoverDwellTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled, let self, self.state.isHovered else { return }
-            self.triggerActivation(.passive)
-        }
-    }
-
-    private func triggerActivation(_ presentation: PanelPresentation) {
-        hoverDwellTask?.cancel()
-        hoverDwellTask = nil
-        let anchor = panel?.frame ?? lastAnchorRect
-        onActivate?(anchor, presentation)
-    }
-
-    private func computedOrigin(for targetRect: NSRect, badgeSize: NSSize) -> NSPoint {
+    private func computedOrigin(for targetRect: NSRect, placement: Placement, badgeSize: NSSize) -> NSPoint {
         let screen = NSScreen.screens.first(where: { $0.frame.intersects(targetRect) })
             ?? NSScreen.main
             ?? NSScreen.screens.first
@@ -225,6 +209,18 @@ public final class FloatingBadgeController {
 
         let intersected = targetRect.intersection(visibleFrame)
         let box = intersected.isNull || intersected.isEmpty ? targetRect : intersected
+
+        if placement == .selection {
+            let below = box.minY - badgeSize.height - 2
+            let point = NSPoint(
+                x: box.minX - 4,
+                y: below >= visibleFrame.minY + margin ? below : box.maxY + 2
+            )
+            return NSPoint(
+                x: min(max(point.x, visibleFrame.minX + margin), visibleFrame.maxX - badgeSize.width - margin),
+                y: min(point.y, visibleFrame.maxY - badgeSize.height - margin)
+            )
+        }
 
         // Prefer tucking neatly outside the bottom-left edge of the visible text box; fall back to inside bottom-left
         var x = box.minX - badgeSize.width - 4

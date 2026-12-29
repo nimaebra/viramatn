@@ -25,17 +25,15 @@ public final class FloatingPanelController {
     private var globalClickMonitor: Any?
     private var globalKeyMonitor: Any?
     private var hideGeneration: Int = 0
-    private var lastAnchorRect: NSRect?
+    private var placement: CardPlacement?
+    /// Used once the user drags the card, or when it opened without an anchor.
+    private var fixedTopLeft: NSPoint?
+    private var lastSetFrame: NSRect = .zero
+    private var cardHeight: CGFloat = 200
+    private let layout = CardLayoutState()
     private let viewModel: SessionViewModel
 
     public var onDidHide: (@MainActor () -> Void)?
-
-    private var currentPanelSize: NSSize {
-        if viewModel.isScratchpadMode || viewModel.viewMode == .overview {
-            return NSSize(width: 640, height: 525)
-        }
-        return NSSize(width: 600, height: 380)
-    }
 
     public init(viewModel: SessionViewModel) {
         self.viewModel = viewModel
@@ -54,34 +52,81 @@ public final class FloatingPanelController {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    public func showNearCursor() {
-        show(near: nil, presentation: .focused)
-    }
-
-    public func showCentered(presentation: PanelPresentation = .focused) {
-        let size = currentPanelSize
-        let screen = NSScreen.main ?? NSScreen.screens.first
-        let visibleFrame = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-        let centerRect = NSRect(
-            x: visibleFrame.midX - size.width / 2,
-            y: visibleFrame.midY - size.height / 2,
-            width: size.width,
-            height: size.height
+    public func showCentered() {
+        let visibleFrame = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? Self.fallbackScreen
+        prepare(maxHeight: min(EditorCardView.maxHeight, visibleFrame.height - CardPlacement.margin * 2))
+        placement = nil
+        fixedTopLeft = NSPoint(
+            x: visibleFrame.midX - EditorCardView.width / 2,
+            y: min(visibleFrame.maxY - CardPlacement.margin, visibleFrame.midY + layout.maxHeight / 2)
         )
-        show(near: nil, overrideFrame: centerRect, presentation: presentation)
+        present(.focused)
     }
 
-    public func show(
-        near anchorRect: NSRect? = nil,
-        overrideFrame: NSRect? = nil,
-        presentation: PanelPresentation = .focused
-    ) {
+    public func show(near anchorRect: NSRect?, presentation: PanelPresentation = .focused) {
+        let mouse = NSEvent.mouseLocation
+        let anchor = anchorRect.flatMap { $0.isEmpty ? nil : $0 } ?? NSRect(x: mouse.x, y: mouse.y, width: 1, height: 1)
+        let screen = NSScreen.screens.first { $0.frame.intersects(anchor) } ?? NSScreen.main ?? NSScreen.screens.first
+        let isPersian = viewModel.originalText.isEmpty
+            ? viewModel.settings.appLanguage == .persian
+            : PersianNormalizer.containsPersian(viewModel.originalText)
+        let chosen = CardPlacement.choose(
+            anchor: anchor,
+            visibleFrame: screen?.visibleFrame ?? Self.fallbackScreen,
+            width: EditorCardView.width,
+            maxHeight: EditorCardView.maxHeight,
+            rightAligned: isPersian
+        )
+        prepare(maxHeight: chosen.maxHeight)
+        placement = chosen
+        fixedTopLeft = nil
+        present(presentation)
+    }
+
+    /// Shows the card again where it last was, with the same content.
+    public func reopen() {
+        prepare(maxHeight: layout.maxHeight)
+        present(.passive)
+    }
+
+    private static let fallbackScreen = NSRect(x: 0, y: 0, width: 1280, height: 800)
+
+    private func prepare(maxHeight: CGFloat) {
         hideGeneration += 1
-        lastAnchorRect = anchorRect
         ViraFontRegistry.registerBundledFontsIfNeeded()
         viewModel.panelPresentationID += 1
+        layout.maxHeight = maxHeight
         let panel = ensurePanel()
-        let finalFrame = overrideFrame ?? computedFrame(near: anchorRect, size: currentPanelSize)
+        // Lays the card out now, so it opens at its real height instead of resizing on screen.
+        panel.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    private func targetFrame() -> NSRect {
+        let height = min(cardHeight, layout.maxHeight)
+        if let fixedTopLeft {
+            return NSRect(x: fixedTopLeft.x, y: fixedTopLeft.y - height, width: EditorCardView.width, height: height)
+        }
+        return placement?.frame(height: height)
+            ?? NSRect(x: 0, y: 0, width: EditorCardView.width, height: height)
+    }
+
+    private func setCardHeight(_ height: CGFloat) {
+        guard abs(height - cardHeight) > 0.5 else { return }
+        cardHeight = height
+        guard let panel, panel.isVisible else { return }
+        if panel.frame.origin != lastSetFrame.origin {
+            // The user moved the card: keep it where they put it.
+            fixedTopLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
+        }
+        lastSetFrame = targetFrame()
+        panel.setFrame(lastSetFrame, display: true)
+        lastSetFrame = panel.frame
+    }
+
+    private func present(_ presentation: PanelPresentation) {
+        let panel = ensurePanel()
+        let finalFrame = targetFrame()
+        lastSetFrame = finalFrame
 
         let presentPanel = {
             switch presentation {
@@ -97,20 +142,13 @@ public final class FloatingPanelController {
             panel.alphaValue = 1
             presentPanel()
         } else {
-            let startFrame = NSRect(
-                x: finalFrame.origin.x,
-                y: finalFrame.origin.y - 6,
-                width: finalFrame.width,
-                height: finalFrame.height
-            )
-            panel.setFrame(startFrame, display: true)
+            panel.setFrame(finalFrame, display: true)
             panel.alphaValue = 0
             presentPanel()
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = Double(ViraDesignMotion.snappyMs) / 1000.0
+                context.duration = Double(ViraDesignMotion.tactileMs) / 1000.0
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 panel.animator().alphaValue = 1
-                panel.animator().setFrame(finalFrame, display: true)
             }
         }
         installMonitors()
@@ -156,7 +194,7 @@ public final class FloatingPanelController {
             .fullSizeContentView
         ]
         let created = ViraMatnPanel(
-            contentRect: NSRect(origin: .zero, size: currentPanelSize),
+            contentRect: NSRect(x: 0, y: 0, width: EditorCardView.width, height: cardHeight),
             styleMask: styleMask,
             backing: .buffered,
             defer: false
@@ -179,84 +217,15 @@ public final class FloatingPanelController {
             self?.hide()
         }
 
-        let rootView = EditorPopoverView(viewModel: viewModel)
+        let rootView = EditorCardView(viewModel: viewModel, layout: layout) { [weak self] height in
+            self?.setCardHeight(height)
+        }
         let hostingView = NSHostingView(rootView: rootView)
-        hostingView.translatesAutoresizingMaskIntoConstraints = false
+        hostingView.sizingOptions = []
         created.contentView = hostingView
 
         self.panel = created
         return created
-    }
-
-    public func updateSizeForCurrentMode(animated: Bool = true) {
-        guard let panel, panel.isVisible else { return }
-        let newSize = currentPanelSize
-        if abs(panel.frame.width - newSize.width) < 1 && abs(panel.frame.height - newSize.height) < 1 {
-            return
-        }
-
-        let targetFrame: NSRect
-        if let anchorRect = lastAnchorRect, !anchorRect.isEmpty {
-            targetFrame = computedFrame(near: anchorRect, size: newSize)
-        } else {
-            let current = panel.frame
-            let visibleFrame = panel.screen?.visibleFrame
-                ?? NSScreen.main?.visibleFrame
-                ?? NSScreen.screens.first?.visibleFrame
-                ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-            let margin: CGFloat = 14
-            let clampedX = min(max(current.minX, visibleFrame.minX + margin), max(visibleFrame.minX + margin, visibleFrame.maxX - newSize.width - margin))
-            let clampedY = min(max(current.minY, visibleFrame.minY + margin), max(visibleFrame.minY + margin, visibleFrame.maxY - newSize.height - margin))
-            targetFrame = NSRect(x: clampedX, y: clampedY, width: newSize.width, height: newSize.height)
-        }
-
-        panel.setFrame(targetFrame, display: true, animate: animated)
-    }
-
-    private func computedFrame(near anchorRect: NSRect?, size: NSSize) -> NSRect {
-        let width = size.width
-        let height = size.height
-        let margin: CGFloat = 14
-
-        if let anchorRect, !anchorRect.isEmpty {
-            let targetScreen = NSScreen.screens.first(where: { $0.frame.intersects(anchorRect) })
-                ?? NSScreen.main
-                ?? NSScreen.screens.first
-            let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-            return PopoverPlacement.computeFrame(
-                panelSize: size,
-                anchorRect: anchorRect,
-                visibleFrame: visibleFrame,
-                margin: margin,
-                gap: 20
-            )
-        }
-
-        let mouse = NSEvent.mouseLocation
-        let targetScreen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main ?? NSScreen.screens.first
-        let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-
-        var originX: CGFloat
-        var originY: CGFloat
-
-        if mouse == .zero {
-            originX = visibleFrame.midX - width / 2
-            originY = visibleFrame.midY - height / 2
-        } else {
-            originX = mouse.x - width / 2
-            if mouse.y + 18 + height <= visibleFrame.maxY - margin {
-                originY = mouse.y + 18
-            } else if mouse.y - height - 18 >= visibleFrame.minY + margin {
-                originY = mouse.y - height - 18
-            } else {
-                originY = visibleFrame.midY - height / 2
-            }
-        }
-
-        let clampedX = min(max(originX, visibleFrame.minX + margin), visibleFrame.maxX - width - margin)
-        let clampedY = min(max(originY, visibleFrame.minY + margin), visibleFrame.maxY - height - margin)
-
-        return NSRect(x: clampedX, y: clampedY, width: width, height: height)
     }
 
     private func installMonitors() {
@@ -318,6 +287,10 @@ public final class FloatingPanelController {
             if hasVisibleChildPopover {
                 return false
             }
+            if viewModel.isPromptBarOpen {
+                viewModel.isPromptBarOpen = false
+                return true
+            }
             hide()
             return true
         }
@@ -340,51 +313,26 @@ public final class FloatingPanelController {
             }
         }
 
-        if flags == .command, let chars = event.charactersIgnoringModifiers {
-            switch chars {
-            case "1":
-                withAnimation(ViraMotion.snappySpring) {
-                    viewModel.selectTone(.colloquial)
+        if flags == .command, let action = CardShortcut(keyCode: event.keyCode) {
+            switch action {
+            case .tone(let tone):
+                viewModel.selectTone(tone)
+            case .regenerate:
+                viewModel.regenerate()
+            case .nextView:
+                guard !viewModel.isScratchpadMode else { return true }
+                viewModel.viewMode = switch viewModel.viewMode {
+                case .diff: .clean
+                case .clean: .overview
+                case .overview: .diff
                 }
-                return true
-            case "2":
-                withAnimation(ViraMotion.snappySpring) {
-                    viewModel.selectTone(.friendly)
-                }
-                return true
-            case "3":
-                withAnimation(ViraMotion.snappySpring) {
-                    viewModel.selectTone(.formal)
-                }
-                return true
-            case "4":
-                withAnimation(ViraMotion.snappySpring) {
-                    viewModel.selectTone(.administrative)
-                }
-                return true
-            case "r", "R":
-                viewModel.runAIRefinement()
-                return true
-            case "d", "D":
-                if !viewModel.isScratchpadMode {
-                    withAnimation(ViraMotion.snappySpring) {
-                        switch viewModel.viewMode {
-                        case .diff: viewModel.viewMode = .clean
-                        case .clean: viewModel.viewMode = .overview
-                        case .overview: viewModel.viewMode = .diff
-                        }
-                    }
-                }
-                return true
-            case "c", "C":
+            case .copy:
                 if let textView = panel.firstResponder as? NSTextView, textView.selectedRange().length > 0 {
                     return false
                 }
                 viewModel.copyActiveResult()
-                return true
-            default:
-                break
             }
+            return true
         }
 
         if event.keyCode == 36 || event.keyCode == 76 {

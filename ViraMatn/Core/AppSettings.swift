@@ -17,6 +17,7 @@ public final class AppSettings {
         static let customBaseURL = "viramatn.customBaseURL"
         static let ollamaBaseURL = "viramatn.ollamaBaseURL"
         static let showFloatingBadgeWhileTyping = "viramatn.showFloatingBadgeWhileTyping"
+        static let showSelectionButton = "viramatn.showSelectionButton"
         static let autoOpenOnPersianSelection = "viramatn.autoOpenOnPersianSelection"
         static let showInDock = "viramatn.showInDock"
         static let fallbackModels = "viramatn.fallbackModels"
@@ -79,6 +80,19 @@ public final class AppSettings {
 
     public var showFloatingBadgeWhileTyping: Bool {
         didSet { defaults.set(showFloatingBadgeWhileTyping, forKey: Keys.showFloatingBadgeWhileTyping) }
+    }
+
+    public var showSelectionButton: Bool {
+        didSet { defaults.set(showSelectionButton, forKey: Keys.showSelectionButton) }
+    }
+
+    /// The two stored switches as the one choice shown in Settings.
+    public var selectionBehavior: SelectionBehavior {
+        get { autoOpenOnPersianSelection ? .openCard : (showSelectionButton ? .button : .nothing) }
+        set {
+            autoOpenOnPersianSelection = newValue == .openCard
+            showSelectionButton = newValue == .button
+        }
     }
 
     public var autoOpenOnPersianSelection: Bool {
@@ -145,8 +159,9 @@ public final class AppSettings {
         self.showFloatingBadgeWhileTyping = defaults.object(forKey: Keys.showFloatingBadgeWhileTyping) == nil
             ? true
             : defaults.bool(forKey: Keys.showFloatingBadgeWhileTyping)
+        self.showSelectionButton = defaults.object(forKey: Keys.showSelectionButton) as? Bool ?? true
         self.autoOpenOnPersianSelection = defaults.object(forKey: Keys.autoOpenOnPersianSelection) == nil
-            ? true
+            ? false
             : defaults.bool(forKey: Keys.autoOpenOnPersianSelection)
         self.showInDock = defaults.object(forKey: Keys.showInDock) == nil
             ? true
@@ -166,13 +181,36 @@ public final class AppSettings {
             ? 12
             : defaults.integer(forKey: Keys.maxRequestsPerMinute)
         self.maxOutputTokens = defaults.object(forKey: Keys.maxOutputTokens) == nil
-            ? 2_048
+            ? 4_096
             : defaults.integer(forKey: Keys.maxOutputTokens)
         self.automaticallyCheckForUpdates = defaults.object(forKey: Keys.automaticallyCheckForUpdates) == nil
             ? true
             : defaults.bool(forKey: Keys.automaticallyCheckForUpdates)
         self.normalizeOnlyMode = defaults.object(forKey: Keys.normalizeOnlyMode) as? Bool ?? false
         self.lastUpdateCheckTimestamp = defaults.double(forKey: Keys.lastUpdateCheckTimestamp)
+        replaceRetiredModels()
+    }
+
+    /// Moves saved choices off models their provider has shut down, so requests keep working.
+    private func replaceRetiredModels() {
+        let overrides = modelOverrides.reduce(into: modelOverrides) { result, entry in
+            guard let provider = LLMProviderKind(rawValue: entry.key) else { return }
+            result[entry.key] = provider.currentModel(for: entry.value, baseURL: baseURL(for: provider))
+        }
+        // Property observers do not run during init, so save explicitly.
+        if overrides != modelOverrides {
+            modelOverrides = overrides
+            saveCodable(overrides, forKey: Keys.modelOverrides)
+        }
+        let fallbacks = fallbackModels.map { entry in
+            var updated = entry
+            updated.model = entry.provider.currentModel(for: entry.model, baseURL: baseURL(for: entry.provider))
+            return updated
+        }
+        if fallbacks != fallbackModels {
+            fallbackModels = fallbacks
+            saveCodable(fallbacks, forKey: Keys.fallbackModels)
+        }
     }
 
     public func model(for provider: LLMProviderKind) -> String {

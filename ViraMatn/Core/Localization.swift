@@ -11,7 +11,13 @@ public enum L10n {
 
     // MARK: - Digits helper
     public static func formatNumber(_ value: Int, for lang: AppLanguage) -> String {
-        let raw = String(value)
+        let separator = lang == .persian ? "٬" : ","
+        var raw = String(value)
+        if value >= 10_000 {
+            for offset in stride(from: raw.count - 3, to: 0, by: -3) {
+                raw.insert(contentsOf: separator, at: raw.index(raw.startIndex, offsetBy: offset))
+            }
+        }
         guard lang == .persian else { return raw }
         let persianDigits: [Character: Character] = [
             "0": "۰", "1": "۱", "2": "۲", "3": "۳", "4": "۴",
@@ -45,59 +51,13 @@ public enum L10n {
         return parts.joined(separator: lang == .persian ? "، " : " · ")
     }
 
-    public static func normalizerTooltip(stats: NormalizerStats, lang: AppLanguage) -> String {
-        guard stats.totalFixes > 0 else {
-            return lang == .persian
-                ? "متن از نظر نیم‌فاصله، حروف فارسی، علائم نگارشی و ارقام سالم است.\nبرای مشاهدهٔ جزئیات کلیک کنید."
-                : "No ZWNJ, Arabic-character, punctuation, or digit fixes needed.\nClick to inspect breakdown."
-        }
-        let zwnj = formatNumber(stats.zwnjFixes, for: lang)
-        let chars = formatNumber(stats.charFixes, for: lang)
-        let punct = formatNumber(stats.punctuationFixes, for: lang)
-        let digits = formatNumber(stats.digitFixes, for: lang)
-        if lang == .persian {
-            return [
-                "اصلاحات آفلاین (۰ توکن):",
-                "• نیم‌فاصله (ZWNJ): \(zwnj)",
-                "• حروف عربی به فارسی (ي/ك ← ی/ک): \(chars)",
-                "• علائم نگارشی و فاصله‌گذاری: \(punct)",
-                "• ارقام هوشمند: \(digits)",
-                "برای جزئیات بیشتر کلیک کنید"
-            ].joined(separator: "\n")
-        }
-        return [
-            "Offline normalizer fixes (0 tokens):",
-            "• Half-space (ZWNJ): \(zwnj)",
-            "• Arabic → Persian chars (ي/ك): \(chars)",
-            "• Punctuation & spacing: \(punct)",
-            "• Smart digits: \(digits)",
-            "Click for full breakdown"
-        ].joined(separator: "\n")
-    }
-
     // MARK: - Popover & Actions
-    public static func overviewTab(_ lang: AppLanguage) -> String {
-        lang == .persian ? "کامل" : "All"
-    }
-
-    public static func diffTab(_ lang: AppLanguage) -> String {
-        lang == .persian ? "تغییرات" : "Diff"
-    }
-
-    public static func cleanTab(_ lang: AppLanguage) -> String {
-        lang == .persian ? "نهایی" : "Clean"
-    }
-
     public static func originalSectionTitle(_ lang: AppLanguage) -> String {
         lang == .persian ? "متن نوشته‌شده" : "Original"
     }
 
     public static func fixedSectionTitle(_ lang: AppLanguage) -> String {
         lang == .persian ? "نسخهٔ اصلاح‌شده" : "Fixed"
-    }
-
-    public static func wordDiffSectionTitle(_ lang: AppLanguage) -> String {
-        lang == .persian ? "تفاوت کلمه‌به‌کلمه" : "Word Diff"
     }
 
     public static func replaceAction(_ lang: AppLanguage) -> String {
@@ -108,30 +68,10 @@ public enum L10n {
         lang == .persian ? "کپی" : "Copy"
     }
 
-    public static func regenerateAction(_ lang: AppLanguage) -> String {
-        lang == .persian ? "تنظیم دوباره" : "Regenerate"
-    }
-
-    public static func normalizerOnlyAction(_ lang: AppLanguage) -> String {
-        lang == .persian ? "فقط نرمال‌سازی" : "Normalize Only"
-    }
-
-    public static func noAIBadge(_ lang: AppLanguage) -> String {
-        lang == .persian ? "بدون AI" : "No AI"
-    }
-
-    public static func localNormalizerOnlyBanner(_ lang: AppLanguage) -> String {
-        lang == .persian ? "نرمال‌ساز محلی • بدون هوش مصنوعی (۰ توکن)" : "Local Normalizer · No AI (0 tokens)"
-    }
-
     public static func scratchpadHint(_ lang: AppLanguage) -> String {
         lang == .persian
-            ? "متن خود را اینجا بنویسید یا بچسبانید، سپس نرمال‌سازی یا ویرایش با هوش مصنوعی را بزنید..."
-            : "Type or paste Persian text here, then normalize or refine with AI..."
-    }
-
-    public static func streamingLabel(_ lang: AppLanguage) -> String {
-        lang == .persian ? "در حال ویرایش هوشمند..." : "Refining..."
+            ? "متن خود را اینجا بنویسید یا بچسبانید"
+            : "Type or paste Persian text here"
     }
 
     public static func stopStreaming(_ lang: AppLanguage) -> String {
@@ -150,10 +90,6 @@ public enum L10n {
 
     public static func retry(_ lang: AppLanguage) -> String {
         lang == .persian ? "تلاش مجدد" : "Retry"
-    }
-
-    public static func copiedToast(_ lang: AppLanguage) -> String {
-        lang == .persian ? "در کلیپ‌بورد کپی شد" : "Copied to clipboard"
     }
 
     // MARK: - Tone / Pronoun / Taarof / Modifiers
@@ -181,17 +117,6 @@ public enum L10n {
         }
     }
 
-    public static func pronounCompactTitle(_ level: PronounLevel, lang: AppLanguage) -> String {
-        switch (level, lang) {
-        case (.informalYou, .persian): "تو"
-        case (.informalYou, .english): "تو"
-        case (.politeYou, .persian): "شما"
-        case (.politeYou, .english): "شما"
-        case (.respectful, .persian): "محترمانه"
-        case (.respectful, .english): "Respectful"
-        }
-    }
-
     public static func taarofTitle(_ level: TaarofLevel, lang: AppLanguage) -> String {
         switch (level, lang) {
         case (.minimal, .persian): "ساده و مستقیم"
@@ -200,17 +125,6 @@ public enum L10n {
         case (.balanced, .english): "Balanced"
         case (.polite, .persian): "مؤدبانه و با تعارف"
         case (.polite, .english): "Polite & Ta'arof"
-        }
-    }
-
-    public static func taarofCompactTitle(_ level: TaarofLevel, lang: AppLanguage) -> String {
-        switch (level, lang) {
-        case (.minimal, .persian): "ساده"
-        case (.minimal, .english): "Direct"
-        case (.balanced, .persian): "متعادل"
-        case (.balanced, .english): "Balanced"
-        case (.polite, .persian): "با تعارف"
-        case (.polite, .english): "Polite"
         }
     }
 
@@ -292,14 +206,6 @@ public enum L10n {
             : "Show ViraMatn in both the Dock (like Grammarly) and menu bar"
     }
 
-    public static func pasteAction(_ lang: AppLanguage) -> String {
-        lang == .persian ? "چسباندن" : "Paste"
-    }
-
-    public static func clearAction(_ lang: AppLanguage) -> String {
-        lang == .persian ? "پاک کردن" : "Clear"
-    }
-
     // MARK: - Fallback Models & Guardrails
     public static func fallbackSectionTitle(_ lang: AppLanguage) -> String {
         lang == .persian ? "مدل‌های پشتیبان (Fallback)" : "Fallback Models"
@@ -323,16 +229,6 @@ public enum L10n {
         lang == .persian ? "مصرف توکن و محافظت API" : "Token Usage & API Guardrails"
     }
 
-    public static func manualAIOnlyTitle(_ lang: AppLanguage) -> String {
-        lang == .persian ? "فقط با کلیک دستی (صرفه‌جویی در API پولی)" : "Manual AI Only (Save Paid API Tokens)"
-    }
-
-    public static func manualAIOnlySubtitle(_ lang: AppLanguage) -> String {
-        lang == .persian
-            ? "با باز شدن پنجره فقط نرمال‌ساز آفلاین اجرا می‌شود؛ برای بازنویسی دکمهٔ هوش مصنوعی را بزنید"
-            : "Run offline normalizer on open; only call AI when you click Refine or choose a tone"
-    }
-
     public static func refineWithAIAction(_ lang: AppLanguage) -> String {
         lang == .persian ? "ویرایش با هوش مصنوعی" : "Refine with AI"
     }
@@ -349,16 +245,6 @@ public enum L10n {
 
     public static func cachedBadge(_ lang: AppLanguage) -> String {
         lang == .persian ? "از حافظه (۰ توکن)" : "Cached (0 tok)"
-    }
-
-    public static func fallbackBadge(_ lang: AppLanguage) -> String {
-        lang == .persian ? "پشتیبان" : "Fallback"
-    }
-
-    public static func tokenPill(_ tokens: Int, isEstimated: Bool, lang: AppLanguage) -> String {
-        let formatted = formatNumber(tokens, for: lang)
-        let prefix = isEstimated ? "~" : ""
-        return lang == .persian ? "\(prefix)\(formatted) توکن" : "\(prefix)\(formatted) tok"
     }
 
     // MARK: - Updates
@@ -402,34 +288,111 @@ public enum L10n {
         lang == .persian ? "اجرای دستور (Return)" : "Run instruction (Return)"
     }
 
-    public static func recentPromptsTooltip(_ lang: AppLanguage) -> String {
-        lang == .persian ? "دستورهای اخیر (↑ / ↓)" : "Recent prompts (↑ / ↓)"
-    }
-
-    public static func clearRecentPrompts(_ lang: AppLanguage) -> String {
-        lang == .persian ? "پاک کردن دستورهای اخیر" : "Clear Recent Prompts"
-    }
-
     public static func resetToOriginalAction(_ lang: AppLanguage) -> String {
         lang == .persian ? "بازگشت به اصل" : "Reset"
     }
 
-    public static func activeCustomInstructionPrefix(_ lang: AppLanguage) -> String {
-        lang == .persian ? "دستور فعال:" : "Applied:"
+    // MARK: - Card
+    public static func copiedAction(_ lang: AppLanguage) -> String {
+        lang == .persian ? "کپی شد" : "Copied"
     }
 
-    public static func scratchpadStarterPrompts(_ lang: AppLanguage) -> [(title: String, prompt: String)] {
-        if lang == .persian {
-            return [
-                ("ایمیل رسمی مرخصی", "یک ایمیل رسمی و محترمانه برای درخواست دو روز مرخصی بنویس"),
-                ("پاسخ محترمانه", "یک پاسخ کوتاه، صمیمی و محترمانه برای تشکر و پیگیری بنویس"),
-                ("پست کوتاه لینکدین", "یک پست کوتاه، حرفه‌ای و روان برای معرفی یک دستاورد کاری به فارسی بنویس")
-            ]
+    public static func workingTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "در حال ویرایش…" : "Working…"
+    }
+
+    public static func noChangesTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "نیازی به اصلاح نبود" : "No changes needed"
+    }
+
+    public static func newTextTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "متن تازه" : "New text"
+    }
+
+    public static func offlineTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "فقط آفلاین" : "Offline only"
+    }
+
+    public static func closeAction(_ lang: AppLanguage) -> String {
+        lang == .persian ? "بستن" : "Close"
+    }
+
+    public static func moreOptions(_ lang: AppLanguage) -> String {
+        lang == .persian ? "گزینه‌های بیشتر" : "More options"
+    }
+
+    public static func viewMenuTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "نمایش" : "View"
+    }
+
+    public static func compareView(_ lang: AppLanguage) -> String {
+        lang == .persian ? "مقایسه با متن اصلی" : "Compare with original"
+    }
+
+    public static func changesView(_ lang: AppLanguage) -> String {
+        lang == .persian ? "متن با تغییرات" : "Marked changes"
+    }
+
+    public static func finalView(_ lang: AppLanguage) -> String {
+        lang == .persian ? "متن نهایی (قابل ویرایش)" : "Final text (editable)"
+    }
+
+    public static func pronounMenuTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "ضمیر" : "Pronoun"
+    }
+
+    public static func taarofMenuTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "تعارف" : "Ta'arof"
+    }
+
+    public static func offlineOnlyToggle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "فقط آفلاین (بدون هوش مصنوعی)" : "Offline only (no AI)"
+    }
+
+    public static func offlineOnlyNotice(_ lang: AppLanguage) -> String {
+        lang == .persian ? "هوش مصنوعی خاموش است." : "AI is turned off."
+    }
+
+    public static func turnOnAIAction(_ lang: AppLanguage) -> String {
+        lang == .persian ? "روشن کردن" : "Turn on"
+    }
+
+    public static func customInstructionAction(_ lang: AppLanguage) -> String {
+        lang == .persian ? "دستور دلخواه" : "Custom instruction"
+    }
+
+    public static func runAgainAction(_ lang: AppLanguage) -> String {
+        lang == .persian ? "پاسخ تازه" : "New answer"
+    }
+
+    public static func copiedInsteadNotice(_ lang: AppLanguage) -> String {
+        lang == .persian ? "برنامهٔ مقصد در دسترس نبود. متن کپی شد؛ با ⌘V بچسبانید." : "The original app was not available. The text was copied; paste it with ⌘V."
+    }
+
+    public static func sampleTextAction(_ lang: AppLanguage) -> String {
+        lang == .persian ? "متن نمونه" : "Sample text"
+    }
+
+    public static func toneMenuTitle(_ lang: AppLanguage) -> String {
+        lang == .persian ? "لحن" : "Tone"
+    }
+
+    public static func openCardAction(_ lang: AppLanguage) -> String {
+        lang == .persian ? "بررسی متن با ویرامتن" : "Check text with ViraMatn"
+    }
+
+    public static func changesTitle(_ count: Int, _ lang: AppLanguage) -> String {
+        lang == .persian ? "\(formatNumber(count, for: lang)) اصلاح" : (count == 1 ? "1 change" : "\(count) changes")
+    }
+
+    public static func modifierChip(_ modifier: QuickModifier, _ lang: AppLanguage) -> String {
+        switch (modifier, lang) {
+        case (.proofreadOnly, .persian): "غلط‌گیری"
+        case (.naturalFlow, .persian): "روان‌تر"
+        case (.shorter, .persian): "کوتاه‌تر"
+        case (.proofreadOnly, .english): "Fix errors"
+        case (.naturalFlow, .english): "Smoother"
+        case (.shorter, .english): "Shorter"
         }
-        return [
-            ("Formal leave email", "یک ایمیل رسمی و محترمانه برای درخواست دو روز مرخصی بنویس"),
-            ("Polite reply", "یک پاسخ کوتاه، صمیمی و محترمانه برای تشکر و پیگیری بنویس"),
-            ("Persian LinkedIn post", "یک پست کوتاه، حرفه‌ای و روان برای معرفی یک دستاورد کاری به فارسی بنویس")
-        ]
     }
 }

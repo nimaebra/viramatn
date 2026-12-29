@@ -11,16 +11,27 @@ public enum EditorDisplayContent {
 public struct RTLDiffTextView: NSViewRepresentable {
     public let content: EditorDisplayContent
     public let fontSize: CGFloat
+    public let minHeight: CGFloat
     public let onCommit: (() -> Void)?
 
     public init(
         content: EditorDisplayContent,
         fontSize: CGFloat = 15.0,
+        minHeight: CGFloat = 56,
         onCommit: (() -> Void)? = nil
     ) {
         self.content = content
         self.fontSize = fontSize
+        self.minHeight = minHeight
         self.onCommit = onCommit
+    }
+
+    /// As tall as the text, and scrollable when there is less room than that.
+    public func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 60,
+              let textView = nsView.documentView as? ViraNSTextView else { return nil }
+        let content = max(minHeight, textView.contentHeight(forWidth: width))
+        return CGSize(width: width, height: min(content, max(minHeight, proposal.height ?? content)))
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -62,7 +73,7 @@ public struct RTLDiffTextView: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticSpellingCorrectionEnabled = false
-        textView.textContainerInset = NSSize(width: 14, height: 12)
+        textView.textContainerInset = NSSize(width: 12, height: 8)
         textView.baseWritingDirection = .rightToLeft
         textView.defaultParagraphStyle = Self.rtlParagraphStyle()
         textView.typingAttributes = Self.baseAttributes(fontSize: fontSize)
@@ -119,7 +130,7 @@ public struct RTLDiffTextView: NSViewRepresentable {
                 string: display,
                 attributes: [
                     .font: ViraFont.nsFont(size: fontSize, weight: .regular),
-                    .foregroundColor: NSColor.labelColor.withAlphaComponent(0.84),
+                    .foregroundColor: NSColor.labelColor,
                     .paragraphStyle: Self.paragraphStyle(for: text)
                 ]
             )
@@ -154,11 +165,13 @@ public struct RTLDiffTextView: NSViewRepresentable {
     }
 
     static func writingDirection(for text: String) -> NSWritingDirection {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty && !PersianNormalizer.containsPersian(trimmed) {
-            return .leftToRight
+        // Mostly English text with a few Persian words (such as a system prompt) still reads left to right.
+        var latin = 0
+        var persian = 0
+        for scalar in text.unicodeScalars where scalar.properties.isAlphabetic {
+            if scalar.isASCII { latin += 1 } else { persian += 1 }
         }
-        return .rightToLeft
+        return latin > persian * 3 ? .leftToRight : .rightToLeft
     }
 
     static func paragraphStyle(for text: String) -> NSParagraphStyle {
@@ -166,8 +179,8 @@ public struct RTLDiffTextView: NSViewRepresentable {
         let style = NSMutableParagraphStyle()
         style.baseWritingDirection = direction
         style.alignment = direction == .rightToLeft ? .right : .left
-        style.lineHeightMultiple = 1.65
-        style.paragraphSpacing = 8
+        style.lineHeightMultiple = 1.35
+        style.paragraphSpacing = 6
         return style
     }
 
@@ -292,10 +305,14 @@ final class ViraDiffLayoutManager: NSLayoutManager {
     ) {
         guard rectCount > 0, color.alphaComponent > 0 else { return }
         color.setFill()
+        // Extra line height sits above the glyphs, so keep only the part the text occupies.
+        let font = textStorage?.attribute(.font, at: charRange.location, effectiveRange: nil) as? NSFont
+        let textHeight = font.map { ceil($0.ascender - $0.descender) } ?? .greatestFiniteMagnitude
         for index in 0..<rectCount {
-            let rawRect = rectArray[index]
-            let dy: CGFloat = rawRect.height > 4 ? 1.5 : 0
-            let pillRect = rawRect.insetBy(dx: -1.0, dy: dy)
+            var pillRect = rectArray[index].insetBy(dx: -1, dy: 0)
+            let height = min(pillRect.height, textHeight)
+            pillRect.origin.y = pillRect.maxY - height
+            pillRect.size.height = height
             let path = NSBezierPath(roundedRect: pillRect, xRadius: 4.0, yRadius: 4.0)
             path.fill()
         }
@@ -312,6 +329,16 @@ final class ViraNSTextView: NSTextView {
     }
     var onCommitShortcut: (() -> Void)?
     private var isSyncingDocumentSize = false
+
+    func contentHeight(forWidth width: CGFloat) -> CGFloat {
+        guard let layoutManager, let textContainer else { return 0 }
+        let containerWidth = max(width - textContainerInset.width * 2, 40)
+        if abs(textContainer.containerSize.width - containerWidth) > 0.5 {
+            textContainer.containerSize = NSSize(width: containerWidth, height: .greatestFiniteMagnitude)
+        }
+        layoutManager.ensureLayout(for: textContainer)
+        return ceil(layoutManager.usedRect(for: textContainer).height + textContainerInset.height * 2)
+    }
 
     func syncDocumentSize(in scrollView: NSScrollView, flashIfOverflowing: Bool) {
         guard !isSyncingDocumentSize else { return }

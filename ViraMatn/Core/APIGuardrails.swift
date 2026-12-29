@@ -275,8 +275,6 @@ public final class CircuitBreaker: @unchecked Sendable {
 
     private let lock = NSLock()
     private var states: [String: EndpointState] = [:]
-    private var fullChainFailureTimestamps: [Date] = []
-    private var autoPausedUntil: Date = .distantPast
 
     public init() {}
 
@@ -301,10 +299,8 @@ public final class CircuitBreaker: @unchecked Sendable {
     }
 
     public func recordSuccess(for config: LLMConfiguration) {
-        lock.withLock {
+        _ = lock.withLock {
             states.removeValue(forKey: Self.key(for: config))
-            fullChainFailureTimestamps.removeAll()
-            autoPausedUntil = .distantPast
         }
     }
 
@@ -319,37 +315,6 @@ public final class CircuitBreaker: @unchecked Sendable {
             states[k] = state
         }
     }
-
-    public func recordFullChainFailure(now: Date = Date()) {
-        lock.withLock {
-            let cutoff = now.addingTimeInterval(-120)
-            fullChainFailureTimestamps.removeAll { $0 < cutoff }
-            fullChainFailureTimestamps.append(now)
-            if fullChainFailureTimestamps.count >= 5 {
-                autoPausedUntil = now.addingTimeInterval(120)
-            }
-        }
-    }
-
-    public func isGlobalAutoPaused(now: Date = Date()) -> Bool {
-        lock.withLock {
-            now < autoPausedUntil
-        }
-    }
-
-    public func globalPauseRemainingSeconds(now: Date = Date()) -> Int {
-        lock.withLock {
-            guard now < autoPausedUntil else { return 0 }
-            return max(1, Int(ceil(autoPausedUntil.timeIntervalSince(now))))
-        }
-    }
-
-    public func resetGlobalAutoPause() {
-        lock.withLock {
-            fullChainFailureTimestamps.removeAll()
-            autoPausedUntil = .distantPast
-        }
-    }
 }
 
 // MARK: - Request Guard
@@ -358,22 +323,17 @@ public enum GuardDecision: Sendable, Equatable {
     case allowed
     case blockedInputTooLong(actual: Int, limit: Int)
     case blockedRateLimit(retryAfterSeconds: Int)
-    case blockedLoopDetected
     case softBudgetReached(used: Int, budget: Int)
 }
 
 @MainActor
 public final class RequestGuard {
     private var requestTimestamps: [Date] = []
-    private var autoSignatureHistory: [(signature: String, date: Date)] = []
-    private var lastAutoRequestAt: Date = .distantPast
 
     public init() {}
 
     public func evaluate(
         inputText: String,
-        signature: String,
-        isAutomatic: Bool,
         maxInputCharacters: Int,
         maxRequestsPerMinute: Int,
         dailyCloudTokensUsed: Int,
@@ -387,21 +347,7 @@ public final class RequestGuard {
             return .blockedInputTooLong(actual: inputText.count, limit: maxInputCharacters)
         }
 
-        // 2. Identical automatic trigger loop protection (>2 identical auto calls in 15s, or <1.5s apart)
-        if isAutomatic {
-            let minGap: TimeInterval = 1.5
-            if now.timeIntervalSince(lastAutoRequestAt) < minGap {
-                return .blockedLoopDetected
-            }
-            let recentWindow = now.addingTimeInterval(-15)
-            autoSignatureHistory.removeAll { $0.date < recentWindow }
-            let identicalCount = autoSignatureHistory.filter { $0.signature == signature }.count
-            if identicalCount >= 2 {
-                return .blockedLoopDetected
-            }
-        }
-
-        // 3. Sliding-window per-minute rate cap
+        // 2. Sliding-window per-minute rate cap
         if maxRequestsPerMinute > 0 {
             let oneMinuteAgo = now.addingTimeInterval(-60)
             requestTimestamps.removeAll { $0 <= oneMinuteAgo }
@@ -411,7 +357,7 @@ public final class RequestGuard {
             }
         }
 
-        // 4. Soft daily cloud token budget (unless bypassing or falling back locally)
+        // 3. Soft daily cloud token budget (unless bypassing or falling back locally)
         if !bypassBudget && !hasLocalFallback && dailyTokenBudget > 0 && dailyCloudTokensUsed >= dailyTokenBudget {
             return .softBudgetReached(used: dailyCloudTokensUsed, budget: dailyTokenBudget)
         }
@@ -419,12 +365,8 @@ public final class RequestGuard {
         return .allowed
     }
 
-    public func recordDispatched(signature: String, isAutomatic: Bool, now: Date = Date()) {
+    public func recordDispatched(now: Date = Date()) {
         requestTimestamps.append(now)
-        if isAutomatic {
-            lastAutoRequestAt = now
-            autoSignatureHistory.append((signature: signature, date: now))
-        }
     }
 }
 

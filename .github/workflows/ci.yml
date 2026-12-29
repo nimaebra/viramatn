@@ -24,8 +24,14 @@ jobs:
       - name: Verify version parity across targets
         run: node scripts/bump-version.mjs --check
 
-      - name: Run TypeScript core & golden parity tests
-        run: node --test packages/core/test/*.test.ts
+      - name: Run TypeScript core, golden parity & extension tests
+        run: node --test packages/core/test/*.test.ts extension/test/*.test.ts
+
+      # The project itself has no npm dependencies; these are only needed for the check.
+      - name: Type-check core and extension
+        run: |
+          npm install --no-save --no-package-lock typescript@5.9.3 @types/chrome@0.3.10 @types/node@26.6.12
+          npx tsc -p extension
 
       - name: Build & syntax-check Chrome extension
         run: node scripts/build-extension.mjs

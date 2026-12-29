@@ -1,11 +1,12 @@
-import { SHARED_PROVIDERS } from './generated/shared-data.ts';
 import {
+  getProviderMeta,
   recommendedTemperature,
   type LLMConfiguration,
   type LLMProviderKind,
   type RefinementRequest,
   type TokenUsage
 } from './models.ts';
+import { estimateTokens } from './guardrails.ts';
 import { buildSystemPrompt, buildUserPrompt } from './presets.ts';
 
 const PREAMBLE_REGEX =
@@ -163,9 +164,35 @@ export function isRunawayStream(accumulatedText: string, inputCharCount: number)
   return suffix === unit.repeat(repeatThreshold);
 }
 
-export function getProviderMeta(provider: LLMProviderKind) {
-  return SHARED_PROVIDERS.find((p) => p.id === provider) ?? SHARED_PROVIDERS[0];
+export type LLMErrorCode =
+  | 'missingKey'
+  | 'invalidBaseURL'
+  | 'unauthorized'
+  | 'rateLimited'
+  | 'modelNotFound'
+  | 'ollamaNotRunning'
+  | 'network'
+  | 'server'
+  | 'empty'
+  | 'incomplete'
+  | 'runaway'
+  | 'cancelled'
+  | 'inputTooLong'
+  | 'rateLimitGuard';
+
+/** An AI request failure. `code` lets the UI show a localized message; `message` is the English detail. */
+export class LLMRequestError extends Error {
+  readonly code: LLMErrorCode;
+
+  constructor(code: LLMErrorCode, message: string) {
+    super(message);
+    this.name = 'LLMRequestError';
+    this.code = code;
+  }
 }
+
+const incomplete = () =>
+  new LLMRequestError('incomplete', 'The answer was cut off before it finished.');
 
 function chatCompletionsURL(baseURL: string): string | null {
   const trimmed = baseURL.trim().replace(/\/+$/, '');
@@ -211,21 +238,23 @@ function extractAPIErrorMessage(body: string): string {
   return body.slice(0, 240).trim();
 }
 
-function mapHTTPError(status: number, body: string, model: string): Error {
-  const msg = extractAPIErrorMessage(body);
+function mapHTTPError(status: number, msg: string, model: string): LLMRequestError {
   if (status === 401 || status === 403) {
-    return new Error('API key is invalid or unauthorized (401/403).');
+    return new LLMRequestError('unauthorized', 'API key is invalid or unauthorized (401/403).');
   }
   if (status === 404) {
     if (msg.toLowerCase().includes('model') || model.length > 0) {
-      return new Error(`Model '${model}' was not found or is unavailable.`);
+      return new LLMRequestError('modelNotFound', `Model '${model}' was not found or is unavailable.`);
     }
-    return new Error(msg || `HTTP ${status}`);
+    return new LLMRequestError('server', msg || `HTTP ${status}`);
   }
   if (status === 429) {
-    return new Error('Rate limit reached (HTTP 429). Please wait a moment and try again.');
+    return new LLMRequestError(
+      'rateLimited',
+      'Rate limit reached (HTTP 429). Please wait a moment and try again.'
+    );
   }
-  return new Error(msg ? `Server error (${status}): ${msg}` : `Server error (${status})`);
+  return new LLMRequestError('server', msg ? `Server error (${status}): ${msg}` : `Server error (${status})`);
 }
 
 function buildHeaders(
@@ -250,6 +279,206 @@ function buildHeaders(
   return headers;
 }
 
+/** Changes made to a request after a provider rejected one of its optional parameters. */
+export type RequestAdaptation =
+  | 'completionTokensKey'
+  | 'dropTemperature'
+  | 'dropStreamOptions'
+  | 'dropReasoning';
+
+const REASONING_KEYS = ['reasoning_effort', 'include_reasoning', 'thinking'] as const;
+
+/** Extra output tokens for hidden reasoning, which counts against the provider's limit. */
+const REASONING_HEADROOM_TOKENS = 1024;
+
+export function buildChatBody(options: {
+  config: LLMConfiguration;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature: number;
+  stream: boolean;
+  adaptations: ReadonlySet<RequestAdaptation>;
+}): Record<string, unknown> {
+  const { config, adaptations } = options;
+  const meta = getProviderMeta(config.provider);
+  const model = config.model || meta.defaultModel;
+  const params = Object.hasOwn(meta.modelParams, model) ? meta.modelParams[model] : {};
+
+  const body: Record<string, unknown> = {
+    model,
+    messages: [
+      { role: 'system', content: options.systemPrompt },
+      { role: 'user', content: options.userPrompt }
+    ],
+    stream: options.stream
+  };
+  if (!adaptations.has('dropTemperature')) {
+    body.temperature = options.temperature;
+  }
+  if (!adaptations.has('dropReasoning')) {
+    if (params.reasoningEffort) body.reasoning_effort = params.reasoningEffort;
+    if (params.includeReasoning !== undefined) body.include_reasoning = params.includeReasoning;
+    if (params.thinking) body.thinking = { type: params.thinking };
+  }
+  if (config.maxOutputTokens != null) {
+    const reasons = body.reasoning_effort !== 'none' && params.thinking !== 'disabled';
+    const key = adaptations.has('completionTokensKey') ? 'max_completion_tokens' : 'max_tokens';
+    body[key] = config.maxOutputTokens + (reasons ? REASONING_HEADROOM_TOKENS : 0);
+  }
+  if (
+    options.stream &&
+    !adaptations.has('dropStreamOptions') &&
+    config.provider !== 'ollama' &&
+    config.provider !== 'custom'
+  ) {
+    body.stream_options = { include_usage: true };
+  }
+  return body;
+}
+
+/** Picks the parameter to change after an HTTP 400/422, or null when nothing optional is left. */
+export function nextAdaptation(
+  body: Record<string, unknown>,
+  errorMessage: string
+): RequestAdaptation | null {
+  const msg = errorMessage.toLowerCase();
+  if ('max_tokens' in body && msg.includes('max_tokens')) return 'completionTokensKey';
+  if ('temperature' in body && msg.includes('temperature')) return 'dropTemperature';
+  if ('stream_options' in body && msg.includes('stream_options')) return 'dropStreamOptions';
+  if (REASONING_KEYS.some((key) => key in body)) return 'dropReasoning';
+  return null;
+}
+
+/** Remembers what each endpoint rejected, so only the first request pays for the retry. */
+const learnedAdaptations = new Map<string, Set<RequestAdaptation>>();
+
+async function postChat(options: {
+  config: LLMConfiguration;
+  apiKey: string | undefined;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature: number;
+  stream: boolean;
+  signal?: AbortSignal;
+}): Promise<Response> {
+  const { config, signal } = options;
+  const meta = getProviderMeta(config.provider);
+  const apiKey = options.apiKey?.trim() ?? '';
+  if (meta.requiresAPIKey && apiKey.length === 0) {
+    throw new LLMRequestError('missingKey', `API key for ${meta.displayNameEn} is not configured.`);
+  }
+  const endpoint = chatCompletionsURL(config.baseURL || meta.defaultBaseURL);
+  if (!endpoint) {
+    throw new LLMRequestError('invalidBaseURL', 'The configured Base URL is invalid.');
+  }
+
+  const memoryKey = `${endpoint}|${config.model}`;
+  const adaptations = new Set(learnedAdaptations.get(memoryKey));
+
+  while (true) {
+    const body = buildChatBody({ ...options, adaptations });
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: buildHeaders(config.provider, apiKey, options.stream),
+        body: JSON.stringify(body),
+        signal
+      });
+    } catch (err) {
+      if (signal?.aborted) {
+        throw new LLMRequestError('cancelled', 'Request cancelled.');
+      }
+      if (config.provider === 'ollama') {
+        throw new LLMRequestError('ollamaNotRunning', 'Local Ollama is not running or unreachable.');
+      }
+      throw new LLMRequestError('network', err instanceof Error ? err.message : 'Network error');
+    }
+
+    if (response.ok) {
+      if (adaptations.size > 0) learnedAdaptations.set(memoryKey, adaptations);
+      return response;
+    }
+
+    const message = extractAPIErrorMessage(await response.text().catch(() => ''));
+    const adaptation =
+      response.status === 400 || response.status === 422 ? nextAdaptation(body, message) : null;
+    if (!adaptation) {
+      throw mapHTTPError(response.status, message, config.model);
+    }
+    adaptations.add(adaptation);
+  }
+}
+
+interface ChatChunk {
+  choices?: Array<{
+    delta?: { content?: string | null };
+    message?: { content?: string | null };
+    finish_reason?: string | null;
+  }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null;
+  error?: { message?: string } | string;
+}
+
+/** Reads a chat completion stream line by line and decides whether the answer is complete. */
+export class ChatStreamReader {
+  text = '';
+  usage: TokenUsage | null = null;
+  isDone = false;
+  private finishReason: string | null = null;
+  private sawFullMessage = false;
+
+  /** Returns the text this line added, if any. Throws when the provider reports an error. */
+  push(rawLine: string): string {
+    const line = rawLine.trim();
+    const payload = line.startsWith('data:') ? line.slice(5).trim() : line;
+    if (!payload || this.isDone) return '';
+    if (payload === '[DONE]') {
+      this.isDone = true;
+      return '';
+    }
+
+    let chunk: ChatChunk;
+    try {
+      chunk = JSON.parse(payload) as ChatChunk;
+    } catch {
+      return '';
+    }
+    if (chunk === null || typeof chunk !== 'object') return '';
+
+    if (chunk.error) {
+      const detail = typeof chunk.error === 'string' ? chunk.error : chunk.error.message;
+      throw new LLMRequestError('server', detail || 'The provider reported an error.');
+    }
+    if (chunk.usage) {
+      const promptTokens = Math.max(0, chunk.usage.prompt_tokens ?? 0);
+      const completionTokens = Math.max(0, chunk.usage.completion_tokens ?? 0);
+      this.usage = {
+        promptTokens,
+        completionTokens,
+        totalTokens: Math.max(0, chunk.usage.total_tokens ?? promptTokens + completionTokens),
+        isEstimated: false
+      };
+    }
+
+    const choice = chunk.choices?.[0];
+    if (choice?.finish_reason) this.finishReason = choice.finish_reason;
+    if (choice?.message?.content) this.sawFullMessage = true;
+    const content = choice?.delta?.content ?? choice?.message?.content ?? '';
+    this.text += content;
+    return content;
+  }
+
+  /** Throws unless the provider said the answer ended normally. */
+  assertComplete(): void {
+    if (this.finishReason && this.finishReason !== 'stop') throw incomplete();
+    if (!this.text) {
+      throw new LLMRequestError('empty', 'The model returned an empty response.');
+    }
+    if (!this.finishReason && !this.isDone && !this.sawFullMessage) throw incomplete();
+  }
+}
+
 export interface StreamRefinementParams {
   request: RefinementRequest;
   config: LLMConfiguration;
@@ -259,216 +488,122 @@ export interface StreamRefinementParams {
   onUsage?: (usage: TokenUsage) => void;
 }
 
+/** Resolves with the finished answer only; partial, cut-off or failed answers always reject. */
 export async function streamRefinement(params: StreamRefinementParams): Promise<string> {
   const { request, config, apiKey, signal, onDelta, onUsage } = params;
-  const meta = getProviderMeta(config.provider);
-  const trimmedKey = apiKey?.trim() ?? '';
-
-  if (meta.requiresAPIKey && trimmedKey.length === 0) {
-    throw new Error(`API key for ${meta.displayNameEn} is not configured.`);
-  }
-
-  const endpoint = chatCompletionsURL(config.baseURL || meta.defaultBaseURL);
-  if (!endpoint) {
-    throw new Error('The configured Base URL is invalid.');
-  }
-
   const systemPrompt = buildSystemPrompt(request);
   const userPrompt = buildUserPrompt(request);
-  const includeUsage =
-    config.provider === 'gemini' ||
-    config.provider === 'groq' ||
-    config.provider === 'openRouter' ||
-    config.provider === 'deepSeek';
-
-  const body: Record<string, unknown> = {
-    model: config.model || meta.defaultModel,
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt }
-    ],
+  const response = await postChat({
+    config,
+    apiKey,
+    systemPrompt,
+    userPrompt,
     temperature: recommendedTemperature(request),
-    stream: true
-  };
-  if (config.maxOutputTokens != null) {
-    body.max_tokens = config.maxOutputTokens;
-  }
-  if (includeUsage) {
-    body.stream_options = { include_usage: true };
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: buildHeaders(config.provider, trimmedKey, true),
-      body: JSON.stringify(body),
-      signal
-    });
-  } catch (err) {
-    if (signal?.aborted) {
-      throw new Error('Request cancelled.');
-    }
-    if (config.provider === 'ollama') {
-      throw new Error('Local Ollama is not running or unreachable.');
-    }
-    throw new Error(err instanceof Error ? err.message : 'Network error');
-  }
-
-  if (!response.ok) {
-    const errBody = await response.text().catch(() => '');
-    throw mapHTTPError(response.status, errBody, config.model);
-  }
+    stream: true,
+    signal
+  });
 
   if (!response.body) {
-    throw new Error('The model returned an empty response.');
+    throw new LLMRequestError('empty', 'The model returned an empty response.');
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
+  const stream = new ChatStreamReader();
   let buffer = '';
-  let accumulated = '';
-  let emittedAny = false;
-  let reportedUsage: TokenUsage | null = null;
 
-  while (true) {
-    if (signal?.aborted) {
-      await reader.cancel().catch(() => {});
-      throw new Error('Request cancelled.');
+  const consume = (line: string) => {
+    const delta = stream.push(line);
+    if (!delta) return;
+    if (isRunawayStream(stream.text, request.text.length)) {
+      throw new LLMRequestError(
+        'runaway',
+        'Model output appeared stuck in a loop and was stopped safely.'
+      );
     }
+    onDelta(delta);
+  };
 
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? '';
-
-    for (const rawLine of lines) {
-      const trimmed = rawLine.trim();
-      if (!trimmed) continue;
-      if (trimmed === 'data: [DONE]' || trimmed === '[DONE]') {
-        buffer = '';
+  try {
+    while (!stream.isDone) {
+      const { done, value } = await reader.read();
+      if (signal?.aborted) {
+        throw new LLMRequestError('cancelled', 'Request cancelled.');
+      }
+      if (done) {
+        consume(buffer + decoder.decode());
         break;
       }
-
-      const payload = trimmed.startsWith('data:') ? trimmed.slice(5).trim() : trimmed;
-      if (!payload || payload === '[DONE]') continue;
-
-      let parsed: {
-        choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
-        usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
-      };
-      try {
-        parsed = JSON.parse(payload);
-      } catch {
-        continue;
-      }
-
-      if (parsed.usage) {
-        const promptTokens = Math.max(0, parsed.usage.prompt_tokens ?? 0);
-        const completionTokens = Math.max(0, parsed.usage.completion_tokens ?? 0);
-        reportedUsage = {
-          promptTokens,
-          completionTokens,
-          totalTokens: Math.max(0, parsed.usage.total_tokens ?? promptTokens + completionTokens),
-          isEstimated: false
-        };
-      }
-
-      const content =
-        parsed.choices?.[0]?.delta?.content ?? parsed.choices?.[0]?.message?.content ?? '';
-      if (content) {
-        emittedAny = true;
-        accumulated += content;
-        if (isRunawayStream(accumulated, request.text.length)) {
-          await reader.cancel().catch(() => {});
-          throw new Error('Model output appeared stuck in a loop and was stopped safely.');
-        }
-        onDelta(content);
-      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
+      lines.forEach(consume);
     }
+    stream.assertComplete();
+  } catch (err) {
+    if (signal?.aborted) {
+      throw new LLMRequestError('cancelled', 'Request cancelled.');
+    }
+    if (err instanceof LLMRequestError) throw err;
+    throw new LLMRequestError('network', err instanceof Error ? err.message : 'Network error');
+  } finally {
+    void reader.cancel().catch(() => {});
+    // The provider bills for stopped and failed answers too, so usage is always reported.
+    onUsage?.(
+      stream.usage ?? {
+        promptTokens: estimateTokens(systemPrompt + userPrompt),
+        completionTokens: estimateTokens(stream.text),
+        totalTokens: estimateTokens(systemPrompt + userPrompt) + estimateTokens(stream.text),
+        isEstimated: true
+      }
+    );
   }
 
-  if (!emittedAny) {
-    throw new Error('The model returned an empty response.');
-  }
-
-  if (reportedUsage && onUsage) {
-    onUsage(reportedUsage);
-  }
-
-  return cleanLLMOutput(accumulated);
+  return cleanLLMOutput(stream.text);
 }
 
 export async function testConnection(
   config: LLMConfiguration,
   apiKey?: string
 ): Promise<string> {
-  const meta = getProviderMeta(config.provider);
   if (config.provider === 'ollama') {
-    const models = await fetchOllamaModels(config.baseURL || meta.defaultBaseURL);
+    const models = await fetchOllamaModels(
+      config.baseURL || getProviderMeta('ollama').defaultBaseURL
+    );
     if (models.length === 0) {
       return 'Ollama is running (no models installed yet)';
     }
     return `Ollama connected (${models.length} models)`;
   }
 
-  const trimmedKey = apiKey?.trim() ?? '';
-  if (meta.requiresAPIKey && trimmedKey.length === 0) {
-    throw new Error(`API key for ${meta.displayNameEn} is not configured.`);
-  }
-
-  const endpoint = chatCompletionsURL(config.baseURL || meta.defaultBaseURL);
-  if (!endpoint) {
-    throw new Error('The configured Base URL is invalid.');
-  }
-
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: buildHeaders(config.provider, trimmedKey, false),
-    body: JSON.stringify({
-      model: config.model || meta.defaultModel,
-      messages: [
-        { role: 'system', content: 'Reply with OK.' },
-        { role: 'user', content: 'OK' }
-      ],
-      temperature: 0,
-      stream: false,
-      max_tokens: 16
-    })
+  const response = await postChat({
+    config: { ...config, maxOutputTokens: 16 },
+    apiKey,
+    systemPrompt: 'Reply with OK.',
+    userPrompt: 'OK',
+    temperature: 0,
+    stream: false
   });
-
-  if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw mapHTTPError(response.status, body, config.model);
-  }
-
-  const data = (await response.json().catch(() => null)) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  } | null;
-  const reply = data?.choices?.[0]?.message?.content?.trim() ?? 'OK';
-  return reply || 'OK';
+  const data = (await response.json().catch(() => null)) as ChatChunk | null;
+  return data?.choices?.[0]?.message?.content?.trim() || 'OK';
 }
 
 export async function fetchOllamaModels(baseURL: string): Promise<string[]> {
   const tagsURL = ollamaTagsURL(baseURL);
   if (!tagsURL) {
-    throw new Error('The configured Base URL is invalid.');
+    throw new LLMRequestError('invalidBaseURL', 'The configured Base URL is invalid.');
   }
 
   let response: Response;
   try {
     response = await fetch(tagsURL, { method: 'GET' });
   } catch {
-    throw new Error('Local Ollama is not running or unreachable.');
+    throw new LLMRequestError('ollamaNotRunning', 'Local Ollama is not running or unreachable.');
   }
 
   if (!response.ok) {
     const body = await response.text().catch(() => '');
-    throw mapHTTPError(response.status, body, '');
+    throw mapHTTPError(response.status, extractAPIErrorMessage(body), '');
   }
 
   const data = (await response.json()) as { models?: Array<{ name: string }> };

@@ -138,7 +138,7 @@ struct APIGuardrailsTests {
         #expect(cache.get(for: k1, now: t0.addingTimeInterval(120)) == nil)
     }
 
-    @Test("RequestGuard enforces input cap, loop detection, rate limit, and soft budget")
+    @Test("RequestGuard enforces input cap, rate limit, and soft budget")
     @MainActor
     func requestGuardRules() {
         let guardObj = RequestGuard()
@@ -146,8 +146,6 @@ struct APIGuardrailsTests {
 
         let tooLong = guardObj.evaluate(
             inputText: String(repeating: "ا", count: 500),
-            signature: "s1",
-            isAutomatic: true,
             maxInputCharacters: 100,
             maxRequestsPerMinute: 10,
             dailyCloudTokensUsed: 0,
@@ -158,43 +156,9 @@ struct APIGuardrailsTests {
         )
         #expect(tooLong == .blockedInputTooLong(actual: 500, limit: 100))
 
-        // Record two automatic requests with same signature -> 3rd within 15s blocked as loop
-        guardObj.recordDispatched(signature: "same", isAutomatic: true, now: t0)
-        guardObj.recordDispatched(signature: "same", isAutomatic: true, now: t0.addingTimeInterval(2))
-        let loopBlocked = guardObj.evaluate(
-            inputText: "سلام",
-            signature: "same",
-            isAutomatic: true,
-            maxInputCharacters: 4000,
-            maxRequestsPerMinute: 12,
-            dailyCloudTokensUsed: 0,
-            dailyTokenBudget: 1000,
-            bypassBudget: false,
-            hasLocalFallback: false,
-            now: t0.addingTimeInterval(4)
-        )
-        #expect(loopBlocked == .blockedLoopDetected)
-
-        // Manual regenerate with same signature is allowed
-        let manualAllowed = guardObj.evaluate(
-            inputText: "سلام",
-            signature: "same",
-            isAutomatic: false,
-            maxInputCharacters: 4000,
-            maxRequestsPerMinute: 12,
-            dailyCloudTokensUsed: 0,
-            dailyTokenBudget: 1000,
-            bypassBudget: false,
-            hasLocalFallback: false,
-            now: t0.addingTimeInterval(4)
-        )
-        #expect(manualAllowed == .allowed)
-
         // Soft budget reached
         let budgetHit = guardObj.evaluate(
             inputText: "سلام",
-            signature: "other",
-            isAutomatic: false,
             maxInputCharacters: 4000,
             maxRequestsPerMinute: 12,
             dailyCloudTokensUsed: 1500,
@@ -207,12 +171,10 @@ struct APIGuardrailsTests {
 
         // Rate limit window
         let rlGuard = RequestGuard()
-        rlGuard.recordDispatched(signature: "a", isAutomatic: false, now: t0)
-        rlGuard.recordDispatched(signature: "b", isAutomatic: false, now: t0.addingTimeInterval(1))
+        rlGuard.recordDispatched(now: t0)
+        rlGuard.recordDispatched(now: t0.addingTimeInterval(1))
         let rateBlocked = rlGuard.evaluate(
             inputText: "سلام",
-            signature: "c",
-            isAutomatic: false,
             maxInputCharacters: 4000,
             maxRequestsPerMinute: 2,
             dailyCloudTokensUsed: 0,

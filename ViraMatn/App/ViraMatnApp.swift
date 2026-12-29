@@ -21,7 +21,15 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
     private var editKeyMonitor: Any?
-    private var replaceTarget: ReplaceTarget = .none
+    private var replaceTarget: ReplaceTarget = .none {
+        didSet {
+            if case .none = replaceTarget {
+                viewModel.hasReplaceTarget = false
+            } else {
+                viewModel.hasReplaceTarget = true
+            }
+        }
+    }
     private var isReplacingInPlace = false
     private var capturingDraft = false
 
@@ -106,7 +114,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         viewModel.refreshAccessibilityStatus()
         viewModel.startSession(capturedText: nil)
         NSApp.activate(ignoringOtherApps: true)
-        panelController?.showCentered(presentation: .focused)
+        panelController?.showCentered()
     }
 
     // MARK: - Setup
@@ -122,13 +130,19 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
             let target = self.replaceTarget
             self.panelController?.hide(notifyObserver: false, animated: false)
             self.textMonitor?.pauseBriefly(milliseconds: 1200)
+            let outcome: PasteboardCaptureService.ReplaceOutcome
             switch target {
             case .wholeField(let element, let app):
-                await self.pasteboardService.replaceWholeField(element: element, in: app, with: text)
+                outcome = await self.pasteboardService.replaceWholeField(element: element, in: app, with: text)
             case .selection(let element, let app):
-                await self.pasteboardService.replaceSelection(element: element, in: app, with: text)
+                outcome = await self.pasteboardService.replaceSelection(element: element, in: app, with: text)
             case .none:
                 self.pasteboardService.copyToClipboard(text)
+                outcome = .copied
+            }
+            if outcome == .copied {
+                self.viewModel.notice = L10n.copiedInsteadNotice(self.settings.appLanguage)
+                self.panelController?.reopen()
             }
             self.textMonitor?.pauseBriefly(milliseconds: 600)
         }
@@ -173,9 +187,6 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
             self?.applyDockVisibility(showInDock)
         }
 
-        viewModel.onViewModeChanged = { [weak self] in
-            self?.panelController?.updateSizeForCurrentMode(animated: true)
-        }
     }
 
     private func applyDockVisibility(_ showInDock: Bool) {
@@ -337,6 +348,10 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
                     NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
                     return nil
                 case 8: // C
+                    // With nothing selected in the card, ⌘C copies the whole result instead.
+                    if keyWindow is NSPanel, (keyWindow.firstResponder as? NSTextView)?.selectedRange().length == 0 {
+                        return event
+                    }
                     NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
                     return nil
                 case 7: // X
@@ -365,34 +380,52 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
             self?.textMonitor?.suppressCurrentSelection()
         }
 
-        badgeController?.onActivate = { [weak self] badgeAnchor, presentation in
-            guard let self, let ctx = self.textMonitor?.latestTypingContext else { return }
+        badgeController?.onActivate = { [weak self] badgeAnchor in
+            guard let self else { return }
             self.badgeController?.hide()
-            let anchor = PopoverPlacement.effectiveAnchor(badgeRect: badgeAnchor, textBoxRect: ctx.anchorRect)
-            Task { await self.openDraft(ctx, anchor: anchor, presentation: presentation) }
+            if let selection = self.textMonitor?.latestSelectionContext {
+                self.openSelection(selection, allowAI: true, presentation: .focused)
+            } else if let field = self.textMonitor?.latestTypingContext {
+                // A tall field leaves no room around it, so the card opens next to the button.
+                let anchor = field.anchorRect.height > 240 ? badgeAnchor : field.anchorRect
+                Task { await self.openDraft(field, anchor: anchor) }
+            }
         }
 
         textMonitor?.onPersianTypingFieldUpdated = { [weak self] context in
-            guard let self else { return }
-            guard let context, !(self.panelController?.isVisible ?? false) else {
-                self.badgeController?.hide()
-                return
-            }
-            let result = self.normalizer.normalize(context.text, options: self.settings.normalizerOptions)
-            self.badgeController?.show(
-                anchoredTo: context.anchorRect,
-                fixCount: result.stats.totalFixes,
-                language: self.settings.appLanguage
-            )
+            self?.updateBadge(for: context, placement: .field)
         }
 
-        textMonitor?.onPersianSelectionDetected = { [weak self] context in
-            guard let self, !(self.panelController?.isVisible ?? false) else { return }
-            self.badgeController?.hide()
-            self.replaceTarget = .selection(context.focusedElement, context.sourceApp)
-            self.viewModel.startSession(capturedText: AccessibilityText.editorText(for: context))
-            self.panelController?.show(near: context.anchorRect, presentation: .passive)
+        textMonitor?.onPersianSelectionChanged = { [weak self] context in
+            guard let self else { return }
+            if let context, self.settings.selectionBehavior == .openCard {
+                guard !(self.panelController?.isVisible ?? false) else { return }
+                self.badgeController?.hide()
+                self.openSelection(context, allowAI: false, presentation: .passive)
+            } else {
+                self.updateBadge(for: context, placement: .selection)
+            }
         }
+    }
+
+    private func updateBadge(for context: ActiveTextContext?, placement: FloatingBadgeController.Placement) {
+        guard let context, !(panelController?.isVisible ?? false) else {
+            badgeController?.hide()
+            return
+        }
+        let result = normalizer.normalize(context.text, options: settings.normalizerOptions)
+        badgeController?.show(
+            anchoredTo: context.anchorRect,
+            placement: placement,
+            fixCount: result.stats.totalFixes,
+            language: settings.appLanguage
+        )
+    }
+
+    private func openSelection(_ context: ActiveTextContext, allowAI: Bool, presentation: PanelPresentation) {
+        replaceTarget = .selection(context.focusedElement, context.sourceApp)
+        viewModel.startSession(capturedText: AccessibilityText.editorText(for: context), allowAI: allowAI)
+        panelController?.show(near: context.anchorRect, presentation: presentation)
     }
 
     private func setupStatusItem() {
@@ -527,13 +560,12 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
 
     // MARK: - Actions
 
-    private func openDraft(_ context: ActiveTextContext, anchor: NSRect, presentation: PanelPresentation) async {
+    private func openDraft(_ context: ActiveTextContext, anchor: NSRect) async {
         guard !capturingDraft else { return }
         capturingDraft = true
         defer { capturingDraft = false }
         let text: String
-        if presentation == .focused,
-           TextCapturePolicy.prefersEditorOrder(bundleIdentifier: context.sourceApp.bundleIdentifier) {
+        if TextCapturePolicy.prefersEditorOrder(bundleIdentifier: context.sourceApp.bundleIdentifier) {
             guard let draft = await pasteboardService.captureDraft(context) else { return }
             text = draft
         } else {
@@ -541,7 +573,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         }
         replaceTarget = .wholeField(context.focusedElement, context.sourceApp)
         viewModel.startSession(capturedText: text)
-        panelController?.show(near: anchor, presentation: presentation)
+        panelController?.show(near: anchor)
     }
 
     private func triggerPopoverFromHotkey() async {
@@ -562,7 +594,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
             viewModel.startSession(capturedText: text)
             panelController?.show(near: capture.anchorRect, presentation: .focused)
         } else if let typingCtx = textMonitor?.latestTypingContext {
-            await openDraft(typingCtx, anchor: typingCtx.anchorRect, presentation: .focused)
+            await openDraft(typingCtx, anchor: typingCtx.anchorRect)
         } else {
             replaceTarget = .selection(capture.focusedElement, capture.sourceApp)
             viewModel.startSession(capturedText: nil)
@@ -575,7 +607,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         replaceTarget = .none
         viewModel.refreshAccessibilityStatus()
         viewModel.startSession(capturedText: nil)
-        panelController?.showNearCursor()
+        panelController?.show(near: nil)
     }
 
     @objc private func handleNormalizeClipboard() {
@@ -650,7 +682,7 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         badgeController?.hide()
         replaceTarget = .none
         viewModel.openHistoryItem(item)
-        panelController?.showNearCursor()
+        panelController?.show(near: nil)
     }
 
     @objc private func handleClearHistory() {

@@ -252,6 +252,43 @@ public struct PersianNormalizer: Sendable {
         return try! NSRegularExpression(pattern: combined, options: [])
     }()
 
+    // MARK: - Decimals and Version Numbers
+
+    /// Words after which "3.14" is a label (version 3.14, section 3.14) and not a decimal number.
+    private static let versionWords: Set<String> = [
+        "نسخه", "نسخۀ", "نگارش", "ورژن", "بخش", "فصل", "شکل", "جدول", "بند", "ماده", "ساعت", "پیوست", "تمرین", "مثال", "درس", "شماره", "شمارۀ"
+    ]
+
+    private static let decimalNumberRegex = try! NSRegularExpression(pattern: #"^[0-9]{1,3}\.[0-9]{1,6}$"#)
+    private static let wordBeforeNumberRegex = try! NSRegularExpression(
+        pattern: #"([\p{L}\u0654]+)(?:[ \t\u200C]?ی)?[ \t(]*(?:[0-9۰-۹]{1,3},)*$"#
+    )
+    /// "version 3.14 and 3.15": the second number belongs to the same word.
+    private static let numberListRegex = try! NSRegularExpression(
+        pattern: #"[0-9۰-۹]+\.[0-9۰-۹]+[ \t]*(?:و|یا|تا|،|,|-)[ \t]*$"#
+    )
+
+    private static func isDecimalNumber(_ text: String) -> Bool {
+        decimalNumberRegex.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil
+    }
+
+    private static func isVersionContext(before location: Int, in text: NSString) -> Bool {
+        let start = max(0, location - 80)
+        var before = text.substring(with: NSRange(location: start, length: location - start)) as NSString
+        while let list = numberListRegex.firstMatch(in: before as String, range: NSRange(location: 0, length: before.length)) {
+            before = before.substring(to: list.range.location) as NSString
+        }
+        guard let match = wordBeforeNumberRegex.firstMatch(
+            in: before as String,
+            range: NSRange(location: 0, length: before.length)
+        ) else {
+            // A protected token such as GPT-4 directly before the number.
+            return before.trimmingCharacters(in: .whitespaces).unicodeScalars.last == placeholderEnd
+        }
+        let word = before.substring(with: match.range(at: 1)).replacingOccurrences(of: "\u{0654}", with: "")
+        return versionWords.contains(word) || word.unicodeScalars.contains(where: isLatinLetter)
+    }
+
     static func splitIntoSegments(_ text: String) -> [Segment] {
         let nsText = text as NSString
         let fullRange = NSRange(location: 0, length: nsText.length)
@@ -266,6 +303,10 @@ public struct PersianNormalizer: Sendable {
 
         for match in matches {
             let range = match.range
+            if isDecimalNumber(nsText.substring(with: range)),
+               !isVersionContext(before: range.location, in: nsText) {
+                continue
+            }
             if range.location > cursor {
                 let proseRange = NSRange(location: cursor, length: range.location - cursor)
                 segments.append(.prose(nsText.substring(with: proseRange)))
@@ -585,6 +626,45 @@ public struct PersianNormalizer: Sendable {
             ("بی[ \\t]+نقص", "", "بی‌نقص"),
             ("بی[ \\t]+پاسخ", "", "بی‌پاسخ"),
             ("بی[ \\t]+نیاز", "", "بی‌نیاز"),
+            ("هم[ \\t]+کلاسی", "", "هم‌کلاسی"),
+            ("هم[ \\t]+اتاقی", "", "هم‌اتاقی"),
+            ("هم[ \\t]+تیمی", "", "هم‌تیمی"),
+            ("بی[ \\t]+ادب", "", "بی‌ادب"),
+            ("بی[ \\t]+ادبی", "", "بی‌ادبی"),
+            ("بی[ \\t]+احترامی", "", "بی‌احترامی"),
+            ("بی[ \\t]+توجه", "", "بی‌توجه"),
+            ("بی[ \\t]+توجهی", "", "بی‌توجهی"),
+            ("بی[ \\t]+دقت", "", "بی‌دقت"),
+            ("بی[ \\t]+دقتی", "", "بی‌دقتی"),
+            ("بی[ \\t]+عدالتی", "", "بی‌عدالتی"),
+            ("بی[ \\t]+مسئولیت", "", "بی‌مسئولیت"),
+            ("بی[ \\t]+مسئولیتی", "", "بی‌مسئولیتی"),
+            ("بی[ \\t]+ربط", "", "بی‌ربط"),
+            ("بی[ \\t]+معنی", "", "بی‌معنی"),
+            ("بی[ \\t]+معنا", "", "بی‌معنا"),
+            ("بی[ \\t]+خبر", "", "بی‌خبر"),
+            ("بی[ \\t]+خبری", "", "بی‌خبری"),
+            ("بی[ \\t]+حوصله", "", "بی‌حوصله"),
+            ("بی[ \\t]+حوصلگی", "", "بی‌حوصلگی"),
+            ("بی[ \\t]+گناه", "", "بی‌گناه"),
+            ("بی[ \\t]+گناهی", "", "بی‌گناهی"),
+            ("بی[ \\t]+قرار", "", "بی‌قرار"),
+            ("بی[ \\t]+قراری", "", "بی‌قراری"),
+            ("بی[ \\t]+رحم", "", "بی‌رحم"),
+            ("بی[ \\t]+رحمی", "", "بی‌رحمی"),
+            ("بی[ \\t]+رحمانه", "", "بی‌رحمانه"),
+            ("بی[ \\t]+انصاف", "", "بی‌انصاف"),
+            ("بی[ \\t]+انصافی", "", "بی‌انصافی"),
+            ("بی[ \\t]+اعتماد", "", "بی‌اعتماد"),
+            ("بی[ \\t]+اعتمادی", "", "بی‌اعتمادی"),
+            ("بی[ \\t]+اهمیت", "", "بی‌اهمیت"),
+            ("بی[ \\t]+ارزش", "", "بی‌ارزش"),
+            ("بی[ \\t]+صدا", "", "بی‌صدا"),
+            ("بی[ \\t]+طرف", "", "بی‌طرف"),
+            ("بی[ \\t]+طرفانه", "", "بی‌طرفانه"),
+            ("بی[ \\t]+ثبات", "", "بی‌ثبات"),
+            ("بی[ \\t]+ثباتی", "", "بی‌ثباتی"),
+            ("بی[ \\t]+پایان", "", "بی‌پایان"),
             ("پیش[ \\t]+فرض", "", "پیش‌فرض"),
             ("پیش[ \\t]+نمایش", "", "پیش‌نمایش"),
             ("پیش[ \\t]+نیاز", "", "پیش‌نیاز"),
@@ -657,6 +737,16 @@ public struct PersianNormalizer: Sendable {
         let pattern = "(?<![\(persianLettersClass)\\u200C])(\(hehWordPattern))[ \\t]+(ای)(?![\(persianLettersClass)\\u200C])"
         return try! NSRegularExpression(pattern: pattern, options: [])
     }()
+
+    private static let hehEzafeRegex: NSRegularExpression = {
+        let stem = "[\(persianLettersClass)]+(?:\u{200C}[\(persianLettersClass)]+)*ه"
+        return try! NSRegularExpression(
+            pattern: "(?<![\(persianLettersClass)\\u200C])(\(stem))[ \\t]+ی(?=[ \\t]+[\(persianLettersClass)A-Za-z0-9۰-۹\u{E000}«])"
+        )
+    }()
+
+    /// The final "ه" is pronounced, so "ی" joins without a half-space.
+    private static let pronouncedHehStems: Set<String> = ["گروه", "کوه", "انبوه", "شکوه", "اندوه", "ستوه"]
 
     private static let suffixLeftWordStoplist: Set<String> = [
         "و", "یا", "که", "را", "از", "به", "با", "در", "بر", "تا", "اگر", "اما", "ولی",
@@ -836,7 +926,18 @@ public struct PersianNormalizer: Sendable {
         result = eyRes.text
         fixes += eyRes.count
 
-        // 6. Final ZWNJ boundary cleanup
+        // 6. Ezafe "ی" after a silent "ه" ("خانه ی ما" -> "خانه‌ی ما")
+        let ezafeRes = replaceMatches(regex: hehEzafeRegex, in: result) { nsString, match in
+            let stem = nsString.substring(with: match.range(at: 1))
+            if stem.hasSuffix("اه") || pronouncedHehStems.contains(stem) || suffixLeftWordStoplist.contains(stem) {
+                return nil
+            }
+            return "\(stem)\u{200C}ی"
+        }
+        result = ezafeRes.text
+        fixes += ezafeRes.count
+
+        // 7. Final ZWNJ boundary cleanup
         let cleanupFinal = replaceWithCount(regex: zwnjBadBoundaryRegex, in: result, template: "")
         result = cleanupFinal.text
         fixes += cleanupFinal.count
@@ -1052,12 +1153,50 @@ public struct PersianNormalizer: Sendable {
         result = beforePunctRes.text
         fixes += beforePunctRes.count
 
+        if allowPersianPunctuation {
+            let parenRes = spaceAroundParentheses(in: result)
+            result = parenRes.text
+            fixes += parenRes.count
+        }
+
         // Ensure a single space around Persian/standard punctuation when appropriate
         let ensured = ensureSingleSpaceAfterPunctuation(in: result, protectedSpans: protectedSpans)
         result = ensured.text
         fixes += ensured.count
 
         return (result, fixes)
+    }
+
+    private static let parenthesesRegex = try! NSRegularExpression(pattern: #"\(([^()\n]+)\)"#)
+
+    /// Optional endings written in parentheses, as in "کتاب(ها)".
+    private static let optionalEndings: Set<String> = ["ها", "های", "هایی", "ان", "ات", "ین", "یان", "گان", "تر", "ترین", "ی", "ای"]
+
+    /// "علی(دوست من)آمد" -> "علی (دوست من) آمد"
+    private static func spaceAroundParentheses(in text: String) -> (text: String, count: Int) {
+        let nsText = text as NSString
+        var out = ""
+        var cursor = 0
+        var count = 0
+        for match in parenthesesRegex.matches(in: text, range: NSRange(location: 0, length: nsText.length)) {
+            let inner = nsText.substring(with: match.range(at: 1))
+            let start = match.range.location
+            let end = start + match.range.length
+            guard inner.unicodeScalars.count > 1, !optionalEndings.contains(inner) else { continue }
+
+            out += nsText.substring(with: NSRange(location: cursor, length: start - cursor))
+            if start > 0, isPersianClassUTF16(nsText.character(at: start - 1)) {
+                out += " "
+                count += 1
+            }
+            out += nsText.substring(with: match.range)
+            if end < nsText.length, isPersianClassUTF16(nsText.character(at: end)) {
+                out += " "
+                count += 1
+            }
+            cursor = end
+        }
+        return (out + nsText.substring(from: cursor), count)
     }
 
     private static func ensureSingleSpaceAfterPunctuation(
@@ -1159,10 +1298,37 @@ public struct PersianNormalizer: Sendable {
 
     // MARK: - Pass 4: Context-Aware Digit Conversion
 
+    private static let numberRegex = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\x{E001}0-9۰-۹٠-٩.,٬٫/:_])([0-9۰-۹٠-٩]{1,3}(?:,[0-9۰-۹٠-٩]{3})*)(?:\.([0-9۰-۹٠-٩]{1,6}))?(?![\p{L}\x{E000}0-9۰-۹٠-٩_]|[.,٬٫/:][0-9۰-۹٠-٩])"#
+    )
+    private static let persianSeparatorRegex = try! NSRegularExpression(
+        pattern: #"(?<=[0-9۰-۹٠-٩])[٬٫](?=[0-9۰-۹٠-٩])"#
+    )
+
+    /// 1,250.75 <-> ۱٬۲۵۰٫۷۵ (the digits themselves change in `convertDigits`).
+    private static func convertNumberSeparators(in text: String, mode: DigitConversionMode) -> (text: String, count: Int) {
+        if mode == .toLatin {
+            return replaceMatches(regex: persianSeparatorRegex, in: text) { nsString, match in
+                nsString.substring(with: match.range) == "٬" ? "," : "."
+            }
+        }
+        return replaceMatches(regex: numberRegex, in: text) { nsString, match in
+            let number = nsString.substring(with: match.range)
+            guard number.contains(",") || number.contains(".") else { return nil }
+            let fraction = match.range(at: 2)
+            if fraction.location != NSNotFound, isVersionContext(before: match.range.location, in: nsString) {
+                return nil
+            }
+            return number.replacingOccurrences(of: ",", with: "٬").replacingOccurrences(of: ".", with: "٫")
+        }
+    }
+
     static func convertDigits(in text: String, mode: DigitConversionMode) -> (String, Int) {
         guard mode != .none else { return (text, 0) }
 
-        var fixes = 0
+        let separated = convertNumberSeparators(in: text, mode: mode)
+        let text = separated.text
+        var fixes = separated.count
         var scalars: [UnicodeScalar] = []
         scalars.reserveCapacity(text.unicodeScalars.count)
 

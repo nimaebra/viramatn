@@ -1,72 +1,141 @@
 {
-  "version": 2,
+  "version": 3,
   "providers": [
     {
       "id": "gemini",
       "displayNameEn": "Google Gemini",
       "displayNameFa": "Google Gemini",
       "defaultBaseURL": "https://generativelanguage.googleapis.com/v1beta/openai",
-      "defaultModel": "gemini-2.5-flash",
+      "defaultModel": "gemini-3.5-flash-lite",
       "recommendedModels": [
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-        "gemini-2.5-pro"
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-2.5-flash-lite"
       ],
       "requiresAPIKey": true,
       "supportsCustomBaseURL": false,
-      "apiKeyHelpURL": "https://aistudio.google.com/apikey"
+      "apiKeyHelpURL": "https://aistudio.google.com/apikey",
+      "modelParams": {
+        "gemini-3.5-flash-lite": {
+          "reasoningEffort": "minimal"
+        },
+        "gemini-3.8-flash": {
+          "reasoningEffort": "low"
+        },
+        "gemini-2.5-flash-lite": {
+          "reasoningEffort": "none"
+        }
+      },
+      "retiredModels": {
+        "gemini-2.5-flash": "gemini-3.5-flash-lite",
+        "gemini-2.5-pro": "gemini-3.8-flash",
+        "gemini-2.0-flash": "gemini-3.5-flash-lite",
+        "gemini-2.0-flash-lite": "gemini-3.5-flash-lite"
+      }
     },
     {
       "id": "groq",
       "displayNameEn": "Groq",
       "displayNameFa": "Groq",
       "defaultBaseURL": "https://api.groq.com/openai/v1",
-      "defaultModel": "llama-3.3-70b-versatile",
+      "defaultModel": "openai/gpt-oss-120b",
       "recommendedModels": [
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant",
-        "meta-llama/llama-4-scout-17b-16e-instruct",
-        "qwen/qwen3-32b"
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b"
       ],
       "requiresAPIKey": true,
       "supportsCustomBaseURL": false,
-      "apiKeyHelpURL": "https://console.groq.com/keys"
+      "apiKeyHelpURL": "https://console.groq.com/keys",
+      "modelParams": {
+        "openai/gpt-oss-120b": {
+          "reasoningEffort": "low",
+          "includeReasoning": false
+        },
+        "openai/gpt-oss-20b": {
+          "reasoningEffort": "low",
+          "includeReasoning": false
+        }
+      },
+      "retiredModels": {
+        "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+        "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+        "meta-llama/llama-4-scout-17b-16e-instruct": "openai/gpt-oss-120b",
+        "qwen/qwen3-32b": "openai/gpt-oss-120b"
+      }
     },
     {
       "id": "openRouter",
       "displayNameEn": "OpenRouter",
       "displayNameFa": "OpenRouter",
       "defaultBaseURL": "https://openrouter.ai/api/v1",
-      "defaultModel": "meta-llama/llama-3.3-70b-instruct:free",
+      "defaultModel": "google/gemma-4-31b-it:free",
       "recommendedModels": [
-        "meta-llama/llama-3.3-70b-instruct:free",
-        "google/gemma-3-27b-it:free",
-        "qwen/qwen3-32b:free",
-        "google/gemini-2.5-flash",
-        "anthropic/claude-sonnet-4"
+        "google/gemma-4-31b-it:free",
+        "z-ai/glm-5.3:free",
+        "google/gemini-3.5-flash-lite",
+        "google/gemini-3.8-flash",
+        "anthropic/claude-haiku-5.5",
+        "anthropic/claude-sonnet-5.6"
       ],
       "requiresAPIKey": true,
       "supportsCustomBaseURL": false,
-      "apiKeyHelpURL": "https://openrouter.ai/keys"
+      "apiKeyHelpURL": "https://openrouter.ai/keys",
+      "modelParams": {
+        "z-ai/glm-5.3:free": {
+          "reasoningEffort": "low"
+        },
+        "google/gemini-3.5-flash-lite": {
+          "reasoningEffort": "minimal"
+        },
+        "google/gemini-3.8-flash": {
+          "reasoningEffort": "low"
+        },
+        "anthropic/claude-haiku-5.5": {
+          "reasoningEffort": "none"
+        },
+        "anthropic/claude-sonnet-5.6": {
+          "reasoningEffort": "low"
+        }
+      },
+      "retiredModels": {
+        "meta-llama/llama-3.3-70b-instruct:free": "google/gemma-4-31b-it:free",
+        "google/gemma-3-27b-it:free": "google/gemma-4-31b-it:free",
+        "qwen/qwen3-32b:free": "google/gemma-4-31b-it:free",
+        "google/gemini-2.5-flash": "google/gemini-3.5-flash-lite",
+        "anthropic/claude-sonnet-4": "anthropic/claude-sonnet-5.6"
+      }
     },
     {
       "id": "deepSeek",
       "displayNameEn": "DeepSeek",
       "displayNameFa": "DeepSeek",
-      "defaultBaseURL": "https://api.deepseek.com/v1",
-      "defaultModel": "deepseek-chat",
+      "defaultBaseURL": "https://api.deepseek.com",
+      "defaultModel": "deepseek-flash",
       "recommendedModels": [
-        "deepseek-chat",
-        "deepseek-reasoner"
+        "deepseek-flash",
+        "deepseek-v4-pro"
       ],
       "requiresAPIKey": true,
       "supportsCustomBaseURL": false,
-      "apiKeyHelpURL": "https://platform.deepseek.com/api_keys"
+      "apiKeyHelpURL": "https://platform.deepseek.com/api_keys",
+      "modelParams": {
+        "deepseek-flash": {
+          "thinking": "disabled"
+        },
+        "deepseek-v4-pro": {
+          "thinking": "disabled"
+        }
+      },
+      "retiredModels": {
+        "deepseek-chat": "deepseek-flash",
+        "deepseek-reasoner": "deepseek-flash",
+        "deepseek-v4-flash": "deepseek-flash"
+      }
     },
     {
       "id": "ollama",
       "displayNameEn": "Ollama (Local / Offline)",
-      "displayNameFa": "\u2066Ollama\u2069 (محلی / آفلاین)",
+      "displayNameFa": "⁦Ollama⁩ (محلی / آفلاین)",
       "defaultBaseURL": "http://localhost:11434/v1",
       "defaultModel": "qwen2.5:7b",
       "recommendedModels": [
@@ -77,22 +146,28 @@
       ],
       "requiresAPIKey": false,
       "supportsCustomBaseURL": true,
-      "apiKeyHelpURL": "https://ollama.com/download"
+      "apiKeyHelpURL": "https://ollama.com/download",
+      "modelParams": {},
+      "retiredModels": {}
     },
     {
       "id": "custom",
       "displayNameEn": "Custom (OpenAI-Compatible)",
-      "displayNameFa": "سفارشی (سازگار با \u2066OpenAI\u2069)",
+      "displayNameFa": "سفارشی (سازگار با ⁦OpenAI⁩)",
       "defaultBaseURL": "https://api.openai.com/v1",
-      "defaultModel": "gpt-4.1-mini",
+      "defaultModel": "gpt-6-luna",
       "recommendedModels": [
-        "gpt-4.1-mini",
-        "gpt-4.1",
-        "gpt-4o-mini"
+        "gpt-6-luna"
       ],
       "requiresAPIKey": false,
       "supportsCustomBaseURL": true,
-      "apiKeyHelpURL": null
+      "apiKeyHelpURL": null,
+      "modelParams": {},
+      "retiredModels": {
+        "gpt-4.1-mini": "gpt-6-luna",
+        "gpt-4.1": "gpt-6-luna",
+        "gpt-4o-mini": "gpt-6-luna"
+      }
     }
   ]
 }

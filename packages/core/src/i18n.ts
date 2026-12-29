@@ -1,5 +1,8 @@
-import { SHARED_I18N, SHARED_PROVIDERS } from './generated/shared-data.ts';
+import { MAX_INPUT_CHARACTERS } from './guardrails.ts';
+import type { LLMErrorCode } from './llm.ts';
+import { SHARED_I18N } from './generated/shared-data.ts';
 import {
+  getProviderMeta,
   totalNormalizerFixes,
   type AppLanguage,
   type LLMProviderKind,
@@ -20,12 +23,8 @@ export function getMessages(lang: AppLanguage) {
   return SHARED_I18N[lang];
 }
 
-export function getProviderInfo(kind: LLMProviderKind) {
-  return SHARED_PROVIDERS.find((p) => p.id === kind) ?? SHARED_PROVIDERS[0];
-}
-
 export function providerDisplayName(kind: LLMProviderKind, lang: AppLanguage): string {
-  const info = getProviderInfo(kind);
+  const info = getProviderMeta(kind);
   return lang === 'fa' ? info.displayNameFa : info.displayNameEn;
 }
 
@@ -50,7 +49,19 @@ export function normalizerBadge(stats: NormalizerStats, lang: AppLanguage): stri
   return parts.join(lang === 'fa' ? '، ' : ' · ');
 }
 
-export function missingKeyMessage(provider: LLMProviderKind, lang: AppLanguage): string {
-  const template = getMessages(lang).status.missingKeyBanner;
-  return template.replace('{provider}', providerDisplayName(provider, lang));
+/** Fills `{name}` placeholders. */
+export function fillTemplate(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
+export function errorMessage(
+  error: { code: LLMErrorCode; waitSeconds?: number },
+  provider: LLMProviderKind,
+  lang: AppLanguage
+): string {
+  return fillTemplate(getMessages(lang).errors[error.code], {
+    provider: providerDisplayName(provider, lang),
+    seconds: formatNumber(error.waitSeconds ?? 60, lang),
+    limit: formatNumber(MAX_INPUT_CHARACTERS, lang)
+  });
 }

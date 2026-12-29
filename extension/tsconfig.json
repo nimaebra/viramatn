@@ -1,0 +1,9 @@
+{
+  "extends": "../packages/core/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["chrome", "node"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "../packages/core/src/**/*.ts", "../packages/core/test/**/*.ts"]
+}

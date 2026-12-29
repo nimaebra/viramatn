@@ -10,13 +10,12 @@ public enum LLMError: Error, LocalizedError, Sendable, Equatable {
     case networkError(String)
     case serverError(Int, String)
     case emptyResponse
+    case incompleteResponse
     case cancelled
     case firstTokenTimeout(Int)
     case budgetExceeded(Int, Int)
     case rateLimitGuard(Int)
     case inputTooLong(Int, Int)
-    case circuitBreakerOpen(Int)
-    case loopDetected
     case runawayStream
 
     public var errorDescription: String? {
@@ -70,6 +69,11 @@ public enum LLMError: Error, LocalizedError, Sendable, Equatable {
         case (.emptyResponse, .english):
             "The model returned an empty response."
 
+        case (.incompleteResponse, .persian):
+            "پاسخ مدل ناقص ماند و استفاده نشد. دوباره تلاش کنید."
+        case (.incompleteResponse, .english):
+            "The answer was cut off, so it was not used. Try again."
+
         case (.cancelled, .persian):
             "درخواست متوقف شد."
         case (.cancelled, .english):
@@ -95,15 +99,7 @@ public enum LLMError: Error, LocalizedError, Sendable, Equatable {
         case (.inputTooLong(let actual, let limit), .english):
             "Text exceeds guardrail limit (\(actual) chars; max \(limit)). Offline normalization applied."
 
-        case (.circuitBreakerOpen(let seconds), .persian):
-            "به‌دلیل خطاهای پیاپی، ارسال خودکار به مدت \(L10n.formatNumber(seconds, for: .persian)) ثانیه متوقف شد."
-        case (.circuitBreakerOpen(let seconds), .english):
-            "Auto-AI paused for \(seconds)s after repeated API failures."
 
-        case (.loopDetected, .persian):
-            "درخواست تکراری متوالی شناسایی و مسدود شد."
-        case (.loopDetected, .english):
-            "Repeated automatic trigger blocked to prevent an API loop."
 
         case (.runawayStream, .persian):
             "پاسخ مدل بیش از حد طولانی یا تکراری شد و به‌طور خودکار متوقف گردید."
@@ -241,6 +237,7 @@ public enum LLMOutputCleaner {
 
 public struct OpenAICompatibleProvider: LLMProvider, Sendable {
     private let session: URLSession
+    private let learnedAdaptations = AdaptationMemory()
 
     public init(session: URLSession = .shared) {
         self.session = session
@@ -286,105 +283,38 @@ public struct OpenAICompatibleProvider: LLMProvider, Sendable {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let urlRequest = try buildChatRequest(
+                    let bytes = try await openStream(
+                        request: request,
                         systemPrompt: systemPrompt,
-                        userPrompt: PresetManager.buildUserPrompt(for: request),
                         config: config,
-                        apiKey: apiKey,
-                        stream: true,
-                        maxTokens: config.maxOutputTokens,
-                        temperature: request.recommendedTemperature
+                        apiKey: apiKey
                     )
 
-                    let (bytes, response) = try await session.bytes(for: urlRequest)
-                    guard let httpResponse = response as? HTTPURLResponse else {
-                        throw LLMError.networkError("Invalid HTTP response")
-                    }
-
-                    if !(200...299).contains(httpResponse.statusCode) {
-                        var errorBody = ""
-                        for try await line in bytes.lines {
-                            errorBody += line
-                            if errorBody.count > 1200 { break }
-                        }
-                        throw mapHTTPError(
-                            statusCode: httpResponse.statusCode,
-                            body: errorBody,
-                            model: config.model
-                        )
-                    }
-
-                    var emittedAny = false
-                    var accumulated = ""
-                    var reportedUsage: TokenUsage?
+                    var reader = ChatStreamReader()
                     let runawayDetector = StreamRunawayDetector(inputCharCount: request.text.count)
-
                     for try await line in bytes.lines {
                         try Task.checkCancellation()
-                        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !trimmed.isEmpty else { continue }
-                        if trimmed == "data: [DONE]" { break }
-
-                        let payloadString: String
-                        if trimmed.hasPrefix("data:") {
-                            payloadString = String(trimmed.dropFirst(5)).trimmingCharacters(in: .whitespaces)
-                        } else {
-                            payloadString = trimmed
+                        let delta = try reader.push(line)
+                        if !delta.isEmpty {
+                            if runawayDetector.isRunaway(accumulatedText: reader.text) {
+                                throw LLMError.runawayStream
+                            }
+                            continuation.yield(.textDelta(delta))
                         }
-
-                        if payloadString == "[DONE]" { break }
-                        guard let data = payloadString.data(using: .utf8) else { continue }
-
-                        if let chunk = try? JSONDecoder().decode(ChatCompletionChunk.self, from: data) {
-                            if let usage = chunk.usage {
-                                reportedUsage = TokenUsage(
-                                    promptTokens: usage.prompt_tokens ?? 0,
-                                    completionTokens: usage.completion_tokens ?? 0,
-                                    totalTokens: usage.total_tokens,
-                                    isEstimated: false
-                                )
-                            }
-                            if let content = chunk.choices?.first?.delta?.content, !content.isEmpty {
-                                emittedAny = true
-                                accumulated += content
-                                if runawayDetector.isRunaway(accumulatedText: accumulated) {
-                                    throw LLMError.runawayStream
-                                }
-                                continuation.yield(.textDelta(content))
-                            }
-                        } else if let nonStream = try? JSONDecoder().decode(ChatCompletionResponse.self, from: data) {
-                            if let usage = nonStream.usage {
-                                reportedUsage = TokenUsage(
-                                    promptTokens: usage.prompt_tokens ?? 0,
-                                    completionTokens: usage.completion_tokens ?? 0,
-                                    totalTokens: usage.total_tokens,
-                                    isEstimated: false
-                                )
-                            }
-                            if let content = nonStream.choices?.first?.message?.content, !content.isEmpty {
-                                emittedAny = true
-                                accumulated += content
-                                if runawayDetector.isRunaway(accumulatedText: accumulated) {
-                                    throw LLMError.runawayStream
-                                }
-                                continuation.yield(.textDelta(content))
-                            }
-                        }
-                    }
-
-                    if !emittedAny {
-                        throw LLMError.emptyResponse
+                        if reader.isDone { break }
                     }
 
                     let promptInput = [systemPrompt, request.customInstruction ?? "", request.text]
                         .filter { !$0.isEmpty }
                         .joined(separator: "\n")
-                    let finalUsage = reportedUsage ?? TokenUsage(
+                    let finalUsage = reader.usage ?? TokenUsage(
                         promptTokens: TokenEstimator.estimateTokens(for: promptInput),
-                        completionTokens: TokenEstimator.estimateTokens(for: accumulated),
+                        completionTokens: TokenEstimator.estimateTokens(for: reader.text),
                         isEstimated: true
                     )
+                    // Reported even for a cut-off answer: the provider bills for it all the same.
                     continuation.yield(.usage(finalUsage))
+                    try reader.checkComplete()
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish(throwing: LLMError.cancelled)
@@ -412,26 +342,36 @@ public struct OpenAICompatibleProvider: LLMProvider, Sendable {
             return "Ollama connected (\(models.count) models)"
         }
 
-        let urlRequest = try buildChatRequest(
-            systemPrompt: "Reply with OK.",
-            userPrompt: "OK",
-            config: config,
-            apiKey: apiKey,
-            stream: false,
-            maxTokens: 16,
-            temperature: 0
-        )
-
         do {
-            let (data, response) = try await session.data(for: urlRequest)
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw LLMError.networkError("Invalid HTTP response")
+            var adaptations = learnedAdaptations.get(for: config)
+            var data = Data()
+            while true {
+                let (urlRequest, payload) = try buildChatRequest(
+                    systemPrompt: "Reply with OK.",
+                    userPrompt: "OK",
+                    config: config,
+                    apiKey: apiKey,
+                    stream: false,
+                    maxTokens: 16,
+                    temperature: 0,
+                    adaptations: adaptations
+                )
+                let (responseData, response) = try await session.data(for: urlRequest)
+                guard let httpResponse = response as? HTTPURLResponse else {
+                    throw LLMError.networkError("Invalid HTTP response")
+                }
+                if (200...299).contains(httpResponse.statusCode) {
+                    data = responseData
+                    break
+                }
+                adaptations.insert(try adaptationOrThrow(
+                    statusCode: httpResponse.statusCode,
+                    body: String(data: responseData, encoding: .utf8) ?? "",
+                    payload: payload,
+                    model: config.model
+                ))
             }
-
-            guard (200...299).contains(httpResponse.statusCode) else {
-                let body = String(data: data, encoding: .utf8) ?? ""
-                throw mapHTTPError(statusCode: httpResponse.statusCode, body: body, model: config.model)
-            }
+            learnedAdaptations.set(adaptations, for: config)
 
             let decoded = try? JSONDecoder().decode(ChatCompletionResponse.self, from: data)
             let reply = decoded?.choices?.first?.message?.content?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "OK"
@@ -477,6 +417,60 @@ public struct OpenAICompatibleProvider: LLMProvider, Sendable {
 
     // MARK: - Helpers
 
+    private func openStream(
+        request: RefinementRequest,
+        systemPrompt: String,
+        config: LLMConfiguration,
+        apiKey: String?
+    ) async throws -> URLSession.AsyncBytes {
+        var adaptations = learnedAdaptations.get(for: config)
+        while true {
+            let (urlRequest, payload) = try buildChatRequest(
+                systemPrompt: systemPrompt,
+                userPrompt: PresetManager.buildUserPrompt(for: request),
+                config: config,
+                apiKey: apiKey,
+                stream: true,
+                maxTokens: config.maxOutputTokens,
+                temperature: request.recommendedTemperature,
+                adaptations: adaptations
+            )
+            let (bytes, response) = try await session.bytes(for: urlRequest)
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw LLMError.networkError("Invalid HTTP response")
+            }
+            if (200...299).contains(httpResponse.statusCode) {
+                learnedAdaptations.set(adaptations, for: config)
+                return bytes
+            }
+            var errorBody = ""
+            for try await line in bytes.lines {
+                errorBody += line
+                if errorBody.count > 1200 { break }
+            }
+            adaptations.insert(try adaptationOrThrow(
+                statusCode: httpResponse.statusCode,
+                body: errorBody,
+                payload: payload,
+                model: config.model
+            ))
+        }
+    }
+
+    /// After a rejected request, returns the optional parameter to change before retrying.
+    private func adaptationOrThrow(
+        statusCode: Int,
+        body: String,
+        payload: ChatCompletionRequest,
+        model: String
+    ) throws -> RequestAdaptation {
+        if statusCode == 400 || statusCode == 422,
+           let next = payload.nextAdaptation(errorMessage: extractAPIErrorMessage(from: body)) {
+            return next
+        }
+        throw mapHTTPError(statusCode: statusCode, body: body, model: model)
+    }
+
     private func buildChatRequest(
         systemPrompt: String,
         userPrompt: String,
@@ -484,8 +478,9 @@ public struct OpenAICompatibleProvider: LLMProvider, Sendable {
         apiKey: String?,
         stream: Bool,
         maxTokens: Int?,
-        temperature: Double
-    ) throws -> URLRequest {
+        temperature: Double,
+        adaptations: Set<RequestAdaptation>
+    ) throws -> (URLRequest, ChatCompletionRequest) {
         let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
         if config.provider.requiresAPIKey && (trimmedKey == nil || trimmedKey?.isEmpty == true) {
             throw LLMError.missingAPIKey(config.provider)
@@ -512,27 +507,17 @@ public struct OpenAICompatibleProvider: LLMProvider, Sendable {
             request.setValue("ViraMatn", forHTTPHeaderField: "X-Title")
         }
 
-        let includeUsageStreamOptions = stream && (
-            config.provider == .gemini
-            || config.provider == .groq
-            || config.provider == .openRouter
-            || config.provider == .deepSeek
-        )
-
         let payload = ChatCompletionRequest(
-            model: config.model,
-            messages: [
-                .init(role: "system", content: systemPrompt),
-                .init(role: "user", content: userPrompt)
-            ],
+            config: config,
+            systemPrompt: systemPrompt,
+            userPrompt: userPrompt,
             temperature: temperature,
             stream: stream,
-            max_tokens: maxTokens,
-            stream_options: includeUsageStreamOptions ? .init(include_usage: true) : nil
+            maxTokens: maxTokens,
+            adaptations: adaptations
         )
-
         request.httpBody = try JSONEncoder().encode(payload)
-        return request
+        return (request, payload)
     }
 
     private func chatCompletionsURL(from baseURLString: String) -> URL? {
@@ -604,7 +589,29 @@ public struct OpenAICompatibleProvider: LLMProvider, Sendable {
 
 // MARK: - Wire Models
 
-private struct ChatCompletionRequest: Encodable {
+/// Changes made to a request after a provider rejected one of its optional parameters.
+enum RequestAdaptation: Hashable, Sendable {
+    case completionTokensKey
+    case dropTemperature
+    case dropStreamOptions
+    case dropReasoning
+}
+
+/// Remembers what each endpoint rejected, so only the first request pays for the retry.
+private final class AdaptationMemory: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: Set<RequestAdaptation>] = [:]
+
+    func get(for config: LLMConfiguration) -> Set<RequestAdaptation> {
+        lock.withLock { values["\(config.baseURL)|\(config.model)"] ?? [] }
+    }
+
+    func set(_ adaptations: Set<RequestAdaptation>, for config: LLMConfiguration) {
+        lock.withLock { values["\(config.baseURL)|\(config.model)"] = adaptations }
+    }
+}
+
+struct ChatCompletionRequest: Encodable {
     struct Message: Encodable {
         let role: String
         let content: String
@@ -614,12 +621,116 @@ private struct ChatCompletionRequest: Encodable {
         let include_usage: Bool
     }
 
+    struct Thinking: Encodable {
+        let type: String
+    }
+
     let model: String
     let messages: [Message]
-    let temperature: Double
     let stream: Bool
-    let max_tokens: Int?
-    let stream_options: StreamOptions?
+    var temperature: Double?
+    var max_tokens: Int?
+    var max_completion_tokens: Int?
+    var stream_options: StreamOptions?
+    var reasoning_effort: String?
+    var include_reasoning: Bool?
+    var thinking: Thinking?
+
+    init(
+        config: LLMConfiguration,
+        systemPrompt: String,
+        userPrompt: String,
+        temperature: Double,
+        stream: Bool,
+        maxTokens: Int?,
+        adaptations: Set<RequestAdaptation>
+    ) {
+        let parameters = config.provider.metadata.modelParameters[config.model] ?? ModelParameters()
+        self.model = config.model
+        self.messages = [
+            .init(role: "system", content: systemPrompt),
+            .init(role: "user", content: userPrompt)
+        ]
+        self.stream = stream
+        if !adaptations.contains(.dropTemperature) {
+            self.temperature = temperature
+        }
+        if !adaptations.contains(.dropReasoning) {
+            reasoning_effort = parameters.reasoningEffort
+            include_reasoning = parameters.includeReasoning
+            thinking = parameters.thinking.map(Thinking.init(type:))
+        }
+        let limit = maxTokens.map { $0 + parameters.reasoningHeadroomTokens }
+        if adaptations.contains(.completionTokensKey) {
+            max_completion_tokens = limit
+        } else {
+            max_tokens = limit
+        }
+        if stream, !adaptations.contains(.dropStreamOptions), config.provider != .ollama, config.provider != .custom {
+            stream_options = .init(include_usage: true)
+        }
+    }
+
+    /// Picks the parameter to change after an HTTP 400/422, or nil when nothing optional is left.
+    func nextAdaptation(errorMessage: String) -> RequestAdaptation? {
+        let message = errorMessage.lowercased()
+        if max_tokens != nil && message.contains("max_tokens") { return .completionTokensKey }
+        if temperature != nil && message.contains("temperature") { return .dropTemperature }
+        if stream_options != nil && message.contains("stream_options") { return .dropStreamOptions }
+        if reasoning_effort != nil || include_reasoning != nil || thinking != nil { return .dropReasoning }
+        return nil
+    }
+}
+
+/// Reads a chat completion stream line by line and decides whether the answer is complete.
+/// Mirrors `ChatStreamReader` in `packages/core/src/llm.ts`; both run `shared/golden-tests/chat-stream.json`.
+struct ChatStreamReader {
+    private(set) var text = ""
+    private(set) var usage: TokenUsage?
+    private(set) var isDone = false
+    private var finishReason: String?
+    private var sawFullMessage = false
+    private let decoder = JSONDecoder()
+
+    /// Returns the text this line added, if any. Throws when the provider reports an error.
+    mutating func push(_ rawLine: String) throws -> String {
+        let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        let payload = line.hasPrefix("data:")
+            ? String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+            : line
+        guard !payload.isEmpty, !isDone else { return "" }
+        if payload == "[DONE]" {
+            isDone = true
+            return ""
+        }
+
+        let data = Data(payload.utf8)
+        if let envelope = try? decoder.decode(APIErrorEnvelope.self, from: data), let error = envelope.error {
+            throw LLMError.serverError(error.code ?? 500, error.message ?? "The provider reported an error.")
+        }
+        guard let chunk = try? decoder.decode(ChatCompletionChunk.self, from: data) else { return "" }
+
+        if let wire = chunk.usage {
+            usage = TokenUsage(
+                promptTokens: wire.prompt_tokens ?? 0,
+                completionTokens: wire.completion_tokens ?? 0,
+                totalTokens: wire.total_tokens
+            )
+        }
+        guard let choice = chunk.choices?.first else { return "" }
+        if let reason = choice.finish_reason, !reason.isEmpty { finishReason = reason }
+        if let full = choice.message?.content, !full.isEmpty { sawFullMessage = true }
+        let content = choice.delta?.content ?? choice.message?.content ?? ""
+        text += content
+        return content
+    }
+
+    /// Throws unless the provider said the answer ended normally.
+    func checkComplete() throws {
+        if let finishReason, finishReason != "stop" { throw LLMError.incompleteResponse }
+        if text.isEmpty { throw LLMError.emptyResponse }
+        if finishReason == nil && !isDone && !sawFullMessage { throw LLMError.incompleteResponse }
+    }
 }
 
 private struct WireUsage: Decodable {
@@ -633,7 +744,12 @@ private struct ChatCompletionChunk: Decodable {
         struct Delta: Decodable {
             let content: String?
         }
+        struct Message: Decodable {
+            let content: String?
+        }
         let delta: Delta?
+        let message: Message?
+        let finish_reason: String?
     }
     let choices: [Choice]?
     let usage: WireUsage?
@@ -653,6 +769,20 @@ private struct ChatCompletionResponse: Decodable {
 private struct APIErrorEnvelope: Decodable {
     struct Inner: Decodable {
         let message: String?
+        let code: Int?
+
+        private enum CodingKeys: String, CodingKey { case message, code }
+
+        init(from decoder: Decoder) throws {
+            if let text = try? decoder.singleValueContainer().decode(String.self) {
+                message = text
+                code = nil
+                return
+            }
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            message = try? values.decode(String.self, forKey: .message)
+            code = try? values.decode(Int.self, forKey: .code) // Some providers send a string here.
+        }
     }
     let error: Inner?
 }

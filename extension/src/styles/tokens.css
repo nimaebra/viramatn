@@ -2,6 +2,10 @@
 :host, :root {
   --vira-brand-primary: #0D9488;
   --vira-brand-deep: #0F766E;
+  --vira-brand-solid: #0F766E;
+  --vira-brand-solid-hover: #115E59;
+  --vira-brand-text: #0F766E;
+  --vira-surface-solid: #FCFDFD;
   --vira-brand-indigo: #4F46E5;
   --vira-brand-tint: rgba(13, 148, 136, 0.12);
   --vira-brand-border: rgba(13, 148, 136, 0.36);
@@ -55,6 +59,10 @@
   :host(:not([data-theme="light"])), :root:not([data-theme="light"]) {
   --vira-brand-primary: #2DD4BF;
   --vira-brand-deep: #14B8A6;
+  --vira-brand-solid: #0F766E;
+  --vira-brand-solid-hover: #115E59;
+  --vira-brand-text: #2DD4BF;
+  --vira-surface-solid: #1B2129;
   --vira-brand-indigo: #818CF8;
   --vira-brand-tint: rgba(45, 212, 191, 0.15);
   --vira-brand-border: rgba(45, 212, 191, 0.40);
@@ -88,6 +96,10 @@
 :host([data-theme="dark"]), :root[data-theme="dark"] {
   --vira-brand-primary: #2DD4BF;
   --vira-brand-deep: #14B8A6;
+  --vira-brand-solid: #0F766E;
+  --vira-brand-solid-hover: #115E59;
+  --vira-brand-text: #2DD4BF;
+  --vira-surface-solid: #1B2129;
   --vira-brand-indigo: #818CF8;
   --vira-brand-tint: rgba(45, 212, 191, 0.15);
   --vira-brand-border: rgba(45, 212, 191, 0.40);
@@ -120,6 +132,10 @@
 :host([data-theme="light"]), :root[data-theme="light"] {
   --vira-brand-primary: #0D9488;
   --vira-brand-deep: #0F766E;
+  --vira-brand-solid: #0F766E;
+  --vira-brand-solid-hover: #115E59;
+  --vira-brand-text: #0F766E;
+  --vira-surface-solid: #FCFDFD;
   --vira-brand-indigo: #4F46E5;
   --vira-brand-tint: rgba(13, 148, 136, 0.12);
   --vira-brand-border: rgba(13, 148, 136, 0.36);

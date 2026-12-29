@@ -50,7 +50,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-editor-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-editor-light.png" />
-  <img alt="ViraMatn Overview Editor in Light and Dark Mode" src="docs/assets/hero-editor-light.png" width="760" />
+  <img alt="ViraMatn card below selected text, in light and dark mode" src="docs/assets/hero-editor-light.png" width="760" />
 </picture>
 
 <p><sub><em>Persian Editorial Glass UI — adapts automatically to macOS &amp; GitHub Light and Dark themes (even this README switches themes!).</em></sub></p>
@@ -76,17 +76,17 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
 - **⚡ Instant Offline Persian Normalizer (`< 5 ms`, 0 tokens):**
   - Converts Arabic letters (`ي`/`ى` → `ی`, `ك` → `ک`, `ۀ` → `ه‌ی`) and removes Tatweel / stray zero-width artifacts while preserving `ئ`.
   - Smart **ZWNJ (`\u{200C}`) Engine** for prefixes (`می‌` / `نمی‌`), suffixes (`ها`, `های`, `تر`, `ترین`, `ام`, `ای`, `اش`, `مان`, `تان`, `شان`, `گر`, `گان`), and common compounds—with false-positive guards (e.g., *«می ناب»*, *«ای دوست»*).
-  - Standard Persian punctuation (`،`, `؛`, `؟`, `«»`) and contextual digit conversion (`0-9` ↔ `۰-۹`) that **never** corrupts URLs, emails, file paths, code, semver strings, or identifiers like `GPT-4o` and `UTF-8`.
+  - Standard Persian punctuation (`،`, `؛`, `؟`, `«»`) and contextual number conversion (`0-9` ↔ `۰-۹`, `1,250.5` ↔ `۱٬۲۵۰٫۵`) that **never** corrupts URLs, emails, file paths, code, semver strings, or identifiers like `GPT-4o` and `UTF-8`.
 - **🎭 Precision Persian Tone, Pronoun & Ta'arof Matrix (BYOK / Local AI):**
   - **4 Tones:** Colloquial (`⌘1`), Friendly (`⌘2`), Formal (`⌘3`), Administrative (`⌘4`).
   - **Pronoun Level:** `تو` (Informal) / `شما` (Polite) / `محترمانه — بفرمایید` (Respectful).
   - **Ta'arof Level:** Simple & Direct / Balanced / Polite & Ceremonial.
-  - **Quick Chips:** *Proofread Only* (strict guardrail against rewrites), *Shorter*, *Natural Flow* (fixes translationese), plus a persistent **Normalize Only (`No AI`)** toggle for instant zero-token offline runs.
+  - **Quick chips:** *Fix errors* (no rewriting), *Smoother* and *Shorter*. An **Offline only** switch in the ⋯ menu keeps the card at zero tokens.
   - **Custom Prompt & Scratchpad (`⌘L`):** Run arbitrary follow-up instructions or draft brand-new Persian text from scratch when nothing is selected, with `↑`/`↓` prompt history.
 - **🔀 Word-Level RTL + BiDi Diff Preview:**
   - Myers token diff rendered natively in AppKit `NSTextView` with Unicode BiDi isolation (`\u{2066}...\u{2069}`) so inline English phrases, URLs, and code never jump around.
 - **✨ Grammarly-Style Floating Assistant & Global Hotkey:**
-  - Press `⌥⇧Space` (or `⌘⇧E`, configurable) in any macOS app—or hover/click the subtle floating badge next to Persian text fields—and hit `Enter` to replace in place with full clipboard snapshot & restore.
+  - Press `⌥⇧Space` (or `⌘⇧E`, configurable) in any macOS app—or select Persian text and click the small button beside it. A compact card opens next to your text; press `Enter` to replace. Selecting text never calls the AI, and unfinished AI text can never replace yours.
 - **🔒 Privacy-First & Cost-Guarded:**
   - API keys live in **macOS Keychain** (`Security` framework). Built-in response cache, circuit breaker with model fallback, streaming runaway detector, and daily token budget.
 - **🌐 Cross-Platform Chrome / Edge / Brave Extension:**
@@ -105,7 +105,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
 <table>
   <tr>
     <td align="center" width="50%">
-      <strong>Focused BiDi Diff &amp; Custom Prompt Bar</strong><br />
+      <strong>Changes and custom instruction</strong><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diff-mode-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/assets/diff-mode-light.png" />
@@ -113,7 +113,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
       </picture>
     </td>
     <td align="center" width="50%">
-      <strong>BYOK Keychain Vault &amp; Local Ollama</strong><br />
+      <strong>Essentials: provider, tone and selection</strong><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/settings-ai-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/assets/settings-ai-light.png" />
@@ -123,7 +123,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
   </tr>
   <tr>
     <td align="center" colspan="2">
-      <strong>3-Step Bilingual Onboarding &amp; Accessibility Setup</strong><br />
+      <strong>Two-step welcome</strong><br />
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/onboarding-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/assets/onboarding-light.png" />
@@ -141,7 +141,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
 
 ### Option 1: macOS App (Recommended — Universal Binary)
 
-1. Download **`ViraMatn-1.1.0-macOS.dmg`** (or `.zip`) from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest).
+1. Download **`ViraMatn-1.2.0-macOS.dmg`** (or `.zip`) from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest).
 2. Open the `.dmg` and drag **ViraMatn.app** into **Applications**.
 3. **First Launch (Gatekeeper Notice):** Because ViraMatn is open-source and ad-hoc signed without a paid Apple Developer ID certificate, macOS may show *"ViraMatn cannot be opened because it is from an unidentified developer."*
    - **GUI method:** Right-click **ViraMatn.app** in Applications → click **Open** → click **Open**.
@@ -155,7 +155,7 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
 
 ### <a id="chrome-extension"></a>Option 2: Chrome / Edge / Brave Extension (macOS, Windows & Linux)
 
-1. Download **`ViraMatn-Extension-1.1.0.zip`** from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest) and unzip it (or build locally with `node scripts/build-extension.mjs`).
+1. Download **`ViraMatn-Extension-1.2.0.zip`** from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest) and unzip it (or build locally with `node scripts/build-extension.mjs`).
 2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the extracted folder (or `extension/dist/`).
@@ -196,10 +196,10 @@ ViraMatn sends requests directly from your device to your chosen provider—neve
 
 | Provider | Cost / Privacy | Recommended Default Model | Setup Link |
 | :--- | :--- | :--- | :--- |
-| **Google Gemini** | Free tier available | `gemini-2.5-flash` | [Google AI Studio](https://aistudio.google.com/apikey) |
-| **Groq** | Fast free tier | `llama-3.3-70b-versatile` | [Groq Console](https://console.groq.com/keys) |
-| **OpenRouter** | `:free` models supported | Auto-configured `:free` models | [OpenRouter Keys](https://openrouter.ai/keys) |
-| **DeepSeek** | Low-cost pay-as-you-go | `deepseek-chat` | [DeepSeek Platform](https://platform.deepseek.com/api_keys) |
+| **Google Gemini** | Free tier available | `gemini-3.5-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
+| **Groq** | Fast free tier | `openai/gpt-oss-120b` | [Groq Console](https://console.groq.com/keys) |
+| **OpenRouter** | `:free` models supported | `google/gemma-4-31b-it:free` | [OpenRouter Keys](https://openrouter.ai/keys) |
+| **DeepSeek** | Low-cost pay-as-you-go | `deepseek-flash` | [DeepSeek Platform](https://platform.deepseek.com/api_keys) |
 | **Ollama (Local)** | **100% offline on your Mac** | `qwen2.5:7b` / `gemma3:12b` | [ollama.com](https://ollama.com/download) |
 | **Custom** | Any OpenAI-compatible API | User-defined Base URL & model | Local vLLM / LM Studio / Proxy |
 
@@ -211,14 +211,14 @@ ViraMatn sends requests directly from your device to your chosen provider—neve
 
 | Shortcut | Action |
 | :--- | :--- |
-| <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> | Capture selected text & open floating panel (or Scratchpad if nothing selected) |
+| <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> | Open the card for the selected text (or an empty card if nothing is selected) |
 | <kbd>Enter</kbd> / <kbd>⌘</kbd> <kbd>Enter</kbd> | Replace text in place and restore previous clipboard |
 | <kbd>⌘</kbd> <kbd>C</kbd> | Copy refined text to clipboard |
-| <kbd>⌘</kbd> <kbd>R</kbd> | Regenerate AI refinement |
-| <kbd>⌘</kbd> <kbd>D</kbd> | Cycle between **Diff** (`تغییرات`), **Clean Preview** (`نهایی`), and **All** (`کامل`) |
+| <kbd>⌘</kbd> <kbd>R</kbd> | Ask the AI for a new answer |
+| <kbd>⌘</kbd> <kbd>D</kbd> | Switch between changes, final text and both |
 | <kbd>⌘</kbd> <kbd>1</kbd> – <kbd>⌘</kbd> <kbd>4</kbd> | Switch tone (`محاوره‌ای` / `صمیمی` / `رسمی` / `اداری`) |
-| <kbd>⌘</kbd> <kbd>L</kbd> | Focus custom instruction / Scratchpad bar (<kbd>↑</kbd> <kbd>↓</kbd> recalls history) |
-| <kbd>Esc</kbd> | Dismiss floating panel |
+| <kbd>⌘</kbd> <kbd>L</kbd> | Write a custom instruction (<kbd>↑</kbd> <kbd>↓</kbd> recalls history) |
+| <kbd>Esc</kbd> | Close the card |
 
 ---
 
@@ -235,14 +235,14 @@ flowchart LR
 ```
 
 ### Customizing Presets (`presets.json`)
-- **Users:** Customize system prompts, tones, pronoun levels, and ta'arof instructions live without recompiling via **Settings → قالب‌ها (Presets) → Open in Finder** (`~/Library/Application Support/ViraMatn/presets.json`).
+- **Users:** Customize system prompts, tones, pronoun levels, and ta'arof instructions live without recompiling via **Settings → Advanced → Model prompts → Reveal in Finder** (`~/Library/Application Support/ViraMatn/presets.json`).
 - **Contributors:** Edit [`shared/presets.json`](shared/presets.json) and run `node scripts/sync-shared.mjs`.
 
 ---
 
 ## 🗺️ Roadmap
 
-- **v1.1.0 (Current):** Unified *Persian Editorial Glass* design system (`DESIGN.md`), token-efficient hybrid `v3` system prompts, compact changes-first popover & persistent `Normalize Only (No AI)` mode, upgraded offline `PersianNormalizer` & Slack capture handling, and incremental Chrome extension overlay.
+- **v1.2.0 (Current):** Compact card and small selection button, no AI calls before you ask, unfinished AI text never replaces yours, updated provider models, simpler settings, and new Persian rules.
 - **v1.x+ (Planned):** Chrome Web Store & Homebrew Cask distribution, expanded Persian compound lexicon, and Windows/Linux desktop clients powered by `@viramatn/core`.
 
 ---

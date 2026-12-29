@@ -1,338 +1,183 @@
-export interface AnchorRect {
-  top: number;
-  left: number;
-  right: number;
-  bottom: number;
-  width: number;
-  height: number;
-}
+import type { Rect } from '../../../packages/core/src/index.ts';
+import { HOST_ID } from './host.ts';
+import { selectionRectInField } from './field-rect.ts';
 
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+/** Text the user is working on, where it is, and how to put a new version back. */
 export interface CapturedTarget {
   text: string;
-  editable: boolean;
   isSelection: boolean;
-  anchorRect: AnchorRect;
-  kind: 'input' | 'contenteditable' | 'selection';
-  element: HTMLElement | null;
-  inputStart?: number;
-  inputEnd?: number;
-  savedRange?: Range;
+  isEditable: boolean;
+  /** Where the text is now, or null once it is gone from the page. */
+  rect(): Rect | null;
+  /** Returns false when the page changed or refused the text. */
+  replace(newText: string): boolean;
+  /** Gives focus and the selection back to the page. */
+  restoreFocus(): void;
 }
 
-const SUPPORTED_INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', '']);
+const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', '']);
+const MIN_FIELD_WIDTH = 24;
+const MIN_FIELD_HEIGHT = 14;
 
-export function getDeepActiveElement(root: Document | ShadowRoot = document): Element | null {
-  let active = root.activeElement;
-  while (active && active instanceof HTMLElement && active.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
+function deepActiveElement(): Element | null {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active;
 }
 
-export function isSupportedTextInput(el: Element | null): el is HTMLInputElement | HTMLTextAreaElement {
-  if (!el) return false;
-  if (el instanceof HTMLTextAreaElement) {
-    return !el.readOnly && !el.disabled;
-  }
-  if (el instanceof HTMLInputElement) {
-    const t = (el.type || '').toLowerCase();
-    if (t === 'password') return false;
-    return SUPPORTED_INPUT_TYPES.has(t) && !el.readOnly && !el.disabled;
-  }
-  return false;
+function isTextField(node: Element | null): node is TextField {
+  if (!(node instanceof HTMLTextAreaElement || node instanceof HTMLInputElement)) return false;
+  if (node instanceof HTMLInputElement && !TEXT_INPUT_TYPES.has(node.type.toLowerCase())) return false;
+  return !node.readOnly && !node.disabled;
 }
 
-function isEditableElementAttr(el: HTMLElement): boolean {
-  if (el.isContentEditable) return true;
-  const ce = el.getAttribute('contenteditable');
-  if (ce !== null) {
-    const lower = ce.toLowerCase();
-    if (lower === '' || lower === 'true' || lower === 'plaintext-only') {
-      return true;
-    }
+/** The outermost editable element around a node. */
+function editableRoot(node: Node | null): HTMLElement | null {
+  const element = node instanceof Element ? node : node?.parentElement;
+  let root: HTMLElement | null = null;
+  for (let current: Element | null = element ?? null; current; current = current.parentElement) {
+    if (current instanceof HTMLElement && current.isContentEditable) root = current;
+    else if (root) break;
   }
-  return el.getAttribute('role')?.toLowerCase() === 'textbox';
+  return root;
 }
 
-export function findEditableHost(node: Node | null): HTMLElement | null {
-  let curr: Node | null = node;
-  while (curr) {
-    if (curr instanceof HTMLElement) {
-      if (curr.id === 'viramatn-extension-host') return null;
-      if (isSupportedTextInput(curr)) return curr;
-      if (isEditableElementAttr(curr)) {
-        // Walk up to the outermost contenteditable/textbox root
-        let root: HTMLElement = curr;
-        while (root.parentElement && isEditableElementAttr(root.parentElement)) {
-          root = root.parentElement;
-        }
-        return root;
-      }
-    }
-    curr = curr.parentNode;
+const isEmpty = (rect: Rect) => rect.right - rect.left <= 0 && rect.bottom - rect.top <= 0;
+
+function insertText(text: string): boolean {
+  // Deprecated, but the only way that keeps the page's undo history and notifies its editor.
+  try {
+    return document.execCommand('insertText', false, text);
+  } catch {
+    return false;
   }
-  return null;
 }
 
-function rectToAnchor(rect: DOMRect): AnchorRect {
+function fromField(field: TextField): CapturedTarget | null {
+  // Email inputs do not report a selection.
+  const start = field.selectionStart ?? 0;
+  const end = field.selectionEnd ?? 0;
+  const isSelection = end > start;
+  const from = isSelection ? start : 0;
+  const to = isSelection ? end : field.value.length;
+  const text = field.value.slice(from, to);
+  if (!text.trim()) return null;
+
+  const select = () => {
+    field.focus({ preventScroll: true });
+    if (field.selectionStart === null) field.select();
+    else field.setSelectionRange(from, to);
+  };
   return {
-    top: rect.top,
-    left: rect.left,
-    right: rect.right,
-    bottom: rect.bottom,
-    width: rect.width,
-    height: rect.height
+    text,
+    isSelection,
+    isEditable: true,
+    rect: () => {
+      if (!field.isConnected) return null;
+      return isSelection ? selectionRectInField(field, from, to) : field.getBoundingClientRect();
+    },
+    replace: (newText) => {
+      if (!field.isConnected || field.value.slice(from, to) !== text) return false;
+      const expected = field.value.slice(0, from) + newText + field.value.slice(to);
+      if (field.maxLength >= 0 && expected.length > field.maxLength) return false;
+      select();
+      if (insertText(newText)) return true;
+      field.setRangeText(newText, from, to, 'end');
+      field.dispatchEvent(
+        new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: newText })
+      );
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    },
+    restoreFocus: () => {
+      if (!field.isConnected) return;
+      field.focus({ preventScroll: true });
+      if (isSelection && field.value.slice(from, to) === text) field.setSelectionRange(from, to);
+    }
   };
 }
 
-function isVisibleTypingRect(rect: AnchorRect): boolean {
-  if (rect.width < 24 || rect.height < 14) return false;
-  if (rect.right <= 0 || rect.bottom <= 0) return false;
+function fromRange(
+  range: Range,
+  text: string,
+  editor: HTMLElement | null,
+  isSelection: boolean
+): CapturedTarget {
+  const before = range.toString();
+  const isCurrent = () => range.startContainer.isConnected && range.toString() === before;
+  const select = () => {
+    editor?.focus({ preventScroll: true });
+    const selection = document.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  };
+  return {
+    text,
+    isSelection,
+    isEditable: editor !== null,
+    rect: () => {
+      if (!range.startContainer.isConnected) return null;
+      const own = isSelection ? range.getBoundingClientRect() : editor?.getBoundingClientRect();
+      if (own && !isEmpty(own)) return own;
+      return editor?.getBoundingClientRect() ?? null;
+    },
+    replace: (newText) => {
+      if (!editor?.isConnected || !isCurrent()) return false;
+      select();
+      return insertText(newText);
+    },
+    restoreFocus: () => {
+      if (isCurrent()) select();
+    }
+  };
+}
+
+/** The selected text, or all text of the focused field. */
+export function captureTarget(): CapturedTarget | null {
+  const active = deepActiveElement();
+  if (active?.closest(`#${HOST_ID}`)) return null;
+  if (isTextField(active)) return fromField(active);
+  // Passwords and read-only fields must not fall through to an older page selection.
+  if (active instanceof HTMLInputElement) return null;
+
+  const selection = document.getSelection();
+  if (selection && selection.rangeCount > 0 && selection.toString().trim()) {
+    const range = selection.getRangeAt(0).cloneRange();
+    return fromRange(range, selection.toString(), editableRoot(range.commonAncestorContainer), true);
+  }
+
+  const editor = editableRoot(active);
+  const text = editor?.innerText ?? '';
+  if (!editor || !text.trim()) return null;
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  return fromRange(range, text, editor, false);
+}
+
+/** For text the page does not let us find again, such as a selection inside a PDF viewer. */
+export function looseTarget(text: string): CapturedTarget | null {
+  if (!text.trim()) return null;
+  const x = window.innerWidth / 2;
+  const y = window.innerHeight / 3;
+  return {
+    text,
+    isSelection: true,
+    isEditable: false,
+    rect: () => ({ left: x, right: x, top: y, bottom: y }),
+    replace: () => false,
+    restoreFocus: () => {}
+  };
+}
+
+/** Whether the text is on screen and big enough to put a button beside it. */
+export function isWorthMarking(target: CapturedTarget): boolean {
+  const rect = target.rect();
+  if (!rect || rect.right <= 0 || rect.bottom <= 0) return false;
   if (rect.left >= window.innerWidth || rect.top >= window.innerHeight) return false;
-  return true;
-}
-
-function fallbackAnchorRect(): AnchorRect {
-  const cx = Math.round(window.innerWidth / 2);
-  const cy = Math.round(window.innerHeight / 3);
-  return { top: cy, left: cx, right: cx, bottom: cy, width: 0, height: 0 };
-}
-
-export function captureCurrentContext(fallbackSelectionText = ''): CapturedTarget | null {
-  const active = getDeepActiveElement();
-
-  // 1. Focused <textarea> or <input>
-  if (isSupportedTextInput(active)) {
-    const start = active.selectionStart ?? 0;
-    const end = active.selectionEnd ?? 0;
-    const hasSelection = end > start;
-    const text = hasSelection ? active.value.slice(start, end) : active.value;
-    if (!text.trim()) return null;
-
-    return {
-      text,
-      editable: true,
-      isSelection: hasSelection,
-      anchorRect: rectToAnchor(active.getBoundingClientRect()),
-      kind: 'input',
-      element: active,
-      inputStart: hasSelection ? start : 0,
-      inputEnd: hasSelection ? end : active.value.length
-    };
-  }
-
-  // 2. Non-empty DOM selection (contenteditable or read-only page text)
-  const selection = window.getSelection();
-  if (selection && selection.rangeCount > 0) {
-    const selectedText = selection.toString();
-    if (selectedText.trim().length > 0) {
-      const range = selection.getRangeAt(0).cloneRange();
-      const editableHost = findEditableHost(range.commonAncestorContainer);
-      const rect = range.getBoundingClientRect();
-      const validRect =
-        rect.width > 0 || rect.height > 0
-          ? rectToAnchor(rect)
-          : editableHost
-            ? rectToAnchor(editableHost.getBoundingClientRect())
-            : fallbackAnchorRect();
-
-      if (editableHost && isSupportedTextInput(editableHost)) {
-        const start = editableHost.selectionStart ?? 0;
-        const end = editableHost.selectionEnd ?? editableHost.value.length;
-        return {
-          text: selectedText,
-          editable: true,
-          isSelection: true,
-          anchorRect: validRect,
-          kind: 'input',
-          element: editableHost,
-          inputStart: start,
-          inputEnd: end
-        };
-      }
-
-      if (editableHost) {
-        return {
-          text: selectedText,
-          editable: true,
-          isSelection: true,
-          anchorRect: validRect,
-          kind: 'contenteditable',
-          element: editableHost,
-          savedRange: range
-        };
-      }
-
-      return {
-        text: selectedText,
-        editable: false,
-        isSelection: true,
-        anchorRect: validRect,
-        kind: 'selection',
-        element: null,
-        savedRange: range
-      };
-    }
-  }
-
-  // 3. Focused contenteditable / role="textbox" without selection (whole editor text)
-  const editableHost = findEditableHost(active);
-  if (editableHost) {
-    const wholeText = editableHost.innerText || editableHost.textContent || '';
-    if (!wholeText.trim()) return null;
-
-    const fullRange = document.createRange();
-    fullRange.selectNodeContents(editableHost);
-    return {
-      text: wholeText,
-      editable: true,
-      isSelection: false,
-      anchorRect: rectToAnchor(editableHost.getBoundingClientRect()),
-      kind: 'contenteditable',
-      element: editableHost,
-      savedRange: fullRange
-    };
-  }
-
-  if (fallbackSelectionText.trim()) {
-    return {
-      text: fallbackSelectionText,
-      editable: false,
-      isSelection: true,
-      anchorRect: fallbackAnchorRect(),
-      kind: 'selection',
-      element: null
-    };
-  }
-
-  return null;
-}
-
-export function detectActiveTypingContext(): CapturedTarget | null {
-  const active = getDeepActiveElement();
-  if (active instanceof HTMLElement && active.closest('#viramatn-extension-host')) {
-    return null;
-  }
-
-  if (isSupportedTextInput(active)) {
-    const start = active.selectionStart ?? 0;
-    const end = active.selectionEnd ?? 0;
-    const hasSelection = end > start;
-    const text = hasSelection ? active.value.slice(start, end) : active.value;
-    if (!text.trim()) return null;
-    const anchorRect = rectToAnchor(active.getBoundingClientRect());
-    if (!isVisibleTypingRect(anchorRect)) return null;
-    return {
-      text,
-      editable: true,
-      isSelection: hasSelection,
-      anchorRect,
-      kind: 'input',
-      element: active,
-      inputStart: hasSelection ? start : 0,
-      inputEnd: hasSelection ? end : active.value.length
-    };
-  }
-
-  const selection = window.getSelection();
-  if (selection && selection.rangeCount > 0) {
-    const selectedText = selection.toString();
-    if (selectedText.trim()) {
-      const range = selection.getRangeAt(0).cloneRange();
-      const editableHost = findEditableHost(range.commonAncestorContainer);
-      const rect = rectToAnchor(range.getBoundingClientRect());
-      if (rect.width > 0 || rect.height > 0) {
-        return {
-          text: selectedText,
-          editable: Boolean(editableHost),
-          isSelection: true,
-          anchorRect: rect,
-          kind: editableHost ? 'contenteditable' : 'selection',
-          element: editableHost,
-          savedRange: range
-        };
-      }
-    }
-  }
-
-  const editableHost = findEditableHost(active);
-  if (editableHost) {
-    const text = editableHost.innerText || editableHost.textContent || '';
-    if (!text.trim()) return null;
-    const anchorRect = rectToAnchor(editableHost.getBoundingClientRect());
-    if (!isVisibleTypingRect(anchorRect)) return null;
-    const fullRange = document.createRange();
-    fullRange.selectNodeContents(editableHost);
-    return {
-      text,
-      editable: true,
-      isSelection: false,
-      anchorRect,
-      kind: 'contenteditable',
-      element: editableHost,
-      savedRange: fullRange
-    };
-  }
-
-  return null;
-}
-
-export function replaceCapturedText(target: CapturedTarget, newText: string): boolean {
-  if (!target.editable || !target.element) {
-    return false;
-  }
-
-  if (target.kind === 'input' && isSupportedTextInput(target.element)) {
-    const el = target.element;
-    const start = target.inputStart ?? 0;
-    const end = target.inputEnd ?? el.value.length;
-    el.focus({ preventScroll: true });
-    if (typeof el.setRangeText === 'function') {
-      el.setRangeText(newText, start, end, 'end');
-    } else {
-      el.value = el.value.slice(0, start) + newText + el.value.slice(end);
-    }
-    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: newText }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
-  }
-
-  if (target.kind === 'contenteditable') {
-    const el = target.element;
-    el.focus({ preventScroll: true });
-    const selection = window.getSelection();
-    if (selection) {
-      selection.removeAllRanges();
-      if (target.savedRange) {
-        selection.addRange(target.savedRange);
-      } else {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        selection.addRange(range);
-      }
-    }
-
-    // execCommand preserves browser undo stack & works with React/Lexical/ProseMirror
-    let inserted = false;
-    try {
-      inserted = document.execCommand('insertText', false, newText);
-    } catch {
-      inserted = false;
-    }
-
-    if (!inserted && selection && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      range.deleteContents();
-      const textNode = document.createTextNode(newText);
-      range.insertNode(textNode);
-      range.setStartAfter(textNode);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: newText }));
-    }
-    return true;
-  }
-
-  return false;
+  return (
+    target.isSelection ||
+    (rect.right - rect.left >= MIN_FIELD_WIDTH && rect.bottom - rect.top >= MIN_FIELD_HEIGHT)
+  );
 }

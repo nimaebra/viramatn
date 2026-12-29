@@ -1,7 +1,5 @@
-import AppKit
 import Foundation
 import Observation
-import ViraMatnCore
 
 public enum EditorViewMode: String, Sendable, CaseIterable {
     case diff
@@ -30,17 +28,19 @@ public final class SessionViewModel {
     public var originalText: String = ""
     public var localNormalizedText: String = ""
     public var normalizerStats: NormalizerStats = NormalizerStats()
-    public var refinedText: String = ""
+    /// The committed result: offline-cleaned text or a finished AI answer. Replace and Copy use only this.
+    public private(set) var refinedText: String = ""
+    /// The AI answer so far. It is shown while streaming and is never applied.
+    public private(set) var streamingPreview: String?
     public var diffSegments: [DiffSegment] = []
 
-    public var viewMode: EditorViewMode = .diff {
-        didSet {
-            if viewMode != oldValue {
-                onViewModeChanged?()
-            }
-        }
-    }
+    public var viewMode: EditorViewMode = .diff
     public var isScratchpadMode: Bool = false
+
+    /// False when the text did not come from another app, so there is nowhere to put it back.
+    public var hasReplaceTarget: Bool = true
+    /// The main action copies when it cannot replace.
+    public var mainActionCopies: Bool { isScratchpadMode || !hasReplaceTarget }
 
     public var isNormalizeOnlyMode: Bool { settings.normalizeOnlyMode }
 
@@ -49,10 +49,14 @@ public final class SessionViewModel {
     public var selectedTaarof: TaarofLevel
     public var activeModifiers: Set<QuickModifier> = []
 
-    public var isStreaming: Bool = false
-    public var usedAI: Bool = false
-    public var errorMessage: String?
-    public var toastMessage: String?
+    public private(set) var isStreaming: Bool = false
+    public private(set) var usedAI: Bool = false
+    public private(set) var errorMessage: String?
+    /// True when Settings, not another try, is what fixes the current error.
+    public private(set) var errorNeedsSettings: Bool = false
+    /// A neutral message, such as "copied instead" when the original app could not be reached.
+    public var notice: String?
+    public var isPromptBarOpen: Bool = false
     public var lastResultText: String?
 
     public var presetCatalog: PresetCatalog
@@ -63,7 +67,6 @@ public final class SessionViewModel {
     // UI Micro-Interaction State
     public var panelPresentationID: Int = 0
     public var recentlyCopied: Bool = false
-    public var showNormalizerBreakdown: Bool = false
 
     // Freeform Prompt Bar & Follow-Up State
     public var customPromptInput: String = ""
@@ -91,10 +94,12 @@ public final class SessionViewModel {
     public let onboardingUI = OnboardingUIState()
 
     private var activeTask: Task<Void, Never>?
+    /// Identifies the current request, so a cancelled one cannot change the state of a newer one.
+    private var runID = 0
+    /// The text the active custom instruction was applied to; empty for a new draft.
+    private var instructionSource: String?
     private var debounceTask: Task<Void, Never>?
-    private var toastTask: Task<Void, Never>?
     private var copiedResetTask: Task<Void, Never>?
-    private var lastAutoSessionSignature: (signature: String, date: Date)?
 
     // MARK: - App Shell Callbacks
     public var onReplaceInPlace: (@MainActor (String) async -> Void)?
@@ -107,7 +112,6 @@ public final class SessionViewModel {
     public var onOpenAccessibilitySettings: (@MainActor () -> Void)?
     public var onUpdateHotkey: (@MainActor (HotkeyBinding) -> Void)?
     public var onUpdateDockVisibility: (@MainActor (Bool) -> Void)?
-    public var onViewModeChanged: (@MainActor () -> Void)?
 
     public init(
         settings: AppSettings = AppSettings(),
@@ -157,6 +161,33 @@ public final class SessionViewModel {
             return localNormalizedText
         }
         return originalText
+    }
+
+    /// What the card shows: the live preview while streaming, otherwise the committed result.
+    public var displayText: String {
+        if let streamingPreview, !streamingPreview.isEmpty { return streamingPreview }
+        return activeResultText
+    }
+
+    /// Replace and Copy are allowed only when the text on screen is the finished result.
+    public var canApplyResult: Bool {
+        !isStreaming && !activeResultText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public var hasChanges: Bool {
+        activeResultText != originalText
+    }
+
+    /// How many separate places changed. A replaced word counts once.
+    public var changeCount: Int {
+        var count = 0
+        var isInsideChange = false
+        for segment in diffSegments {
+            let isChange = segment.operation != .equal
+            if isChange && !isInsideChange { count += 1 }
+            isInsideChange = isChange
+        }
+        return count
     }
 
     public var diffSummary: (additions: Int, deletions: Int) {
@@ -257,14 +288,30 @@ public final class SessionViewModel {
         return result
     }
 
+    private func clearError() {
+        errorMessage = nil
+        errorNeedsSettings = false
+    }
+
+    private func show(_ error: LLMError) {
+        errorMessage = error.localizedMessage(for: settings.appLanguage)
+        errorNeedsSettings = switch error {
+        case .missingAPIKey, .unauthorized, .modelNotFound, .invalidBaseURL, .inputTooLong: true
+        default: false
+        }
+    }
+
     // MARK: - Session Lifecycle
 
-    public func startSession(capturedText: String?) {
-        debounceTask?.cancel()
-        debounceTask = nil
+    /// - Parameter allowAI: Pass false when the card opened on its own, so no tokens are spent
+    ///   until the user asks. A cached answer is still shown.
+    public func startSession(capturedText: String?, allowAI: Bool = true) {
         cancelStreaming()
-        errorMessage = nil
-        toastMessage = nil
+        clearError()
+        notice = nil
+        isPromptBarOpen = false
+        isPromptFieldFocused = false
+        promptFocusRequestID = 0
         usedAI = false
         activeModelLabel = nil
         activeProviderUsed = nil
@@ -274,7 +321,6 @@ public final class SessionViewModel {
         lastRequestTokens = nil
         isBudgetPausedBannerVisible = false
         awaitingManualAI = false
-        showNormalizerBreakdown = false
         customPromptInput = ""
         activeCustomInstruction = nil
         hasFollowUpChain = false
@@ -284,6 +330,7 @@ public final class SessionViewModel {
         selectedTone = settings.defaultTone
         selectedPronoun = settings.defaultPronoun
         selectedTaarof = settings.defaultTaarof
+        activeModifiers = []
 
         let cleanedCapture = capturedText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if cleanedCapture.isEmpty {
@@ -301,7 +348,6 @@ public final class SessionViewModel {
         viewMode = .diff
         originalText = capturedText ?? cleanedCapture
 
-        // Instant deterministic offline normalization (< 5 ms)
         let normResult = normalizer.normalize(originalText, options: settings.normalizerOptions)
         localNormalizedText = normResult.normalizedText
         normalizerStats = normResult.stats
@@ -322,24 +368,16 @@ public final class SessionViewModel {
             return
         }
 
-        if settings.manualAIOnly {
+        if settings.manualAIOnly || !allowAI {
             awaitingManualAI = true
             return
         }
 
-        let now = Date()
-        let signature = "\(normResult.normalizedText)|\(selectedTone.rawValue)|\(selectedPronoun.rawValue)|\(selectedTaarof.rawValue)"
-        if let last = lastAutoSessionSignature,
-           last.signature == signature,
-           now.timeIntervalSince(last.date) < 3.0 {
-            return
-        }
-        lastAutoSessionSignature = (signature, now)
-
-        runAIRefinement(isAutomatic: true, bypassCache: false, bypassBudget: false)
+        runAIRefinement()
     }
 
     public func updateScratchpadText(_ newValue: String) {
+        guard !isStreaming else { return }
         refinedText = newValue
         if isScratchpadMode {
             originalText = newValue
@@ -362,10 +400,8 @@ public final class SessionViewModel {
     }
 
     public func applyNormalizerOnly() {
-        debounceTask?.cancel()
-        debounceTask = nil
         cancelStreaming()
-        errorMessage = nil
+        clearError()
         usedAI = false
         activeModelLabel = nil
         activeProviderUsed = nil
@@ -396,7 +432,9 @@ public final class SessionViewModel {
     }
 
     public func selectTone(_ tone: ToneMode) {
-        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
+        guard tone != selectedTone || activeModifiers.contains(.proofreadOnly)
+            || activeCustomInstruction != nil || awaitingManualAI else { return }
+        guard !settings.normalizeOnlyMode else { return }
         selectedTone = tone
         if activeModifiers.contains(.proofreadOnly) {
             activeModifiers.remove(.proofreadOnly)
@@ -407,7 +445,8 @@ public final class SessionViewModel {
     }
 
     public func selectPronoun(_ pronoun: PronounLevel) {
-        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
+        guard pronoun != selectedPronoun else { return }
+        guard !settings.normalizeOnlyMode else { return }
         selectedPronoun = pronoun
         activeCustomInstruction = nil
         hasFollowUpChain = false
@@ -415,7 +454,8 @@ public final class SessionViewModel {
     }
 
     public func selectTaarof(_ taarof: TaarofLevel) {
-        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
+        guard taarof != selectedTaarof else { return }
+        guard !settings.normalizeOnlyMode else { return }
         selectedTaarof = taarof
         activeCustomInstruction = nil
         hasFollowUpChain = false
@@ -423,7 +463,7 @@ public final class SessionViewModel {
     }
 
     public func toggleModifier(_ modifier: QuickModifier) {
-        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
+        guard !settings.normalizeOnlyMode else { return }
         if activeModifiers.contains(modifier) {
             activeModifiers.remove(modifier)
         } else {
@@ -441,6 +481,8 @@ public final class SessionViewModel {
     }
 
     public func focusPromptBar() {
+        guard !settings.normalizeOnlyMode else { return }
+        isPromptBarOpen = true
         promptFocusRequestID += 1
     }
 
@@ -476,12 +518,14 @@ public final class SessionViewModel {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
-        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
+        guard !settings.normalizeOnlyMode else { return }
         recentPrompts.record(trimmed)
         promptHistoryCursor = nil
         stashedPromptDraft = ""
         customPromptInput = ""
         activeCustomInstruction = trimmed
+        isPromptBarOpen = false
+        isPromptFieldFocused = false
 
         let isDraft = isScratchpadMode && refinedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if !isDraft {
@@ -489,7 +533,6 @@ public final class SessionViewModel {
         }
 
         runAIRefinement(
-            isAutomatic: false,
             bypassCache: false,
             bypassBudget: false,
             customInstruction: trimmed,
@@ -498,15 +541,13 @@ public final class SessionViewModel {
     }
 
     public func resetCustomInstructions() {
-        debounceTask?.cancel()
-        debounceTask = nil
         cancelStreaming()
         activeCustomInstruction = nil
         hasFollowUpChain = false
         customPromptInput = ""
         promptHistoryCursor = nil
         stashedPromptDraft = ""
-        errorMessage = nil
+        clearError()
         fallbackNotice = nil
 
         if isScratchpadMode {
@@ -527,27 +568,40 @@ public final class SessionViewModel {
         recomputeDiff()
 
         if isProviderConfigured && !settings.manualAIOnly {
-            runAIRefinement(isAutomatic: false, bypassCache: false, bypassBudget: false)
+            runAIRefinement()
         }
     }
 
+    /// Asks for a fresh answer to the last request, including a custom instruction.
+    public func regenerate() {
+        guard !isStreaming else { return }
+        guard let instruction = activeCustomInstruction, let source = instructionSource else {
+            runAIRefinement(bypassCache: true, bypassBudget: true)
+            return
+        }
+        runAIRefinement(
+            bypassCache: true,
+            bypassBudget: true,
+            customInstruction: instruction,
+            isDraftFromPrompt: source.isEmpty,
+            instructionText: source
+        )
+    }
+
     public func runAIRefinement(
-        isAutomatic: Bool = false,
         bypassCache: Bool = false,
         bypassBudget: Bool = false,
         customInstruction: String? = nil,
-        isDraftFromPrompt: Bool = false
+        isDraftFromPrompt: Bool = false,
+        instructionText: String? = nil
     ) {
-        debounceTask?.cancel()
-        debounceTask = nil
         cancelStreaming()
-        if settings.normalizeOnlyMode { settings.normalizeOnlyMode = false }
-        errorMessage = nil
+        guard !settings.normalizeOnlyMode else { return }
+        clearError()
         fallbackNotice = nil
         servedFromCache = false
         isBudgetPausedBannerVisible = false
         awaitingManualAI = false
-        showNormalizerBreakdown = false
 
         let isDraftRetry = customInstruction == nil
             && isScratchpadMode
@@ -563,10 +617,12 @@ public final class SessionViewModel {
         let guardInputText: String
         if effectiveIsDraft {
             guard let activeInstruction else { return }
+            instructionSource = ""
             sourceText = ""
             guardInputText = activeInstruction
         } else if let activeInstruction {
-            let current = activeResultText
+            let current = instructionText ?? activeResultText
+            instructionSource = current
             guard !current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             if isScratchpadMode && originalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 originalText = current
@@ -609,28 +665,15 @@ public final class SessionViewModel {
         let fullChain = settings.buildExecutionChain(keychain: keychain, maxOutputTokens: maxTokens, localOnly: false)
 
         if fullChain.isEmpty {
-            errorMessage = LLMError.missingAPIKey(settings.selectedProvider).localizedMessage(for: settings.appLanguage)
+            show(.missingAPIKey(settings.selectedProvider))
             return
-        }
-
-        if isAutomatic && circuitBreaker.isGlobalAutoPaused() {
-            let remaining = circuitBreaker.globalPauseRemainingSeconds()
-            errorMessage = LLMError.circuitBreakerOpen(remaining).localizedMessage(for: settings.appLanguage)
-            return
-        }
-
-        if !isAutomatic {
-            circuitBreaker.resetGlobalAutoPause()
         }
 
         usageTracker.ensureCurrentDay()
         let localChain = settings.buildExecutionChain(keychain: keychain, maxOutputTokens: maxTokens, localOnly: true)
-        let signature = "\(sourceText)|\(selectedTone.rawValue)|\(selectedPronoun.rawValue)|\(selectedTaarof.rawValue)|\(activeModifiers.map(\.rawValue).sorted().joined(separator: ","))|\(activeInstruction ?? "")|\(effectiveIsDraft)"
 
         let decision = requestGuard.evaluate(
             inputText: guardInputText,
-            signature: signature,
-            isAutomatic: isAutomatic,
             maxInputCharacters: settings.maxInputCharacters,
             maxRequestsPerMinute: settings.maxRequestsPerMinute,
             dailyCloudTokensUsed: usageTracker.snapshot.cloudTotalTokens,
@@ -644,13 +687,10 @@ public final class SessionViewModel {
         case .allowed:
             break
         case .blockedInputTooLong(let actual, let limit):
-            errorMessage = LLMError.inputTooLong(actual, limit).localizedMessage(for: settings.appLanguage)
+            show(.inputTooLong(actual, limit))
             return
         case .blockedRateLimit(let wait):
-            errorMessage = LLMError.rateLimitGuard(wait).localizedMessage(for: settings.appLanguage)
-            return
-        case .blockedLoopDetected:
-            errorMessage = LLMError.loopDetected.localizedMessage(for: settings.appLanguage)
+            show(.rateLimitGuard(wait))
             return
         case .softBudgetReached(let used, let budget):
             if !localChain.isEmpty {
@@ -665,129 +705,175 @@ public final class SessionViewModel {
             }
         }
 
-        requestGuard.recordDispatched(signature: signature, isAutomatic: isAutomatic)
+        requestGuard.recordDispatched()
 
         let systemPrompt = presetManager.buildSystemPrompt(for: request, catalog: presetCatalog)
 
         isStreaming = true
-        usedAI = true
+        streamingPreview = ""
         lastRequestTokens = nil
-        var accumulated = ""
-        var currentConfig = chainToExecute[0]
-        var currentIsFallback = false
+        runID += 1
+        let run = runID
+        let promptTokens = TokenEstimator.estimateTokens(
+            for: systemPrompt + PresetManager.buildUserPrompt(for: request)
+        )
 
         activeTask = Task { [weak self] in
             guard let self else { return }
+            var attempt = Attempt(config: chainToExecute[0])
             do {
-                let eventStream = resilientLLM.streamWithFallback(
+                let events = resilientLLM.streamWithFallback(
                     request: request,
                     systemPrompt: systemPrompt,
                     chain: chainToExecute,
                     keychain: keychain,
                     firstTokenTimeoutSeconds: settings.firstTokenTimeoutSeconds > 0 ? settings.firstTokenTimeoutSeconds : nil
                 )
+                var lastPreview = ContinuousClock.now - Self.previewInterval
 
-                for try await event in eventStream {
-                    try Task.checkCancellation()
+                for try await event in events {
+                    guard runID == run else { throw CancellationError() }
                     switch event {
-                    case .attemptStarted(let config, let attemptIndex, _):
-                        accumulated = ""
-                        currentConfig = config
-                        currentIsFallback = attemptIndex > 0
-                        self.activeModelLabel = config.model
-                        self.activeProviderUsed = config.provider
-                        self.usedFallbackModel = currentIsFallback
+                    case .attemptStarted(let config, let index, _):
+                        attempt = Attempt(config: config, isFallback: index > 0)
+                        streamingPreview = ""
                     case .failedOver(let from, let to, _):
-                        accumulated = ""
-                        self.fallbackNotice = self.settings.appLanguage == .persian
+                        fallbackNotice = settings.appLanguage == .persian
                             ? "تغییر خودکار از \(from.model) به \(to.model)"
                             : "Switched from \(from.model) to \(to.model)"
-                    case .textDelta(let chunk):
-                        accumulated += chunk
-                        let cleanedPreview = LLMOutputCleaner.clean(accumulated)
-                        self.refinedText = cleanedPreview
-                        self.recomputeDiff()
+                    case .textDelta(let delta):
+                        attempt.text += delta
+                        let now = ContinuousClock.now
+                        if now - lastPreview >= Self.previewInterval {
+                            lastPreview = now
+                            streamingPreview = LLMOutputCleaner.clean(attempt.text)
+                        }
                     case .usage(let usage):
-                        self.lastRequestTokens = usage
-                        self.usageTracker.recordUsage(
+                        attempt.usageRecorded = true
+                        lastRequestTokens = usage
+                        usageTracker.recordUsage(
                             usage,
-                            provider: currentConfig.provider,
-                            usedFallback: currentIsFallback
+                            provider: attempt.config.provider,
+                            usedFallback: attempt.isFallback
                         )
                     }
                 }
-
-                let cleanedFinal = LLMOutputCleaner.clean(accumulated)
-                let finalOutput: String
-                if PersianNormalizer.containsPersian(cleanedFinal) {
-                    let postPass = normalizer.normalize(cleanedFinal, options: settings.normalizerOptions)
-                    finalOutput = postPass.normalizedText
-                } else {
-                    finalOutput = cleanedFinal
-                }
-
-                if request.modifiers.contains(.proofreadOnly),
-                   request.customInstruction == nil,
-                   !request.isDraftFromPrompt,
-                   !RefinementGuard.isAcceptableProofread(original: sourceText, revised: finalOutput) {
-                    self.refinedText = sourceText
-                    self.lastResultText = sourceText
-                    self.isStreaming = false
-                    self.recomputeDiff()
-                    self.errorMessage = self.settings.appLanguage == .persian
-                        ? "مدل به‌جای اصلاح خطا، متن را بازنویسی کرد؛ برای حفظ متن شما فقط اصلاحات آفلاین اعمال شد. (⌘R برای تلاش دوباره)"
-                        : "The model rewrote the text instead of only fixing errors, so only the offline fixes were applied. Press ⌘R to retry."
-                    return
-                }
-                self.refinedText = finalOutput
-                self.lastResultText = finalOutput
-                self.isStreaming = false
-                self.recomputeDiff()
-
-                self.responseCache.set(
-                    CachedRefinement(
-                        text: finalOutput,
-                        modelUsed: currentConfig.model,
-                        providerUsed: currentConfig.provider,
-                        usedFallback: currentIsFallback
-                    ),
-                    for: cacheKey
-                )
-            } catch is CancellationError {
-                self.isStreaming = false
-            } catch let error as LLMError {
-                self.isStreaming = false
-                if error != .cancelled {
-                    self.errorMessage = error.localizedMessage(for: self.settings.appLanguage)
-                }
+                guard runID == run else { throw CancellationError() }
+                finish(attempt, request: request, sourceText: sourceText, cacheKey: cacheKey)
             } catch {
-                self.isStreaming = false
-                self.errorMessage = error.localizedDescription
+                recordUnfinishedUsage(attempt, promptTokens: promptTokens)
+                guard runID == run else { return }
+                endStreaming()
+                switch error {
+                case is CancellationError, LLMError.cancelled: break
+                case let error as LLMError: show(error)
+                default: errorMessage = error.localizedDescription
+                }
             }
         }
     }
 
+    private static let previewInterval = Duration.milliseconds(100)
+
+    /// One model's try at a request. A fallback starts a new one.
+    private struct Attempt {
+        var config: LLMConfiguration
+        var isFallback = false
+        var text = ""
+        var usageRecorded = false
+    }
+
+    private func finish(
+        _ attempt: Attempt,
+        request: RefinementRequest,
+        sourceText: String,
+        cacheKey: RefinementCacheKey
+    ) {
+        endStreaming()
+        let cleaned = LLMOutputCleaner.clean(attempt.text)
+        let output = PersianNormalizer.containsPersian(cleaned)
+            ? normalizer.normalize(cleaned, options: settings.normalizerOptions).normalizedText
+            : cleaned
+        guard !output.isEmpty else {
+            show(.emptyResponse)
+            return
+        }
+
+        if request.modifiers.contains(.proofreadOnly),
+           request.customInstruction == nil,
+           !request.isDraftFromPrompt,
+           !RefinementGuard.isAcceptableProofread(original: sourceText, revised: output) {
+            commit(sourceText)
+            errorMessage = settings.appLanguage == .persian
+                ? "مدل به‌جای اصلاح خطا، متن را بازنویسی کرد؛ برای حفظ متن شما فقط اصلاحات آفلاین اعمال شد."
+                : "The model rewrote the text instead of only fixing errors, so only the offline fixes were applied."
+            return
+        }
+
+        usedAI = true
+        activeModelLabel = attempt.config.model
+        activeProviderUsed = attempt.config.provider
+        usedFallbackModel = attempt.isFallback
+        commit(output)
+        responseCache.set(
+            CachedRefinement(
+                text: output,
+                modelUsed: attempt.config.model,
+                providerUsed: attempt.config.provider,
+                usedFallback: attempt.isFallback
+            ),
+            for: cacheKey
+        )
+    }
+
+    private func commit(_ text: String) {
+        refinedText = text
+        lastResultText = text
+        recomputeDiff()
+    }
+
+    private func endStreaming() {
+        activeTask = nil
+        isStreaming = false
+        streamingPreview = nil
+    }
+
+    /// Providers bill for stopped and failed answers too, so an estimate is counted when no
+    /// exact number arrived. Nothing is counted when no text came back, such as a rejected key.
+    private func recordUnfinishedUsage(_ attempt: Attempt, promptTokens: Int) {
+        guard !attempt.usageRecorded, !attempt.text.isEmpty else { return }
+        usageTracker.recordUsage(
+            TokenUsage(
+                promptTokens: promptTokens,
+                completionTokens: TokenEstimator.estimateTokens(for: attempt.text),
+                isEstimated: true
+            ),
+            provider: attempt.config.provider,
+            usedFallback: attempt.isFallback
+        )
+    }
+
+    /// Stops any request and returns to the last committed result.
     public func cancelStreaming() {
         debounceTask?.cancel()
         debounceTask = nil
         activeTask?.cancel()
-        activeTask = nil
-        isStreaming = false
+        runID += 1
+        endStreaming()
     }
 
     public func acceptAndReplace() {
-        let output = activeResultText
-        guard !output.isEmpty else {
+        guard canApplyResult else { return }
+        if !mainActionCopies && !hasChanges {
             onClosePanel?()
             return
         }
-        cancelStreaming()
+        let output = activeResultText
         lastResultText = output
         recordEditHistory(output: output)
 
-        if isScratchpadMode {
+        if mainActionCopies {
             onCopyToClipboard?(output)
-            showToast(L10n.copiedToast(settings.appLanguage))
             triggerCopiedFeedback()
             return
         }
@@ -799,21 +885,21 @@ public final class SessionViewModel {
     }
 
     public func copyActiveResult() {
+        guard canApplyResult else { return }
         let output = activeResultText
-        guard !output.isEmpty else { return }
         lastResultText = output
         recordEditHistory(output: output)
         onCopyToClipboard?(output)
-        showToast(L10n.copiedToast(settings.appLanguage))
         triggerCopiedFeedback()
     }
 
     public func openHistoryItem(_ item: EditHistoryItem) {
-        debounceTask?.cancel()
-        debounceTask = nil
         cancelStreaming()
-        errorMessage = nil
-        toastMessage = nil
+        clearError()
+        notice = nil
+        isPromptBarOpen = false
+        isPromptFieldFocused = false
+        promptFocusRequestID = 0
         activeModelLabel = nil
         activeProviderUsed = nil
         usedFallbackModel = false
@@ -822,7 +908,6 @@ public final class SessionViewModel {
         lastRequestTokens = nil
         isBudgetPausedBannerVisible = false
         awaitingManualAI = false
-        showNormalizerBreakdown = false
         customPromptInput = ""
         activeCustomInstruction = nil
         hasFollowUpChain = false
@@ -862,6 +947,7 @@ public final class SessionViewModel {
     public func loadSampleText() {
         let sample = "سلام ,من برنامه نویس هستم و برای توسعه وب سایت با SwiftUI از 3 ابزار مختلف استفاده می کنم . می خواستم بدونم ایا این نرم افزار به خوبی کار می کند ?"
         startSession(capturedText: sample)
+        hasReplaceTarget = false
     }
 
     private func triggerCopiedFeedback() {
@@ -944,70 +1030,6 @@ public final class SessionViewModel {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .isEmpty
         guard hasText, isProviderConfigured else { return }
-        runAIRefinement(isAutomatic: false, bypassCache: false, bypassBudget: false)
+        runAIRefinement()
     }
-
-    private func showToast(_ message: String) {
-        toastTask?.cancel()
-        toastMessage = message
-        toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.8))
-            guard !Task.isCancelled else { return }
-            self?.toastMessage = nil
-        }
-    }
-}
-
-@Observable
-@MainActor
-public final class SettingsUIState {
-    public enum SettingsTab: String, CaseIterable, Identifiable {
-        case general
-        case aiProvider
-        case normalizer
-        case presets
-
-        public var id: String { rawValue }
-    }
-
-    public var selectedTab: SettingsTab = .general
-    public var launchAtLogin: Bool = false
-    public var launchError: String?
-    public var isRecordingHotkey: Bool = false
-    public var keyMonitor: Any?
-
-    public var apiKeyInput: String = ""
-    public var hasSavedKey: Bool = false
-    public var revealAPIKey: Bool = false
-    public var customModelInput: String = ""
-    public var ollamaModels: [String] = []
-    public var isTesting: Bool = false
-    public var testStatusMessage: String?
-    public var testSucceeded: Bool?
-    public var isTestingFallbackID: UUID?
-    public var fallbackTestMessage: String?
-
-    public var samplePreviewInput: String = "سلام ,من برنامه نویس هستم و 3 كتاب در https://viramatn.ir مي خوانم ?"
-    public var presetsStatusNote: String?
-    public var selectedPresetSection: PresetSection = .tones
-    public var basePromptDraft: String = ""
-    public var selectedPresetEntryID: String?
-    public var entryInstructionDraft: String = ""
-    public var accessibilityPollTask: Task<Void, Never>?
-
-    public init() {}
-}
-
-@Observable
-@MainActor
-public final class OnboardingUIState {
-    public var currentStep: Int = 0
-    public var selectedProvider: LLMProviderKind = .gemini
-    public var apiKeyInput: String = ""
-    public var revealAPIKey: Bool = false
-    public var testResult: String?
-    public var isTesting: Bool = false
-    public var pollTask: Task<Void, Never>?
-
-    public init() {}
 }

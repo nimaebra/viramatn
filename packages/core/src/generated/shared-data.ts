@@ -124,62 +124,131 @@ export const SHARED_PROVIDERS = [
     "displayNameEn": "Google Gemini",
     "displayNameFa": "Google Gemini",
     "defaultBaseURL": "https://generativelanguage.googleapis.com/v1beta/openai",
-    "defaultModel": "gemini-2.5-flash",
+    "defaultModel": "gemini-3.5-flash-lite",
     "recommendedModels": [
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-      "gemini-2.5-pro"
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash",
+      "gemini-2.5-flash-lite"
     ],
     "requiresAPIKey": true,
     "supportsCustomBaseURL": false,
-    "apiKeyHelpURL": "https://aistudio.google.com/apikey"
+    "apiKeyHelpURL": "https://aistudio.google.com/apikey",
+    "modelParams": {
+      "gemini-3.5-flash-lite": {
+        "reasoningEffort": "minimal"
+      },
+      "gemini-3.8-flash": {
+        "reasoningEffort": "low"
+      },
+      "gemini-2.5-flash-lite": {
+        "reasoningEffort": "none"
+      }
+    },
+    "retiredModels": {
+      "gemini-2.5-flash": "gemini-3.5-flash-lite",
+      "gemini-2.5-pro": "gemini-3.8-flash",
+      "gemini-2.0-flash": "gemini-3.5-flash-lite",
+      "gemini-2.0-flash-lite": "gemini-3.5-flash-lite"
+    }
   },
   {
     "id": "groq",
     "displayNameEn": "Groq",
     "displayNameFa": "Groq",
     "defaultBaseURL": "https://api.groq.com/openai/v1",
-    "defaultModel": "llama-3.3-70b-versatile",
+    "defaultModel": "openai/gpt-oss-120b",
     "recommendedModels": [
-      "llama-3.3-70b-versatile",
-      "llama-3.1-8b-instant",
-      "meta-llama/llama-4-scout-17b-16e-instruct",
-      "qwen/qwen3-32b"
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b"
     ],
     "requiresAPIKey": true,
     "supportsCustomBaseURL": false,
-    "apiKeyHelpURL": "https://console.groq.com/keys"
+    "apiKeyHelpURL": "https://console.groq.com/keys",
+    "modelParams": {
+      "openai/gpt-oss-120b": {
+        "reasoningEffort": "low",
+        "includeReasoning": false
+      },
+      "openai/gpt-oss-20b": {
+        "reasoningEffort": "low",
+        "includeReasoning": false
+      }
+    },
+    "retiredModels": {
+      "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+      "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+      "meta-llama/llama-4-scout-17b-16e-instruct": "openai/gpt-oss-120b",
+      "qwen/qwen3-32b": "openai/gpt-oss-120b"
+    }
   },
   {
     "id": "openRouter",
     "displayNameEn": "OpenRouter",
     "displayNameFa": "OpenRouter",
     "defaultBaseURL": "https://openrouter.ai/api/v1",
-    "defaultModel": "meta-llama/llama-3.3-70b-instruct:free",
+    "defaultModel": "google/gemma-4-31b-it:free",
     "recommendedModels": [
-      "meta-llama/llama-3.3-70b-instruct:free",
-      "google/gemma-3-27b-it:free",
-      "qwen/qwen3-32b:free",
-      "google/gemini-2.5-flash",
-      "anthropic/claude-sonnet-4"
+      "google/gemma-4-31b-it:free",
+      "z-ai/glm-5.3:free",
+      "google/gemini-3.5-flash-lite",
+      "google/gemini-3.8-flash",
+      "anthropic/claude-haiku-5.5",
+      "anthropic/claude-sonnet-5.6"
     ],
     "requiresAPIKey": true,
     "supportsCustomBaseURL": false,
-    "apiKeyHelpURL": "https://openrouter.ai/keys"
+    "apiKeyHelpURL": "https://openrouter.ai/keys",
+    "modelParams": {
+      "z-ai/glm-5.3:free": {
+        "reasoningEffort": "low"
+      },
+      "google/gemini-3.5-flash-lite": {
+        "reasoningEffort": "minimal"
+      },
+      "google/gemini-3.8-flash": {
+        "reasoningEffort": "low"
+      },
+      "anthropic/claude-haiku-5.5": {
+        "reasoningEffort": "none"
+      },
+      "anthropic/claude-sonnet-5.6": {
+        "reasoningEffort": "low"
+      }
+    },
+    "retiredModels": {
+      "meta-llama/llama-3.3-70b-instruct:free": "google/gemma-4-31b-it:free",
+      "google/gemma-3-27b-it:free": "google/gemma-4-31b-it:free",
+      "qwen/qwen3-32b:free": "google/gemma-4-31b-it:free",
+      "google/gemini-2.5-flash": "google/gemini-3.5-flash-lite",
+      "anthropic/claude-sonnet-4": "anthropic/claude-sonnet-5.6"
+    }
   },
   {
     "id": "deepSeek",
     "displayNameEn": "DeepSeek",
     "displayNameFa": "DeepSeek",
-    "defaultBaseURL": "https://api.deepseek.com/v1",
-    "defaultModel": "deepseek-chat",
+    "defaultBaseURL": "https://api.deepseek.com",
+    "defaultModel": "deepseek-flash",
     "recommendedModels": [
-      "deepseek-chat",
-      "deepseek-reasoner"
+      "deepseek-flash",
+      "deepseek-v4-pro"
     ],
     "requiresAPIKey": true,
     "supportsCustomBaseURL": false,
-    "apiKeyHelpURL": "https://platform.deepseek.com/api_keys"
+    "apiKeyHelpURL": "https://platform.deepseek.com/api_keys",
+    "modelParams": {
+      "deepseek-flash": {
+        "thinking": "disabled"
+      },
+      "deepseek-v4-pro": {
+        "thinking": "disabled"
+      }
+    },
+    "retiredModels": {
+      "deepseek-chat": "deepseek-flash",
+      "deepseek-reasoner": "deepseek-flash",
+      "deepseek-v4-flash": "deepseek-flash"
+    }
   },
   {
     "id": "ollama",
@@ -195,22 +264,28 @@ export const SHARED_PROVIDERS = [
     ],
     "requiresAPIKey": false,
     "supportsCustomBaseURL": true,
-    "apiKeyHelpURL": "https://ollama.com/download"
+    "apiKeyHelpURL": "https://ollama.com/download",
+    "modelParams": {},
+    "retiredModels": {}
   },
   {
     "id": "custom",
     "displayNameEn": "Custom (OpenAI-Compatible)",
     "displayNameFa": "سفارشی (سازگار با ⁦OpenAI⁩)",
     "defaultBaseURL": "https://api.openai.com/v1",
-    "defaultModel": "gpt-4.1-mini",
+    "defaultModel": "gpt-6-luna",
     "recommendedModels": [
-      "gpt-4.1-mini",
-      "gpt-4.1",
-      "gpt-4o-mini"
+      "gpt-6-luna"
     ],
     "requiresAPIKey": false,
     "supportsCustomBaseURL": true,
-    "apiKeyHelpURL": null
+    "apiKeyHelpURL": null,
+    "modelParams": {},
+    "retiredModels": {
+      "gpt-4.1-mini": "gpt-6-luna",
+      "gpt-4.1": "gpt-6-luna",
+      "gpt-4o-mini": "gpt-6-luna"
+    }
   }
 ] as const;
 
@@ -225,54 +300,18 @@ export const SHARED_I18N = {
     "punctuation": "علائم نگارشی",
     "digits": "عدد"
   },
-  "normalizerBreakdownTitle": "جزئیات نرمال‌ساز آفلاین",
-  "zeroTokens": "۰ توکن",
-  "normalizerRows": {
-    "zwnjTitle": "نیم‌فاصله (ZWNJ)",
-    "zwnjExample": "می‌روم، کتاب‌ها",
-    "charsTitle": "تبدیل حروف عربی",
-    "charsExample": "ي/ك ← ی/ک",
-    "punctTitle": "علائم نگارشی و فاصله",
-    "punctExample": "، ؛ ؟ «»",
-    "digitsTitle": "تبدیل هوشمند ارقام",
-    "digitsExample": "123 → ۱۲۳"
-  },
-  "tabs": {
-    "overview": "کامل",
-    "diff": "تغییرات",
-    "clean": "نهایی"
-  },
-  "sections": {
-    "original": "متن نوشته‌شده",
-    "fixed": "نسخهٔ اصلاح‌شده",
-    "wordDiff": "تفاوت کلمه‌به‌کلمه"
-  },
   "actions": {
     "replace": "جایگزینی",
     "copy": "کپی",
-    "regenerate": "تنظیم دوباره",
-    "normalizeOnly": "فقط نرمال‌سازی",
-    "noAIBadge": "بدون AI",
     "refineWithAI": "ویرایش با هوش مصنوعی",
     "openSettings": "تنظیمات",
     "retry": "تلاش مجدد",
     "stop": "توقف",
     "reset": "بازگشت به اصل",
     "close": "بستن",
-    "save": "ذخیره",
     "testConnection": "آزمایش اتصال",
     "fetchOllamaModels": "دریافت مدل‌های Ollama",
-    "paste": "چسباندن",
     "clear": "پاک کردن"
-  },
-  "status": {
-    "streaming": "در حال ویرایش هوشمند...",
-    "copied": "در کلیپ‌بورد کپی شد",
-    "replaced": "متن جایگزین شد",
-    "readOnlyHint": "متن انتخاب‌شده قابل ویرایش مستقیم نیست؛ از دکمهٔ کپی استفاده کنید.",
-    "proofreadGuardWarning": "پاسخ مدل ساختار جمله را تغییر داد؛ نسخهٔ نرمال‌سازی‌شده حفظ شد.",
-    "missingKeyBanner": "نرمال‌ساز آفلاین انجام شد. برای بازنویسی لحن، کلید {provider} را در تنظیمات وارد کنید.",
-    "localNormalizerBanner": "نرمال‌ساز محلی • بدون هوش مصنوعی (۰ توکن)"
   },
   "tones": {
     "colloquial": "محاوره‌ای",
@@ -285,20 +324,10 @@ export const SHARED_I18N = {
     "politeYou": "شما",
     "respectful": "محترمانه (بفرمایید)"
   },
-  "pronounsCompact": {
-    "informalYou": "تو",
-    "politeYou": "شما",
-    "respectful": "محترمانه"
-  },
   "taarof": {
     "minimal": "ساده و مستقیم",
     "balanced": "متعادل",
     "polite": "مؤدبانه و با تعارف"
-  },
-  "taarofCompact": {
-    "minimal": "ساده",
-    "balanced": "متعادل",
-    "polite": "با تعارف"
   },
   "modifiers": {
     "proofreadOnly": "فقط اصلاح خطا",
@@ -311,46 +340,112 @@ export const SHARED_I18N = {
     "toLatin": "تبدیل به ارقام انگلیسی (0-9)"
   },
   "promptBar": {
-    "placeholderEdit": "تغییر دلخواه بنویسید... (خلاصه، رسمی‌تر، نکات کلیدی...)",
-    "placeholderDraft": "چه متنی بنویسم؟ (مثلاً: ایمیل رسمی مرخصی)",
-    "activePrefix": "دستور فعال:",
-    "recentTooltip": "دستورهای اخیر (↑ / ↓)",
-    "clearRecent": "پاک کردن دستورهای اخیر"
+    "placeholderEdit": "تغییر دلخواه بنویسید... (خلاصه، رسمی‌تر، نکات کلیدی...)"
   },
-  "scratchpadHint": "متن خود را اینجا بنویسید یا بچسبانید، سپس نرمال‌سازی یا ویرایش با هوش مصنوعی را بزنید...",
   "extension": {
-    "badgeTooltip": "باز کردن ویرامتن",
-    "enableOnSite": "نمایش نشانگر شناور در این سایت",
-    "openFullSettings": "تنظیمات کامل افزونه",
-    "privacyNote": "کلید API فقط به‌صورت محلی در مرورگر شما (chrome.storage.local) ذخیره می‌شود و مستقیماً به ارائه‌دهندهٔ انتخابی ارسال می‌گردد.",
-    "shortcutHint": "میان‌بر باز کردن پنجره در صفحات وب: Alt+Shift+E",
-    "generalTab": "عمومی",
-    "aiTab": "هوش مصنوعی",
-    "normalizerTab": "نرمال‌ساز",
-    "sitesTab": "سایت‌ها",
-    "themeLabel": "ظاهر (Theme)",
+    "privacyNote": "کلید فقط در همین مرورگر ذخیره می‌شود و مستقیم به ارائه‌دهندهٔ انتخابی شما فرستاده می‌شود.",
+    "shortcutHint": "میان‌بر باز کردن کارت در صفحه‌ها: Alt+Shift+E",
+    "themeLabel": "پوسته",
     "themeSystem": "هماهنگ با سیستم",
     "themeLight": "روشن",
     "themeDark": "تیره",
     "languageLabel": "زبان رابط",
-    "showBadgeLabel": "نمایش دکمهٔ شناور ویرامتن هنگام نوشتن فارسی",
-    "autoRunAILabel": "اجرای خودکار هوش مصنوعی هنگام باز شدن پنجره",
-    "providerLabel": "ارائه‌دهندهٔ هوش مصنوعی",
+    "providerLabel": "ارائه‌دهنده",
     "apiKeyLabel": "کلید API",
     "apiKeyPlaceholder": "کلید خود را وارد کنید...",
     "modelLabel": "مدل",
-    "customModelPlaceholder": "نام دلخواه مدل...",
-    "baseUrlLabel": "نشانی پایه (Base URL)",
+    "baseUrlLabel": "نشانی سرور",
     "disabledHostsLabel": "سایت‌های غیرفعال‌شده",
     "disabledHostsEmpty": "هیچ سایتی غیرفعال نشده است.",
     "removeSite": "حذف",
-    "connectionOk": "اتصال موفق بود!",
     "savedToast": "تنظیمات ذخیره شد",
     "normChars": "اصلاح حروف عربی به فارسی (ي/ك ← ی/ک، حذف کشیده)",
     "normHalfSpace": "تنظیم نیم‌فاصلهٔ خودکار (می‌، ها، تر، واژه‌های مرکب)",
     "normPunctuation": "علائم نگارشی و فاصله‌گذاری فارسی (، ؛ ؟ «»)",
     "normDigits": "تبدیل ارقام"
-  }
+  },
+  "card": {
+    "open": "بررسی متن با ویرامتن",
+    "working": "در حال ویرایش…",
+    "noChanges": "نیازی به اصلاح نبود",
+    "oneChange": "۱ اصلاح",
+    "changes": "{count} اصلاح",
+    "newText": "متن تازه",
+    "more": "گزینه‌های بیشتر",
+    "view": "نمایش",
+    "viewDiff": "متن با تغییرات",
+    "viewClean": "متن نهایی (قابل ویرایش)",
+    "viewCompare": "مقایسه با متن اصلی",
+    "tone": "لحن",
+    "pronoun": "ضمیر",
+    "taarof": "تعارف",
+    "offlineOnly": "فقط آفلاین (بدون هوش مصنوعی)",
+    "offlineNotice": "هوش مصنوعی خاموش است.",
+    "turnOn": "روشن کردن",
+    "custom": "دستور دلخواه",
+    "send": "ارسال دستور",
+    "newAnswer": "پاسخ تازه",
+    "copied": "کپی شد",
+    "copiedInstead": "جایگزینی در این صفحه ممکن نبود. متن کپی شد؛ آن را بچسبانید.",
+    "copyFailed": "کپی انجام نشد. متن را انتخاب و دستی کپی کنید.",
+    "proofreadGuard": "مدل به‌جای اصلاح خطا، متن را بازنویسی کرد؛ فقط اصلاحات آفلاین اعمال شد.",
+    "reloadPage": "افزونه به‌روز شده است؛ این صفحه را دوباره بارگذاری کنید.",
+    "chips": {
+      "proofreadOnly": "غلط‌گیری",
+      "naturalFlow": "روان‌تر",
+      "shorter": "کوتاه‌تر"
+    }
+  },
+  "errors": {
+    "missingKey": "برای ویرایش با هوش مصنوعی، کلید {provider} را در تنظیمات وارد کنید.",
+    "invalidBaseURL": "نشانی سرور معتبر نیست. آن را در تنظیمات بررسی کنید.",
+    "unauthorized": "کلید API پذیرفته نشد. آن را در تنظیمات بررسی کنید.",
+    "rateLimited": "سقف درخواست {provider} پر شده است. کمی بعد دوباره تلاش کنید.",
+    "modelNotFound": "این مدل در دسترس نیست. مدل دیگری در تنظیمات انتخاب کنید.",
+    "ollamaNotRunning": "Ollama روی این رایانه اجرا نیست. آن را باز کنید و دوباره تلاش کنید.",
+    "network": "اتصال به {provider} برقرار نشد. اینترنت را بررسی کنید.",
+    "server": "{provider} خطا داد. دوباره تلاش کنید.",
+    "empty": "مدل پاسخی نداد. دوباره تلاش کنید.",
+    "incomplete": "پاسخ ناتمام ماند و استفاده نشد. دوباره تلاش کنید.",
+    "runaway": "پاسخ مدل تکراری شد و متوقف شد. دوباره تلاش کنید.",
+    "cancelled": "درخواست متوقف شد.",
+    "inputTooLong": "متن برای هوش مصنوعی بلند است (حداکثر {limit} نویسه). اصلاحات آفلاین انجام شد.",
+    "rateLimitGuard": "درخواست‌ها پشت سر هم زیاد شد. {seconds} ثانیهٔ دیگر تلاش کنید."
+  },
+  "options": {
+    "writing": "نگارش",
+    "advanced": "تنظیمات پیشرفته",
+    "defaultTone": "لحن پیش‌فرض",
+    "defaultPronoun": "ضمیر پیش‌فرض",
+    "defaultTaarof": "تعارف پیش‌فرض",
+    "getKey": "دریافت کلید",
+    "otherModel": "مدل دیگر…",
+    "testing": "در حال آزمایش…",
+    "connected": "اتصال برقرار است.",
+    "ollamaFound": "{count} مدل پیدا شد.",
+    "ollamaNone": "هنوز مدلی روی Ollama نصب نشده است.",
+    "showButton": "دکمهٔ ویرامتن کنار متن فارسی دیده شود",
+    "autoRun": "با باز شدن کارت، هوش مصنوعی خودکار اجرا شود",
+    "autoRunHint": "اگر خاموش باشد، کارت فقط اصلاحات آفلاین را نشان می‌دهد و توکنی مصرف نمی‌شود.",
+    "offlineHint": "هیچ متنی به سرور هوش مصنوعی فرستاده نمی‌شود.",
+    "offlineRules": "اصلاحات آفلاین",
+    "version": "نسخهٔ {version}",
+    "releases": "نسخه‌های جدید",
+    "ai": "هوش مصنوعی",
+    "appearance": "زبان و ظاهر",
+    "modelName": "نام مدل"
+  },
+  "popup": {
+    "editField": "بررسی متن در این صفحه",
+    "noField": "اول روی کادر متن کلیک کنید یا متنی را انتخاب کنید.",
+    "placeholder": "متن فارسی را اینجا بنویسید یا بچسبانید…",
+    "check": "بررسی متن",
+    "edit": "ویرایش متن اصلی",
+    "siteToggle": "دکمهٔ ویرامتن در {host}",
+    "setUp": "افزودن کلید"
+  },
+  "original": "متن اصلی",
+  "edited": "متن ویرایش‌شده"
 },
   en: {
   "appName": "ViraMatn",
@@ -362,54 +457,18 @@ export const SHARED_I18N = {
     "punctuation": "punctuation",
     "digits": "digits"
   },
-  "normalizerBreakdownTitle": "Offline Normalizer Breakdown",
-  "zeroTokens": "0 tokens",
-  "normalizerRows": {
-    "zwnjTitle": "Half-Space (ZWNJ)",
-    "zwnjExample": "می‌روم، کتاب‌ها",
-    "charsTitle": "Arabic → Persian Chars",
-    "charsExample": "ي/ك ← ی/ک",
-    "punctTitle": "Punctuation & Spacing",
-    "punctExample": "، ؛ ؟ «»",
-    "digitsTitle": "Smart Digits",
-    "digitsExample": "123 → ۱۲۳"
-  },
-  "tabs": {
-    "overview": "All",
-    "diff": "Diff",
-    "clean": "Clean"
-  },
-  "sections": {
-    "original": "Original",
-    "fixed": "Fixed",
-    "wordDiff": "Word Diff"
-  },
   "actions": {
     "replace": "Replace",
     "copy": "Copy",
-    "regenerate": "Regenerate",
-    "normalizeOnly": "Normalize Only",
-    "noAIBadge": "No AI",
     "refineWithAI": "Refine with AI",
     "openSettings": "Settings",
     "retry": "Retry",
     "stop": "Stop",
     "reset": "Reset",
     "close": "Close",
-    "save": "Save",
     "testConnection": "Test Connection",
     "fetchOllamaModels": "Fetch Ollama Models",
-    "paste": "Paste",
     "clear": "Clear"
-  },
-  "status": {
-    "streaming": "Refining...",
-    "copied": "Copied to clipboard",
-    "replaced": "Text replaced",
-    "readOnlyHint": "Selection is read-only; use Copy instead.",
-    "proofreadGuardWarning": "AI output altered sentence structure in Proofread mode; kept offline normalized text.",
-    "missingKeyBanner": "Offline normalization applied. Add a {provider} key in Settings for AI tone refinement.",
-    "localNormalizerBanner": "Local Normalizer · No AI (0 tokens)"
   },
   "tones": {
     "colloquial": "Colloquial",
@@ -422,20 +481,10 @@ export const SHARED_I18N = {
     "politeYou": "شما (Polite)",
     "respectful": "Respectful"
   },
-  "pronounsCompact": {
-    "informalYou": "تو",
-    "politeYou": "شما",
-    "respectful": "Respectful"
-  },
   "taarof": {
     "minimal": "Direct",
     "balanced": "Balanced",
     "polite": "Polite & Ta'arof"
-  },
-  "taarofCompact": {
-    "minimal": "Direct",
-    "balanced": "Balanced",
-    "polite": "Polite"
   },
   "modifiers": {
     "proofreadOnly": "Proofread Only",
@@ -448,45 +497,111 @@ export const SHARED_I18N = {
     "toLatin": "Convert to Latin (0-9)"
   },
   "promptBar": {
-    "placeholderEdit": "Describe your change... (summarize, polish, bullet points...)",
-    "placeholderDraft": "Ask ViraMatn to draft... (e.g., formal leave email)",
-    "activePrefix": "Applied:",
-    "recentTooltip": "Recent prompts (↑ / ↓)",
-    "clearRecent": "Clear Recent Prompts"
+    "placeholderEdit": "Describe your change... (summarize, polish, bullet points...)"
   },
-  "scratchpadHint": "Type or paste Persian text here, then normalize or refine with AI...",
   "extension": {
-    "badgeTooltip": "Open ViraMatn",
-    "enableOnSite": "Show floating badge on this site",
-    "openFullSettings": "Open Full Settings",
-    "privacyNote": "Your API key is stored locally in chrome.storage.local and sent directly to your chosen provider with no middleman server.",
-    "shortcutHint": "Page overlay shortcut: Alt+Shift+E",
-    "generalTab": "General",
-    "aiTab": "AI Provider",
-    "normalizerTab": "Normalizer",
-    "sitesTab": "Sites",
-    "themeLabel": "Appearance",
+    "privacyNote": "Your key is stored only in this browser and sent straight to the provider you chose.",
+    "shortcutHint": "Shortcut to open the card on pages: Alt+Shift+E",
+    "themeLabel": "Theme",
     "themeSystem": "Match System",
     "themeLight": "Light",
     "themeDark": "Dark",
     "languageLabel": "Interface Language",
-    "showBadgeLabel": "Show floating ViraMatn badge when writing Persian",
-    "autoRunAILabel": "Automatically run AI refinement when popover opens",
-    "providerLabel": "AI Provider",
+    "providerLabel": "Provider",
     "apiKeyLabel": "API Key",
     "apiKeyPlaceholder": "Paste your API key...",
     "modelLabel": "Model",
-    "customModelPlaceholder": "Custom model name...",
-    "baseUrlLabel": "Base URL",
+    "baseUrlLabel": "Server address",
     "disabledHostsLabel": "Disabled Websites",
     "disabledHostsEmpty": "No websites disabled.",
     "removeSite": "Remove",
-    "connectionOk": "Connection succeeded!",
     "savedToast": "Settings saved",
     "normChars": "Normalize Arabic letters (ي/ك → ی/ک, strip tatweel)",
     "normHalfSpace": "Auto ZWNJ half-spaces (می‌, ها, تر, compounds)",
     "normPunctuation": "Persian punctuation & spacing (، ؛ ؟ «»)",
     "normDigits": "Digit conversion"
-  }
+  },
+  "card": {
+    "open": "Check text with ViraMatn",
+    "working": "Working…",
+    "noChanges": "No changes needed",
+    "oneChange": "1 change",
+    "changes": "{count} changes",
+    "newText": "New text",
+    "more": "More options",
+    "view": "View",
+    "viewDiff": "Marked changes",
+    "viewClean": "Final text (editable)",
+    "viewCompare": "Compare with original",
+    "tone": "Tone",
+    "pronoun": "Pronoun",
+    "taarof": "Ta'arof",
+    "offlineOnly": "Offline only (no AI)",
+    "offlineNotice": "AI is turned off.",
+    "turnOn": "Turn on",
+    "custom": "Custom instruction",
+    "send": "Send instruction",
+    "newAnswer": "New answer",
+    "copied": "Copied",
+    "copiedInstead": "This page did not allow replacing. The text was copied; paste it instead.",
+    "copyFailed": "Copying failed. Select the text and copy it yourself.",
+    "proofreadGuard": "The model rewrote the text instead of only fixing errors, so only the offline fixes were applied.",
+    "reloadPage": "The extension was updated. Reload this page.",
+    "chips": {
+      "proofreadOnly": "Fix errors",
+      "naturalFlow": "Smoother",
+      "shorter": "Shorter"
+    }
+  },
+  "errors": {
+    "missingKey": "To edit with AI, add your {provider} key in Settings.",
+    "invalidBaseURL": "The server address is not valid. Check it in Settings.",
+    "unauthorized": "The API key was not accepted. Check it in Settings.",
+    "rateLimited": "The {provider} request limit was reached. Try again shortly.",
+    "modelNotFound": "This model is not available. Choose another one in Settings.",
+    "ollamaNotRunning": "Ollama is not running on this computer. Open it and try again.",
+    "network": "Could not connect to {provider}. Check your internet connection.",
+    "server": "{provider} returned an error. Try again.",
+    "empty": "The model gave no answer. Try again.",
+    "incomplete": "The answer was cut off, so it was not used. Try again.",
+    "runaway": "The model started repeating itself and was stopped. Try again.",
+    "cancelled": "The request was stopped.",
+    "inputTooLong": "This text is too long for AI (limit: {limit} characters). Offline fixes were applied.",
+    "rateLimitGuard": "Too many requests in a row. Try again in {seconds} seconds."
+  },
+  "options": {
+    "writing": "Writing",
+    "advanced": "Advanced",
+    "defaultTone": "Default tone",
+    "defaultPronoun": "Default pronoun",
+    "defaultTaarof": "Default ta'arof",
+    "getKey": "Get a key",
+    "otherModel": "Other model…",
+    "testing": "Testing…",
+    "connected": "Connected.",
+    "ollamaFound": "Found {count} models.",
+    "ollamaNone": "No models are installed in Ollama yet.",
+    "showButton": "Show the ViraMatn button next to Persian text",
+    "autoRun": "Run AI when the card opens",
+    "autoRunHint": "When off, the card shows offline fixes only and uses no tokens.",
+    "offlineHint": "No text is sent to an AI server.",
+    "offlineRules": "Offline fixes",
+    "version": "Version {version}",
+    "releases": "New releases",
+    "ai": "AI",
+    "appearance": "Language and appearance",
+    "modelName": "Model name"
+  },
+  "popup": {
+    "editField": "Check text on this page",
+    "noField": "Click a text field or select some text first.",
+    "placeholder": "Type or paste Persian text here…",
+    "check": "Check text",
+    "edit": "Edit original",
+    "siteToggle": "ViraMatn button on {host}",
+    "setUp": "Add a key"
+  },
+  "original": "Original",
+  "edited": "Edited"
 }
 } as const;

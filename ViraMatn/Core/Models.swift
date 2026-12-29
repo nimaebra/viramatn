@@ -197,71 +197,56 @@ public enum LLMProviderKind: String, Codable, Sendable, CaseIterable, Identifiab
         }
     }
 
-    public var defaultBaseURL: String {
-        switch self {
-        case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai"
-        case .groq: "https://api.groq.com/openai/v1"
-        case .openRouter: "https://openrouter.ai/api/v1"
-        case .deepSeek: "https://api.deepseek.com/v1"
-        case .ollama: "http://localhost:11434/v1"
-        case .custom: "https://api.openai.com/v1"
+    /// Provider facts live in `shared/providers.json`; `GeneratedProviders` is generated from it.
+    public var metadata: ProviderMetadata {
+        guard let metadata = GeneratedProviders.all[rawValue] else {
+            preconditionFailure("shared/providers.json has no entry for \(rawValue)")
         }
+        return metadata
     }
 
-    public var defaultModel: String {
-        switch self {
-        case .gemini: "gemini-2.5-flash"
-        case .groq: "llama-3.3-70b-versatile"
-        case .openRouter: "meta-llama/llama-3.3-70b-instruct:free"
-        case .deepSeek: "deepseek-chat"
-        case .ollama: "qwen2.5:7b"
-        case .custom: "gpt-4.1-mini"
-        }
+    public var defaultBaseURL: String { metadata.defaultBaseURL }
+    public var defaultModel: String { metadata.defaultModel }
+    public var recommendedModels: [String] { metadata.recommendedModels }
+    public var requiresAPIKey: Bool { metadata.requiresAPIKey }
+    public var supportsCustomBaseURL: Bool { metadata.supportsCustomBaseURL }
+    public var apiKeyHelpURL: URL? { metadata.apiKeyHelpURL.flatMap(URL.init(string:)) }
+
+    /// Replaces a model its provider has shut down with that provider's successor.
+    /// A custom endpoint may still serve the old name, so there it only applies to the default (OpenAI) URL.
+    public func currentModel(for model: String, baseURL: String) -> String {
+        if self == .custom && baseURL != defaultBaseURL { return model }
+        return metadata.retiredModels[model] ?? model
+    }
+}
+
+public struct ProviderMetadata: Sendable, Equatable {
+    public let defaultBaseURL: String
+    public let defaultModel: String
+    public let recommendedModels: [String]
+    public let requiresAPIKey: Bool
+    public let supportsCustomBaseURL: Bool
+    public let apiKeyHelpURL: String?
+    public let modelParameters: [String: ModelParameters]
+    public let retiredModels: [String: String]
+}
+
+/// Request parameters that keep a model's hidden reasoning as short as the provider allows.
+public struct ModelParameters: Sendable, Equatable {
+    public let reasoningEffort: String?
+    public let includeReasoning: Bool?
+    public let thinking: String?
+
+    public init(reasoningEffort: String? = nil, includeReasoning: Bool? = nil, thinking: String? = nil) {
+        self.reasoningEffort = reasoningEffort
+        self.includeReasoning = includeReasoning
+        self.thinking = thinking
     }
 
-    public var recommendedModels: [String] {
-        switch self {
-        case .gemini:
-            ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
-        case .groq:
-            ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b"]
-        case .openRouter:
-            [
-                "meta-llama/llama-3.3-70b-instruct:free",
-                "google/gemma-3-27b-it:free",
-                "qwen/qwen3-32b:free",
-                "google/gemini-2.5-flash",
-                "anthropic/claude-sonnet-4"
-            ]
-        case .deepSeek:
-            ["deepseek-chat", "deepseek-reasoner"]
-        case .ollama:
-            ["qwen2.5:7b", "gemma3:12b", "qwen3:8b", "aya-expanse:8b"]
-        case .custom:
-            ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"]
-        }
-    }
-
-    public var requiresAPIKey: Bool {
-        switch self {
-        case .ollama, .custom: false
-        case .gemini, .groq, .openRouter, .deepSeek: true
-        }
-    }
-
-    public var supportsCustomBaseURL: Bool {
-        self == .ollama || self == .custom
-    }
-
-    public var apiKeyHelpURL: URL? {
-        switch self {
-        case .gemini: URL(string: "https://aistudio.google.com/apikey")
-        case .groq: URL(string: "https://console.groq.com/keys")
-        case .openRouter: URL(string: "https://openrouter.ai/keys")
-        case .deepSeek: URL(string: "https://platform.deepseek.com/api_keys")
-        case .ollama: URL(string: "https://ollama.com/download")
-        case .custom: nil
-        }
+    /// Hidden reasoning counts against the provider's output limit, so leave room for it
+    /// unless the model is known not to reason.
+    public var reasoningHeadroomTokens: Int {
+        reasoningEffort == "none" || thinking == "disabled" ? 0 : 1_024
     }
 }
 
@@ -410,4 +395,13 @@ public struct HotkeyBinding: Codable, Sendable, Equatable {
         default: "Key(\(keyCode))"
         }
     }
+}
+
+/// What happens when Persian text is selected in an editable field.
+public enum SelectionBehavior: String, CaseIterable, Identifiable, Sendable {
+    case button
+    case openCard
+    case nothing
+
+    public var id: String { rawValue }
 }

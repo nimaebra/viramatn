@@ -13,7 +13,7 @@ build:
 	bash scripts/build-direct.sh debug
 
 test-core:
-	node --test packages/core/test/*.test.ts
+	node --test packages/core/test/*.test.ts extension/test/*.test.ts
 
 test-swift:
 	bash scripts/test-direct.sh
