@@ -96,7 +96,36 @@ function generateSwiftTokens(tokens) {
   return lines.join('\n');
 }
 
+const SPRINGS = ['tactile', 'snappy', 'smooth', 'exit'];
+
+/** Turns SwiftUI's response and damping into a CSS timing, so both platforms move alike. */
+function springTiming(response, damping) {
+  const omega = (2 * Math.PI) / response;
+  const position = (t) => {
+    if (damping >= 1) return 1 - Math.exp(-omega * t) * (1 + omega * t);
+    const wd = omega * Math.sqrt(1 - damping * damping);
+    const decay = Math.exp(-damping * omega * t);
+    return 1 - decay * (Math.cos(wd * t) + ((damping * omega) / wd) * Math.sin(wd * t));
+  };
+  // The time after which the rest of the movement is too small to see.
+  let seconds = 0;
+  for (let t = 0; t < response * 4; t += 0.001) if (Math.abs(1 - position(t)) > 0.002) seconds = t;
+  const steps = 24;
+  const points = Array.from({ length: steps + 1 }, (_, i) =>
+    i === steps ? 1 : Number(position((seconds * i) / steps).toFixed(4))
+  );
+  return { durationMs: Math.round(seconds * 1000), easing: `linear(${points.join(', ')})` };
+}
+
+function springTimings(motion) {
+  return Object.fromEntries(
+    SPRINGS.map((name) => [name, springTiming(motion[`${name}Response`], motion[`${name}Damping`])])
+  );
+}
+
 function generateCssTokens(tokens) {
+  const springs = springTimings(tokens.motion);
+  const motionVars = (value) => SPRINGS.map((name) => `--vira-motion-${name}: ${value(name)};`);
   const colorEntries = Object.entries(tokens.colors);
   const persianFontStack = tokens.typography.persianFamilies
     .map((f) => (f.includes(' ') || /^[a-z-]+$/.test(f) === false ? `'${f}'` : f))
@@ -121,9 +150,7 @@ ${radiiVars}
 ${spacingVars}
   --vira-font-persian: ${persianFontStack};
   --vira-font-mono: ${monoFontStack};
-  --vira-motion-snappy: ${tokens.motion.snappyMs}ms ${tokens.motion.easing};
-  --vira-motion-smooth: ${tokens.motion.smoothMs}ms ${tokens.motion.easing};
-  --vira-motion-tactile: ${tokens.motion.tactileMs}ms ${tokens.motion.easing};
+  ${motionVars((name) => `${springs[name].durationMs}ms ${springs[name].easing}`).join('\n  ')}
   color-scheme: light;
 }
 
@@ -146,21 +173,21 @@ ${lightVars}
 
 @media (prefers-reduced-motion: reduce) {
   :host, :root {
-    --vira-motion-snappy: 0ms linear;
-    --vira-motion-smooth: 0ms linear;
-    --vira-motion-tactile: 0ms linear;
+    ${motionVars(() => '0ms linear').join('\n    ')}
   }
 }
 `;
 }
 
-function generateSharedDataTs(presets, providers, i18nFa, i18nEn) {
-  return `// AUTO-GENERATED from shared/{presets,providers,i18n}.json by scripts/sync-shared.mjs
+function generateSharedDataTs(presets, providers, i18nFa, i18nEn, motion) {
+  return `// AUTO-GENERATED from shared/{presets,providers,i18n,design-tokens} by scripts/sync-shared.mjs
 // Do not edit manually; run \`node scripts/sync-shared.mjs\`.
 
 export const SHARED_PRESETS = ${JSON.stringify(presets, null, 2)} as const;
 
 export const SHARED_PROVIDERS = ${JSON.stringify(providers.providers, null, 2)} as const;
+
+export const SHARED_MOTION = ${JSON.stringify({ ...springTimings(motion), fadeMs: motion.fadeMs, revealTotalMs: motion.revealTotalMs, revealFadeMs: motion.revealFadeMs }, null, 2)} as const;
 
 export const SHARED_I18N = {
   fa: ${JSON.stringify(i18nFa, null, 2)},
@@ -241,7 +268,7 @@ async function main() {
     ['ViraMatn/Core/GeneratedProviders.swift', generateSwiftProviders(providers)],
     ['ViraMatn/Core/Resources/presets.json', presetsRaw],
     ['extension/src/styles/tokens.css', generateCssTokens(tokens)],
-    ['packages/core/src/generated/shared-data.ts', generateSharedDataTs(presets, providers, i18nFa, i18nEn)]
+    ['packages/core/src/generated/shared-data.ts', generateSharedDataTs(presets, providers, i18nFa, i18nEn, tokens.motion)]
   ];
 
   const results = [];

@@ -8,6 +8,10 @@ import ViraMatnCore
 public final class FloatingBadgeState {
     public var fixCount: Int = 0
     public var isHovered: Bool = false
+    /// Drives the pop in and out; the window itself never resizes for it.
+    public var isShown: Bool = false
+    /// Shows a tick instead of the mark, right after a replacement.
+    public var isDone: Bool = false
     public var language: AppLanguage = .persian
 
     public init() {}
@@ -28,9 +32,17 @@ private struct FloatingBadgeView: View {
             onActivate()
         } label: {
             HStack(spacing: 6) {
-                ViraMark(size: 20)
+                if state.isDone {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, ViraColors.brandSolid)
+                        .frame(width: 20, height: 20)
+                } else {
+                    ViraMark(size: 20)
+                }
 
-                if state.fixCount > 0 {
+                if !state.isDone, state.fixCount > 0 {
                     Text(L10n.formatNumber(state.fixCount, for: state.language))
                         .font(.system(size: 11, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
@@ -58,10 +70,12 @@ private struct FloatingBadgeView: View {
                     )
             )
             .shadow(color: Color.black.opacity(state.isHovered ? 0.24 : 0.15), radius: state.isHovered ? 8 : 5, x: 0, y: 2)
-            .scaleEffect(state.isHovered ? 1.07 : 1.0)
+            .scaleEffect(state.isShown || reduceMotion ? (state.isHovered ? 1.07 : 1.0) : 0.6)
+            .opacity(state.isShown ? 1 : 0)
+            .animation(state.isShown ? ViraMotion.snappySpring : ViraMotion.exitSpring, value: state.isShown)
             .animation(reduceMotion ? nil : ViraMotion.tactilePress, value: state.isHovered)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ViraPressStyle())
         .accessibilityLabel(L10n.openCardAction(state.language))
         .help(L10n.openCardAction(state.language))
         .padding(4)
@@ -76,6 +90,8 @@ public final class FloatingBadgeController {
     private var panel: FloatingBadgePanel?
     private let state = FloatingBadgeState()
     private var hideGeneration: Int = 0
+    /// False as soon as hiding starts, while the button is still fading.
+    private var wantsVisible = false
     private var lastAnchorRect: NSRect = .zero
 
     public enum Placement: Sendable {
@@ -90,11 +106,11 @@ public final class FloatingBadgeController {
     public init() {}
 
     public var isVisible: Bool {
-        panel?.isVisible ?? false
+        wantsVisible && (panel?.isVisible ?? false)
     }
 
     public var currentFrame: NSRect? {
-        guard let panel, panel.isVisible else { return nil }
+        guard let panel, isVisible else { return nil }
         return panel.frame
     }
 
@@ -102,65 +118,66 @@ public final class FloatingBadgeController {
         anchoredTo targetRect: NSRect,
         placement: Placement,
         fixCount: Int,
-        language: AppLanguage
+        language: AppLanguage,
+        isDone: Bool = false
     ) {
         hideGeneration += 1
         ViraFontRegistry.registerBundledFontsIfNeeded()
 
+        wantsVisible = true
+        state.isDone = isDone
         state.fixCount = fixCount
         state.language = language
         lastAnchorRect = targetRect
 
         let badgePanel = ensurePanel()
+        badgePanel.ignoresMouseEvents = isDone
         let desiredSize = badgePanel.contentView?.fittingSize ?? NSSize(width: 78, height: 40)
         let targetOrigin = computedOrigin(for: targetRect, placement: placement, badgeSize: desiredSize)
         let finalFrame = NSRect(origin: targetOrigin, size: desiredSize)
 
         if !badgePanel.isVisible {
             badgePanel.setFrame(finalFrame, display: true)
-            badgePanel.alphaValue = 0
             badgePanel.orderFrontRegardless()
-            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                badgePanel.alphaValue = 1
-            } else {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = Double(ViraDesignMotion.tactileMs) / 1000.0
-                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
-                    badgePanel.animator().alphaValue = 1
-                }
-            }
         } else if badgePanel.frame != finalFrame {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = Double(ViraDesignMotion.tactileMs) / 1000.0
+                context.duration = state.isShown && !reduceMotion ? 0.22 : 0
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                 badgePanel.animator().setFrame(finalFrame, display: true)
             }
         }
+        // The window has to be on screen first, or there is nothing to animate from.
+        DispatchQueue.main.async { [state, hideGeneration] in
+            if hideGeneration == self.hideGeneration { state.isShown = true }
+        }
     }
+
+    /// Confirms a replacement where the text is, without holding anything up.
+    public func showDone(near anchor: NSRect, language: AppLanguage) {
+        show(anchoredTo: anchor, placement: .selection, fixCount: 0, language: language, isDone: true)
+        let shown = hideGeneration
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(750))
+            guard let self, self.hideGeneration == shown else { return }
+            self.hide()
+        }
+    }
+
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     public func hide() {
         state.isHovered = false
-
-        guard let badgePanel = panel, badgePanel.isVisible else { return }
-
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            badgePanel.orderOut(nil)
-            return
-        }
-
+        guard let badgePanel = panel, badgePanel.isVisible, wantsVisible else { return }
+        wantsVisible = false
         hideGeneration += 1
         let expected = hideGeneration
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.12
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
-            badgePanel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, self.hideGeneration == expected else { return }
-                self.panel?.orderOut(nil)
-                self.panel?.alphaValue = 1
-            }
-        })
+        state.isShown = false
+        badgePanel.ignoresMouseEvents = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(Int(ViraDesignMotion.exitResponse * 1000)))
+            guard let self, self.hideGeneration == expected else { return }
+            self.panel?.orderOut(nil)
+        }
     }
 
     private func ensurePanel() -> FloatingBadgePanel {

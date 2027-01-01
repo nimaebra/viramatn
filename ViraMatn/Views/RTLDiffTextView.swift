@@ -12,17 +12,21 @@ public struct RTLDiffTextView: NSViewRepresentable {
     public let content: EditorDisplayContent
     public let fontSize: CGFloat
     public let minHeight: CGFloat
+    /// Dims the text and passes a soft light over it until the first words of an answer arrive.
+    public let isWaiting: Bool
     public let onCommit: (() -> Void)?
 
     public init(
         content: EditorDisplayContent,
         fontSize: CGFloat = 15.0,
         minHeight: CGFloat = 56,
+        isWaiting: Bool = false,
         onCommit: (() -> Void)? = nil
     ) {
         self.content = content
         self.fontSize = fontSize
         self.minHeight = minHeight
+        self.isWaiting = isWaiting
         self.onCommit = onCommit
     }
 
@@ -31,7 +35,8 @@ public struct RTLDiffTextView: NSViewRepresentable {
         guard let width = proposal.width, width.isFinite, width > 60,
               let textView = nsView.documentView as? ViraNSTextView else { return nil }
         let content = max(minHeight, textView.contentHeight(forWidth: width))
-        return CGSize(width: width, height: min(content, max(minHeight, proposal.height ?? content)))
+        // Gives way completely while the card unfolds, so the buttons below are never cut off.
+        return CGSize(width: width, height: min(content, max(0, proposal.height ?? content)))
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -40,7 +45,7 @@ public struct RTLDiffTextView: NSViewRepresentable {
 
     public func makeNSView(context: Context) -> NSScrollView {
         let scrollView = ViraScrollView()
-        scrollView.hasVerticalScroller = true
+        scrollView.hasVerticalScroller = false
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.scrollerStyle = .overlay
@@ -105,6 +110,7 @@ public struct RTLDiffTextView: NSViewRepresentable {
         in scrollView: NSScrollView,
         coordinator: Coordinator
     ) {
+        (scrollView as? ViraScrollView)?.isWaiting = isWaiting
         switch content {
         case .diff(let segments):
             textView.isEditable = false
@@ -115,6 +121,7 @@ public struct RTLDiffTextView: NSViewRepresentable {
             let attributed = Self.buildAttributedDiff(segments: segments, fontSize: fontSize)
             if textView.attributedString() != attributed {
                 textView.textStorage?.setAttributedString(attributed)
+                textView.reveal(Self.changeRanges(in: attributed))
                 textView.scroll(.zero)
                 textView.syncDocumentSize(in: scrollView, flashIfOverflowing: true)
             } else {
@@ -135,12 +142,20 @@ public struct RTLDiffTextView: NSViewRepresentable {
                 ]
             )
             if textView.attributedString() != attributed {
+                let added = coordinator.isStreamingIn ? Self.addedRange(from: textView.string, to: display) : nil
                 textView.textStorage?.setAttributedString(attributed)
-                textView.scroll(.zero)
-                textView.syncDocumentSize(in: scrollView, flashIfOverflowing: true)
+                textView.syncDocumentSize(in: scrollView, flashIfOverflowing: !coordinator.isStreamingIn)
+                if coordinator.isStreamingIn {
+                    if let added { textView.fadeIn(added) }
+                    (scrollView as? ViraScrollView)?.followEnd()
+                } else {
+                    textView.scroll(.zero)
+                }
             } else {
                 textView.syncDocumentSize(in: scrollView, flashIfOverflowing: false)
             }
+            // The text after the waiting state is the answer arriving piece by piece.
+            if isWaiting { coordinator.isStreamingIn = true }
         case .editable(let binding, let placeholder):
             textView.isEditable = true
             textView.isSelectable = true
@@ -162,6 +177,29 @@ public struct RTLDiffTextView: NSViewRepresentable {
             textView.syncDocumentSize(in: scrollView, flashIfOverflowing: false)
         }
         textView.needsDisplay = true
+    }
+
+    /// The changed parts of a diff, in reading order.
+    static func changeRanges(in text: NSAttributedString) -> [NSRange] {
+        var ranges: [NSRange] = []
+        text.enumerateAttribute(.backgroundColor, in: NSRange(location: 0, length: text.length)) { color, range, _ in
+            if color != nil { ranges.append(range) }
+        }
+        return ranges
+    }
+
+    /// What `new` adds to `old`, starting at a word so joined Persian letters stay in one piece.
+    static func addedRange(from old: String, to new: String) -> NSRange? {
+        let common = (new.commonPrefix(with: old, options: .literal) as NSString).length
+        let text = new as NSString
+        guard common > 0 else { return NSRange(location: 0, length: text.length) }
+        let space = text.rangeOfCharacter(
+            from: .whitespacesAndNewlines,
+            options: .backwards,
+            range: NSRange(location: 0, length: min(common, text.length))
+        )
+        let start = space.location == NSNotFound ? 0 : NSMaxRange(space)
+        return start < text.length ? NSRange(location: start, length: text.length - start) : nil
     }
 
     static func writingDirection(for text: String) -> NSWritingDirection {
@@ -212,7 +250,9 @@ public struct RTLDiffTextView: NSViewRepresentable {
                 let currOp = segment.operation
                 let isAdjacentEdit = (prevOp == .delete && currOp == .insert)
                     || (prevOp == .insert && currOp == .delete)
-                if isAdjacentEdit {
+                let hasSpace = segments[index - 1].text.last?.isWhitespace == true
+                    || segment.text.first?.isWhitespace == true
+                if isAdjacentEdit, !hasSpace {
                     let spacer = NSTextAttachment()
                     spacer.bounds = NSRect(x: 0, y: 0, width: 4.5, height: 1)
                     spacer.image = NSImage(size: NSSize(width: 4.5, height: 1))
@@ -241,16 +281,34 @@ public struct RTLDiffTextView: NSViewRepresentable {
                 attrs[.backgroundColor] = ViraColors.diffInsertBackground
             }
 
-            result.append(NSAttributedString(string: displayText, attributes: attrs))
+            let styled = NSMutableAttributedString(string: displayText, attributes: attrs)
+            if segment.operation != .equal {
+                for blank in blankRanges(in: displayText) {
+                    for key in [NSAttributedString.Key.backgroundColor, .strikethroughStyle, .strikethroughColor] {
+                        styled.removeAttribute(key, range: blank)
+                    }
+                }
+            }
+            result.append(styled)
         }
 
         return result
+    }
+
+    /// Blank parts of a change that should not be marked: the space around it, and the space beside a
+    /// line break, which would otherwise colour the rest of the line.
+    static func blankRanges(in text: String) -> [NSRange] {
+        guard text.contains(where: { !$0.isWhitespace }),
+              let pattern = try? NSRegularExpression(pattern: #"^\s+|\s+$|\s*\n\s*"#) else { return [] }
+        let whole = NSRange(location: 0, length: (text as NSString).length)
+        return pattern.matches(in: text, range: whole).map(\.range)
     }
 
     @MainActor
     public final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: RTLDiffTextView
         var isApplyingEditFromTextView = false
+        var isStreamingIn = false
 
         init(parent: RTLDiffTextView) {
             self.parent = parent
@@ -281,14 +339,96 @@ public struct RTLDiffTextView: NSViewRepresentable {
 
 final class ViraScrollView: NSScrollView {
     private var lastSyncedContentSize: NSSize = .zero
+    private var shimmer: CAGradientLayer?
+    private var settling: Task<Void, Never>?
+
+    /// A classic scroll bar takes width from the text, which would move words to other lines.
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        set { super.scrollerStyle = .overlay }
+    }
+
+    private var followsEnd = false
+
+    private var overflows: Bool { (documentView?.frame.height ?? 0) > contentSize.height + 1 }
+
+    /// Keeps the newest line in view. While the card can still grow there is nothing to scroll.
+    func followEnd() {
+        followsEnd = true
+        if hasVerticalScroller { documentView?.scroll(NSPoint(x: 0, y: documentView?.frame.height ?? 0)) }
+    }
+
+    func documentDidResize() {
+        if !overflows {
+            hasVerticalScroller = false
+        } else if !hasVerticalScroller, settling == nil {
+            updateScrollerWhenSettled()
+        }
+    }
+
+    /// Shows the scroll bar only once the height has come to rest and the text still does not fit.
+    private func updateScrollerWhenSettled() {
+        hasVerticalScroller = false
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, !Task.isCancelled else { return }
+            settling = nil
+            hasVerticalScroller = overflows
+            if followsEnd { followEnd() }
+        }
+    }
+
+    var isWaiting = false {
+        didSet {
+            if isWaiting != oldValue { updateShimmer() }
+        }
+    }
+
+    private func updateShimmer() {
+        guard isWaiting else {
+            layer?.mask = nil
+            shimmer = nil
+            return
+        }
+        wantsLayer = true
+        let gradient = CAGradientLayer()
+        let dim = NSColor.black.withAlphaComponent(0.42).cgColor
+        gradient.colors = [dim, NSColor.black.withAlphaComponent(0.95).cgColor, dim]
+        gradient.startPoint = CGPoint(x: 0, y: 0.5)
+        gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        gradient.locations = [-0.6, -0.3, 0]
+        gradient.frame = bounds
+        layer?.mask = gradient
+        shimmer = gradient
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        // The light crosses the text in its reading direction.
+        let isRTL = (documentView as? NSTextView)?.baseWritingDirection != .leftToRight
+        let before: [NSNumber] = [-0.6, -0.3, 0]
+        let after: [NSNumber] = [1, 1.3, 1.6]
+        let sweep = CABasicAnimation(keyPath: "locations")
+        sweep.fromValue = isRTL ? after : before
+        sweep.toValue = isRTL ? before : after
+        sweep.duration = 1.3
+        sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        sweep.repeatCount = .infinity
+        gradient.add(sweep, forKey: "sweep")
+    }
 
     override func layout() {
         super.layout()
+        if let shimmer {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            shimmer.frame = bounds
+            CATransaction.commit()
+        }
         let currentSize = contentSize
         guard currentSize.width > 10, currentSize.height > 10 else { return }
         if abs(currentSize.width - lastSyncedContentSize.width) > 0.5
             || abs(currentSize.height - lastSyncedContentSize.height) > 0.5 {
             lastSyncedContentSize = currentSize
+            updateScrollerWhenSettled()
             if let textView = documentView as? ViraNSTextView {
                 textView.syncDocumentSize(in: self, flashIfOverflowing: false)
             }
@@ -297,6 +437,47 @@ final class ViraScrollView: NSScrollView {
 }
 
 final class ViraDiffLayoutManager: NSLayoutManager {
+    struct Reveal {
+        let range: NSRange
+        let delay: Double
+    }
+
+    /// Parts of the text that are still fading in, and how long ago that began.
+    var reveals: [Reveal] = []
+    var revealElapsed = 0.0
+
+    static let fadeSeconds = ViraDesignMotion.revealFadeMs / 1000
+
+    var isRevealing: Bool {
+        reveals.contains { revealElapsed < $0.delay + Self.fadeSeconds }
+    }
+
+    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        drawRevealing(glyphsToShow) { super.drawBackground(forGlyphRange: $0, at: origin) }
+    }
+
+    override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        drawRevealing(glyphsToShow) { super.drawGlyphs(forGlyphRange: $0, at: origin) }
+    }
+
+    private func drawRevealing(_ glyphs: NSRange, draw: (NSRange) -> Void) {
+        guard !reveals.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return draw(glyphs) }
+        var next = glyphs.location
+        for reveal in reveals {
+            let all = glyphRange(forCharacterRange: reveal.range, actualCharacterRange: nil)
+            let part = NSIntersectionRange(all, glyphs)
+            guard part.length > 0, part.location >= next else { continue }
+            if part.location > next { draw(NSRange(location: next, length: part.location - next)) }
+            let progress = min(max((revealElapsed - reveal.delay) / Self.fadeSeconds, 0), 1)
+            context.saveGState()
+            context.setAlpha(progress * (2 - progress))
+            draw(part)
+            context.restoreGState()
+            next = NSMaxRange(part)
+        }
+        if next < NSMaxRange(glyphs) { draw(NSRange(location: next, length: NSMaxRange(glyphs) - next)) }
+    }
+
     override func fillBackgroundRectArray(
         _ rectArray: UnsafePointer<NSRect>,
         count rectCount: Int,
@@ -329,6 +510,55 @@ final class ViraNSTextView: NSTextView {
     }
     var onCommitShortcut: (() -> Void)?
     private var isSyncingDocumentSize = false
+    private lazy var ticker = FrameTicker { [weak self] in self?.advanceReveal($0) }
+
+    /// Fades the given parts in one after another, all within a fixed time.
+    func reveal(_ ranges: [NSRange]) {
+        let spread = (ViraDesignMotion.revealTotalMs - ViraDesignMotion.revealFadeMs) / 1000
+        let step = ranges.count > 1 ? spread / Double(ranges.count - 1) : 0
+        startReveals(ranges.enumerated().map { .init(range: $1, delay: step * Double($0)) }, elapsed: 0)
+    }
+
+    /// Fades in text that was just added. Words still fading from before carry on.
+    func fadeIn(_ range: NSRange) {
+        guard let manager = layoutManager as? ViraDiffLayoutManager else { return }
+        let elapsed = manager.revealElapsed
+        var active: [ViraDiffLayoutManager.Reveal] = manager.reveals.compactMap { earlier in
+            guard elapsed < earlier.delay + ViraDiffLayoutManager.fadeSeconds else { return nil }
+            let end = min(NSMaxRange(earlier.range), range.location)
+            guard end > earlier.range.location else { return nil }
+            return .init(range: NSRange(location: earlier.range.location, length: end - earlier.range.location), delay: earlier.delay)
+        }
+        active.append(.init(range: range, delay: active.isEmpty ? 0 : elapsed))
+        startReveals(active, elapsed: active.count == 1 ? 0 : elapsed)
+    }
+
+    private func startReveals(_ reveals: [ViraDiffLayoutManager.Reveal], elapsed: Double) {
+        guard let manager = layoutManager as? ViraDiffLayoutManager else { return }
+        guard !reveals.isEmpty, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            manager.reveals = []
+            return
+        }
+        manager.reveals = reveals
+        manager.revealElapsed = elapsed
+        needsDisplay = true
+        ticker.start(on: window?.screen)
+    }
+
+    private func advanceReveal(_ seconds: Double) {
+        guard let manager = layoutManager as? ViraDiffLayoutManager else { return ticker.stop() }
+        manager.revealElapsed += seconds
+        if !manager.isRevealing {
+            manager.reveals = []
+            ticker.stop()
+        }
+        needsDisplay = true
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { ticker.stop() }
+    }
 
     func contentHeight(forWidth width: CGFloat) -> CGFloat {
         guard let layoutManager, let textContainer else { return 0 }
@@ -367,6 +597,7 @@ final class ViraNSTextView: NSTextView {
         if abs(frame.size.width - contentWidth) > 0.5 || abs(frame.size.height - targetHeight) > 0.5 {
             setFrameSize(NSSize(width: contentWidth, height: targetHeight))
         }
+        (scrollView as? ViraScrollView)?.documentDidResize()
 
         if flashIfOverflowing && targetHeight > minHeight + 4 {
             scrollView.flashScrollers()

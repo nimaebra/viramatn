@@ -24,14 +24,20 @@ public final class FloatingPanelController {
     private var localKeyMonitor: Any?
     private var globalClickMonitor: Any?
     private var globalKeyMonitor: Any?
-    private var hideGeneration: Int = 0
+    private var isClosing = false
     private var placement: CardPlacement?
     /// Used once the user drags the card, or when it opened without an anchor.
     private var fixedTopLeft: NSPoint?
-    private var lastSetFrame: NSRect = .zero
-    private var cardHeight: CGFloat = 200
+    private var lastOrigin: NSPoint?
+    /// 0 is closed, 1 is fully open.
+    private var presence = SpringTrack(0, spring: ViraMotion.openPanel)
+    private var height = SpringTrack(200, spring: ViraMotion.resizePanel)
+    private lazy var ticker = FrameTicker { [weak self] in self?.advance($0) }
     private let layout = CardLayoutState()
     private let viewModel: SessionViewModel
+
+    /// Where the text of the open card is, when it is known.
+    public private(set) var lastAnchor: NSRect?
 
     public var onDidHide: (@MainActor () -> Void)?
 
@@ -40,7 +46,7 @@ public final class FloatingPanelController {
     }
 
     public var isVisible: Bool {
-        panel?.isVisible ?? false
+        !isClosing && (panel?.isVisible ?? false)
     }
 
     public var isKeyWindow: Bool {
@@ -56,6 +62,7 @@ public final class FloatingPanelController {
         let visibleFrame = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? Self.fallbackScreen
         prepare(maxHeight: min(EditorCardView.maxHeight, visibleFrame.height - CardPlacement.margin * 2))
         placement = nil
+        lastAnchor = nil
         fixedTopLeft = NSPoint(
             x: visibleFrame.midX - EditorCardView.width / 2,
             y: min(visibleFrame.maxY - CardPlacement.margin, visibleFrame.midY + layout.maxHeight / 2)
@@ -79,6 +86,7 @@ public final class FloatingPanelController {
         )
         prepare(maxHeight: chosen.maxHeight)
         placement = chosen
+        lastAnchor = anchorRect
         fixedTopLeft = nil
         present(presentation)
     }
@@ -92,65 +100,99 @@ public final class FloatingPanelController {
     private static let fallbackScreen = NSRect(x: 0, y: 0, width: 1280, height: 800)
 
     private func prepare(maxHeight: CGFloat) {
-        hideGeneration += 1
         ViraFontRegistry.registerBundledFontsIfNeeded()
         viewModel.panelPresentationID += 1
         layout.maxHeight = maxHeight
         let panel = ensurePanel()
-        // Lays the card out now, so it opens at its real height instead of resizing on screen.
+        // Measure the new content now, so the card opens at its real height.
         panel.contentView?.layoutSubtreeIfNeeded()
+        if let measured = layout.measuredHeight { height.snap(to: measured) }
     }
 
-    private func targetFrame() -> NSRect {
-        let height = min(cardHeight, layout.maxHeight)
+    /// How far the card starts from its final place, on the side of its text.
+    private static let lift: CGFloat = 8
+    /// How much of its height the card starts with. It unfolds from the edge next to the text.
+    private static let foldedShare: CGFloat = 0.84
+
+    private func currentFrame() -> NSRect {
+        let reveal = reduceMotion ? 1 : presence.value
+        let full = min(height.value, layout.maxHeight)
+        let shown = full * (Self.foldedShare + (1 - Self.foldedShare) * reveal)
+        let width = EditorCardView.width
         if let fixedTopLeft {
-            return NSRect(x: fixedTopLeft.x, y: fixedTopLeft.y - height, width: EditorCardView.width, height: height)
+            return NSRect(x: fixedTopLeft.x, y: fixedTopLeft.y - shown, width: width, height: shown)
         }
-        return placement?.frame(height: height)
-            ?? NSRect(x: 0, y: 0, width: EditorCardView.width, height: height)
+        guard let placement else { return NSRect(x: 0, y: 0, width: width, height: shown) }
+        let offset = Self.lift * (1 - reveal) * (placement.side == .above ? -1 : 1)
+        return placement.frame(height: shown).offsetBy(dx: 0, dy: offset)
     }
 
-    private func setCardHeight(_ height: CGFloat) {
-        guard abs(height - cardHeight) > 0.5 else { return }
-        cardHeight = height
-        guard let panel, panel.isVisible else { return }
-        if panel.frame.origin != lastSetFrame.origin {
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    private func setCardHeight(_ newHeight: CGFloat) {
+        // While an answer streams in, the card only grows: it starts shorter than the text it replaces.
+        let wanted = viewModel.isStreaming ? max(newHeight, height.target) : newHeight
+        guard abs(wanted - height.target) > 0.5 else { return }
+        height.target = wanted
+        guard let panel, panel.isVisible, !reduceMotion, presence.value > 0.05 else {
+            height.snap(to: wanted)
+            if let panel, panel.isVisible { applyFrame(to: panel) }
+            return
+        }
+        ticker.start(on: panel.screen)
+    }
+
+    private func applyFrame(to panel: NSPanel) {
+        if let lastOrigin, panel.frame.origin != lastOrigin {
             // The user moved the card: keep it where they put it.
+            placement = nil
             fixedTopLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
         }
-        lastSetFrame = targetFrame()
-        panel.setFrame(lastSetFrame, display: true)
-        lastSetFrame = panel.frame
+        panel.setFrame(currentFrame(), display: true)
+        lastOrigin = panel.frame.origin
+    }
+
+    private func advance(_ seconds: Double) {
+        guard let panel else { return ticker.stop() }
+        height.step(seconds)
+        presence.step(seconds)
+        panel.alphaValue = min(1, max(0, presence.value * 1.25))
+        if isClosing, presence.value < 0.03 {
+            finishClosing()
+            return
+        }
+        applyFrame(to: panel)
+        if height.isSettled, presence.isSettled { ticker.stop() }
+    }
+
+    private func finishClosing() {
+        ticker.stop()
+        isClosing = false
+        presence.snap(to: 0)
+        height.snap(to: height.target)
+        lastOrigin = nil
+        panel?.orderOut(nil)
     }
 
     private func present(_ presentation: PanelPresentation) {
         let panel = ensurePanel()
-        let finalFrame = targetFrame()
-        lastSetFrame = finalFrame
+        // Reopening while the card is closing carries on from what is on screen.
+        if !isClosing { presence.snap(to: 0) }
+        isClosing = false
+        panel.ignoresMouseEvents = false
+        presence.target = 1
+        presence.spring = reduceMotion ? ViraMotion.closePanel : ViraMotion.openPanel
+        lastOrigin = nil
+        panel.alphaValue = min(1, presence.value)
+        applyFrame(to: panel)
 
-        let presentPanel = {
-            switch presentation {
-            case .focused:
-                panel.makeKeyAndOrderFront(nil)
-            case .passive:
-                panel.orderFrontRegardless()
-            }
+        switch presentation {
+        case .focused:
+            panel.makeKeyAndOrderFront(nil)
+        case .passive:
+            panel.orderFrontRegardless()
         }
-
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            panel.setFrame(finalFrame, display: true)
-            panel.alphaValue = 1
-            presentPanel()
-        } else {
-            panel.setFrame(finalFrame, display: true)
-            panel.alphaValue = 0
-            presentPanel()
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = Double(ViraDesignMotion.tactileMs) / 1000.0
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
-                panel.animator().alphaValue = 1
-            }
-        }
+        ticker.start(on: panel.screen)
         installMonitors()
     }
 
@@ -160,27 +202,13 @@ public final class FloatingPanelController {
         if notifyObserver {
             onDidHide?()
         }
-        hideGeneration += 1
-        let expectedGen = hideGeneration
         guard let panel, panel.isVisible else { return }
-
-        if !animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            panel.orderOut(nil)
-            panel.alphaValue = 1
-            return
-        }
-
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.14
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, self.hideGeneration == expectedGen else { return }
-                self.panel?.orderOut(nil)
-                self.panel?.alphaValue = 1
-            }
-        })
+        guard animated else { return finishClosing() }
+        isClosing = true
+        presence.spring = ViraMotion.closePanel
+        presence.target = 0
+        panel.ignoresMouseEvents = true
+        ticker.start(on: panel.screen)
     }
 
     private func ensurePanel() -> ViraMatnPanel {
@@ -194,7 +222,7 @@ public final class FloatingPanelController {
             .fullSizeContentView
         ]
         let created = ViraMatnPanel(
-            contentRect: NSRect(x: 0, y: 0, width: EditorCardView.width, height: cardHeight),
+            contentRect: NSRect(x: 0, y: 0, width: EditorCardView.width, height: height.value),
             styleMask: styleMask,
             backing: .buffered,
             defer: false

@@ -122,6 +122,15 @@ public enum ViraMotion {
         response: ViraDesignMotion.tactileResponse,
         dampingFraction: ViraDesignMotion.tactileDamping
     )
+    public static let exitSpring = Animation.spring(
+        response: ViraDesignMotion.exitResponse,
+        dampingFraction: ViraDesignMotion.exitDamping
+    )
+
+    /// The same springs for windows, which SwiftUI does not animate.
+    static let openPanel = Spring(response: ViraDesignMotion.snappyResponse, dampingRatio: ViraDesignMotion.snappyDamping)
+    static let resizePanel = Spring(response: ViraDesignMotion.smoothResponse, dampingRatio: ViraDesignMotion.smoothDamping)
+    static let closePanel = Spring(response: ViraDesignMotion.exitResponse, dampingRatio: ViraDesignMotion.exitDamping)
 }
 
 // MARK: - Visual Effects & Glass Window Backdrop
@@ -307,6 +316,18 @@ extension View {
 }
 
 // MARK: - Tactile Button Styles
+
+/// For controls that draw their own background: they give a little when pressed.
+struct ViraPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
+            .animation(ViraMotion.tactilePress, value: configuration.isPressed)
+    }
+}
 
 public struct ViraPrimaryButtonStyle: ButtonStyle {
     @StateObject private var hover = HoverState()
@@ -1069,6 +1090,7 @@ public struct ViraDropdownSelect<Option: Hashable>: View {
                     .font(.system(size: style == .capsuleCompact ? 8.5 : 9.5, weight: .semibold))
                     .foregroundStyle(isOpen ? ViraColors.brandPrimary : .secondary)
                     .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: isOpen)
             }
             .padding(.horizontal, style == .capsuleCompact ? 9.5 : 10.5)
             .padding(.vertical, style == .capsuleCompact ? 5 : 6.5)
@@ -1211,6 +1233,7 @@ public struct ViraActionPopoverRow: View {
 
 public struct ViraUsageBar: View {
     public let progress: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(progress: Double) {
         self.progress = min(max(progress, 0), 1)
@@ -1233,6 +1256,7 @@ public struct ViraUsageBar: View {
                 Capsule()
                     .fill(fillColor)
                     .frame(width: max(progress > 0 ? 6 : 0, geo.size.width * progress))
+                    .animation(reduceMotion ? nil : ViraMotion.smoothSpring, value: progress)
             }
         }
         .frame(height: 7)

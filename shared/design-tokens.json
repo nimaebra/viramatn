@@ -156,15 +156,16 @@
     "monoFamilies": ["SF Mono", "ui-monospace", "Menlo", "Consolas", "monospace"]
   },
   "motion": {
-    "snappyMs": 220,
-    "smoothMs": 320,
-    "tactileMs": 160,
-    "snappyResponse": 0.22,
-    "snappyDamping": 0.84,
-    "smoothResponse": 0.32,
-    "smoothDamping": 0.86,
-    "tactileResponse": 0.16,
-    "tactileDamping": 0.78,
-    "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+    "fadeMs": 140,
+    "tactileResponse": 0.18,
+    "tactileDamping": 0.85,
+    "snappyResponse": 0.28,
+    "snappyDamping": 0.88,
+    "smoothResponse": 0.36,
+    "smoothDamping": 1,
+    "exitResponse": 0.2,
+    "exitDamping": 1,
+    "revealTotalMs": 450,
+    "revealFadeMs": 200
   }
 }

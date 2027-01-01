@@ -156,11 +156,26 @@
   width: min(300px, calc(100% - 20px));
   max-height: calc(100vh - 16px);
   padding: 6px;
+  transform-origin: top;
+  transition: opacity var(--vira-motion-snappy), scale var(--vira-motion-snappy), display var(--vira-motion-snappy) allow-discrete;
   overflow: auto;
   border: 1px solid var(--vira-hairline-border);
   border-radius: var(--vira-radius-card);
   background: var(--vira-surface-solid);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.card .menu[hidden] {
+  opacity: 0;
+  scale: 0.95;
+  pointer-events: none;
+}
+
+@starting-style {
+  .card .menu {
+    opacity: 0;
+    scale: 0.95;
+  }
 }
 
 .card .menu-row {
@@ -204,7 +219,7 @@
 }
 
 .card .body {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-height: 48px;
   padding: 6px 16px 10px;
   overflow-y: auto;
@@ -220,8 +235,49 @@
   overflow-wrap: anywhere;
 }
 
+/* A soft light crosses the text in its reading direction until the first words arrive. */
 .card .text.is-waiting {
-  opacity: 0.5;
+  mask: linear-gradient(90deg, rgb(0 0 0 / 0.42) 35%, rgb(0 0 0 / 0.95) 50%, rgb(0 0 0 / 0.42) 65%) 0 0 / 300% 100%;
+  animation: shimmer 1.3s ease-in-out infinite;
+}
+
+.card .text.is-waiting:dir(rtl) {
+  animation-direction: reverse;
+}
+
+@keyframes shimmer {
+  from { mask-position: 100% 0; }
+  to { mask-position: 0 0; }
+}
+
+.card :is(.word, .change) {
+  animation: fade-in 200ms ease-out backwards;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+.card .tick {
+  display: inline-grid;
+  color: var(--vira-success-emerald);
+  animation: pop var(--vira-motion-snappy);
+}
+
+.card .primary .tick {
+  color: inherit;
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.3); }
+}
+
+.card :is(.button, .icon-button, .chip, select) {
+  transition: background-color var(--vira-motion-tactile), border-color var(--vira-motion-tactile), color var(--vira-motion-tactile), scale var(--vira-motion-tactile);
+}
+
+.card :is(.button, .icon-button, .chip):active:enabled {
+  scale: 0.96;
 }
 
 .card textarea.text {
@@ -232,6 +288,11 @@
   background: transparent;
   field-sizing: content;
   resize: none;
+}
+
+.card .change {
+  margin-inline: 1px;
+  padding-inline: 1px;
 }
 
 .card del {
@@ -268,6 +329,14 @@
   border-radius: var(--vira-radius-button);
   background: var(--vira-control-track);
   font-size: 12px;
+}
+
+.card .banner {
+  animation: rise var(--vira-motion-snappy);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
 }
 
 .card .banner.warning {
@@ -353,6 +422,10 @@
 }
 
 .card .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: none;
   height: 32px;
   padding: 0 13px;
@@ -395,8 +468,26 @@
   background: var(--vira-brand-solid-hover);
 }
 
+.card kbd {
+  padding: 2px 5px;
+  border: 0.5px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--vira-radius-keycap);
+  background: rgb(255 255 255 / 0.2);
+  font: 600 10px/1 var(--vira-font-persian);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card .spinner {
     animation-duration: 3s;
+  }
+
+  .card .text.is-waiting {
+    animation: none;
+    mask: none;
+    opacity: 0.5;
+  }
+
+  .card :is(.word, .change) {
+    animation: none;
   }
 }

@@ -11,6 +11,7 @@ import {
 import { isExtensionAlive, sendRequest, startRefinement } from '../shared/client.ts';
 import type { PublicSettings, TabMessage } from '../shared/messages.ts';
 import { Card } from '../ui/card.ts';
+import { enter, leave } from '../ui/motion.ts';
 import { EditingSession } from '../ui/session.ts';
 import { captureTarget, isWorthMarking, looseTarget, type CapturedTarget } from './dom-adapter.ts';
 import { applyTheme, isInsideHost, shadowRoot } from './host.ts';
@@ -85,6 +86,13 @@ function start(): void {
     };
     shadowRoot().append(card.root);
     place();
+    card.springsHeight = true;
+    // The card grows out of the corner nearest its text.
+    const { left } = open.placement;
+    const isRight = Math.abs(anchor.right - left - cardWidth()) < Math.abs(anchor.left - left);
+    const isAbove = card.root.getBoundingClientRect().top < anchor.top;
+    card.root.style.transformOrigin = `${isRight ? 'right' : 'left'} ${isAbove ? 'bottom' : 'top'}`;
+    enter(card.root, 0.94);
     open.resizes.observe(card.root);
     card.root.focus({ preventScroll: true });
     if (settings.autoRunAI && session.canUseAI) session.run();
@@ -94,6 +102,8 @@ function start(): void {
     if (target.replace(session.result)) {
       marked = null;
       closeCard(false);
+      const rect = target.rect();
+      if (rect) selectionButton.showDone(rect, session.settings.language);
       return;
     }
     const t = getMessages(session.settings.language).card;
@@ -107,7 +117,7 @@ function start(): void {
     session.dispose();
     card.dispose();
     resizes.disconnect();
-    card.root.remove();
+    leave(card.root, 0.97);
     if (restoreFocus) target.restoreFocus();
   }
 
@@ -172,6 +182,10 @@ function start(): void {
       return;
     }
     if (open || !settings) return;
+    if (selectionButton.isConfirming) {
+      updateButtonSoon();
+      return;
+    }
     const host = window.location.hostname.toLowerCase();
     const isAllowed =
       settings.showFloatingBadge && !settings.disabledHosts.some((h) => h.toLowerCase() === host);

@@ -4,27 +4,33 @@ import ViraMatnCore
 @MainActor
 final class CardLayoutState: ObservableObject {
     @Published var maxHeight: CGFloat = EditorCardView.maxHeight
+    /// The latest natural height, readable right after a layout pass.
+    var measuredHeight: CGFloat?
 }
 
-/// Gives the card its natural height, up to a limit, and reports it so the window can match.
+/// Reports the card's natural height, up to a limit, and lays the card out in the height the
+/// window has right now. While the window springs to a new height, the buttons travel with its
+/// edge and only the text area stretches.
 private struct CardFitLayout: Layout {
     let width: CGFloat
     let maxHeight: CGFloat
+    let state: CardLayoutState
     let onHeight: @MainActor @Sendable (CGFloat) -> Void
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        CGSize(width: width, height: height(of: subviews))
+        CGSize(width: width, height: proposal.height ?? naturalHeight(of: subviews))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let height = height(of: subviews)
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: width, height: height))
+        let height = naturalHeight(of: subviews)
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: width, height: bounds.height))
+        MainActor.assumeIsolated { state.measuredHeight = height }
         // Resizing the window during its own layout pass is not allowed, so report afterwards.
         DispatchQueue.main.async { onHeight(height) }
     }
 
-    private func height(of subviews: Subviews) -> CGFloat {
-        let fitting = subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: maxHeight)).height ?? 0
+    private func naturalHeight(of subviews: Subviews) -> CGFloat {
+        let fitting = subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)).height ?? 0
         return min(ceil(fitting), maxHeight)
     }
 }
@@ -41,10 +47,11 @@ struct EditorCardView: View {
     private var lang: AppLanguage { viewModel.settings.appLanguage }
 
     var body: some View {
-        CardFitLayout(width: Self.width, maxHeight: layout.maxHeight, onHeight: onHeight) {
+        CardFitLayout(width: Self.width, maxHeight: layout.maxHeight, state: layout, onHeight: onHeight) {
             VStack(spacing: 0) {
                 CardHeader(viewModel: viewModel)
                 CardText(viewModel: viewModel)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 CardStatusRow(viewModel: viewModel)
                 CardChips(viewModel: viewModel)
                 CardFooter(viewModel: viewModel)
@@ -52,7 +59,6 @@ struct EditorCardView: View {
             .background(GlassWindowBackground(material: .hudWindow, cornerRadius: ViraDesignRadii.window))
             .clipShape(RoundedRectangle(cornerRadius: ViraDesignRadii.window, style: .continuous))
         }
-        .frame(maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
         .environment(\.layoutDirection, lang.layoutDirection)
         .onChange(of: viewModel.isStreaming) { _, isStreaming in
@@ -102,6 +108,7 @@ private struct CardHeader: View {
                 ProgressView()
                     .controlSize(.mini)
                     .accessibilityHidden(true)
+                    .transition(.opacity)
             }
 
             Spacer(minLength: 8)
@@ -135,7 +142,7 @@ private struct CardHeader: View {
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 4)
-        .animation(reduceMotion ? nil : ViraMotion.tactilePress, value: viewModel.isStreaming)
+        .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: Self.title(for: viewModel))
     }
 
     private var moreMenu: some View {
@@ -204,8 +211,7 @@ private struct CardText: View {
     var body: some View {
         Group {
             if viewModel.isStreaming {
-                text(.readOnly(viewModel.displayText))
-                    .opacity(viewModel.streamingPreview?.isEmpty == false ? 1 : 0.5)
+                text(.readOnly(viewModel.displayText), isWaiting: viewModel.streamingPreview?.isEmpty != false)
             } else if viewModel.isScratchpadMode {
                 text(editable, minHeight: 120)
             } else {
@@ -227,8 +233,12 @@ private struct CardText: View {
         }
     }
 
-    private func text(_ content: EditorDisplayContent, minHeight: CGFloat = 48) -> some View {
-        RTLDiffTextView(content: content, fontSize: 14.5, minHeight: minHeight) {
+    private func text(
+        _ content: EditorDisplayContent,
+        minHeight: CGFloat = 48,
+        isWaiting: Bool = false
+    ) -> some View {
+        RTLDiffTextView(content: content, fontSize: 14.5, minHeight: minHeight, isWaiting: isWaiting) {
             viewModel.acceptAndReplace()
         }
         .padding(.horizontal, 4)
@@ -248,13 +258,28 @@ private struct CardText: View {
 /// At most one message at a time, the most urgent first.
 private struct CardStatusRow: View {
     @Bindable var viewModel: SessionViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var lang: AppLanguage { viewModel.settings.appLanguage }
 
     var body: some View {
         content
+            .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 6)))
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
+            .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: messageKey)
+    }
+
+    /// Changes whenever another message takes the row.
+    private var messageKey: String {
+        [
+            viewModel.errorMessage,
+            viewModel.notice,
+            viewModel.isBudgetPausedBannerVisible ? "budget" : nil,
+            viewModel.isStreaming ? nil : viewModel.missingFacts.joined(),
+            viewModel.isNormalizeOnlyMode ? "offline" : nil,
+            viewModel.isStreaming ? nil : viewModel.activeCustomInstruction
+        ].map { $0 ?? "-" }.joined(separator: "|")
     }
 
     @ViewBuilder
@@ -326,6 +351,7 @@ private struct CardStatusRow: View {
 
 private struct CardChips: View {
     @Bindable var viewModel: SessionViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var lang: AppLanguage { viewModel.settings.appLanguage }
 
@@ -337,11 +363,12 @@ private struct CardChips: View {
         if !viewModel.isNormalizeOnlyMode, viewModel.isProviderConfigured {
             Group {
                 if viewModel.isPromptBarOpen || (isEmptyDraft && !viewModel.isStreaming) {
-                    promptField
+                    promptField.transition(.opacity)
                 } else {
-                    chips
+                    chips.transition(.opacity)
                 }
             }
+            .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: viewModel.isPromptBarOpen)
             .padding(.horizontal, 12)
             .padding(.bottom, 10)
         } else if isEmptyDraft {
@@ -390,8 +417,9 @@ private struct CardChips: View {
             .background(Capsule().fill(isOn ? ViraColors.brandTint : ViraColors.controlTrack))
             .overlay(Capsule().strokeBorder(isOn ? ViraColors.brandBorder : ViraColors.hairlineBorder, lineWidth: 0.8))
             .contentShape(Capsule())
+            .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: isOn)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ViraPressStyle())
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -447,6 +475,7 @@ private struct CardChips: View {
 
 private struct CardFooter: View {
     @Bindable var viewModel: SessionViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var lang: AppLanguage { viewModel.settings.appLanguage }
 
@@ -468,6 +497,7 @@ private struct CardFooter: View {
                 viewModel.acceptAndReplace()
             } label: {
                 HStack(spacing: 6) {
+                    if viewModel.mainActionCopies, viewModel.recentlyCopied { checkmark }
                     Text(primaryTitle).font(ViraFont.ui(size: 12.5, weight: .semibold))
                     ViraKeycap(primaryKey, prominent: true).accessibilityHidden(true)
                 }
@@ -481,11 +511,7 @@ private struct CardFooter: View {
                     viewModel.copyActiveResult()
                 } label: {
                     HStack(spacing: 5) {
-                        if viewModel.recentlyCopied {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 10.5, weight: .bold))
-                                .foregroundStyle(ViraColors.successEmerald)
-                        }
+                        if viewModel.recentlyCopied { checkmark.foregroundStyle(ViraColors.successEmerald) }
                         Text(L10n.copyAction(lang)).font(ViraFont.ui(size: 12, weight: .medium))
                     }
                 }
@@ -518,6 +544,14 @@ private struct CardFooter: View {
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
+        .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: viewModel.recentlyCopied)
+        .animation(reduceMotion ? nil : ViraMotion.snappySpring, value: viewModel.isStreaming)
+    }
+
+    private var checkmark: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 10.5, weight: .bold))
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
     }
 
     /// Shown whenever the text on screen has not been through the AI yet.

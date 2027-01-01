@@ -317,13 +317,15 @@ public enum ViraDesignSpacing {
 }
 
 public enum ViraDesignMotion {
-    public static let snappyMs: Double = 220.0
-    public static let smoothMs: Double = 320.0
-    public static let tactileMs: Double = 160.0
-    public static let snappyResponse: Double = 0.22
-    public static let snappyDamping: Double = 0.84
-    public static let smoothResponse: Double = 0.32
-    public static let smoothDamping: Double = 0.86
-    public static let tactileResponse: Double = 0.16
-    public static let tactileDamping: Double = 0.78
+    public static let fadeMs: Double = 140.0
+    public static let tactileResponse: Double = 0.18
+    public static let tactileDamping: Double = 0.85
+    public static let snappyResponse: Double = 0.28
+    public static let snappyDamping: Double = 0.88
+    public static let smoothResponse: Double = 0.36
+    public static let smoothDamping: Double = 1.0
+    public static let exitResponse: Double = 0.2
+    public static let exitDamping: Double = 1.0
+    public static let revealTotalMs: Double = 450.0
+    public static let revealFadeMs: Double = 200.0
 }

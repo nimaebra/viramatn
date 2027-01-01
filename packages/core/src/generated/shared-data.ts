@@ -1,4 +1,4 @@
-// AUTO-GENERATED from shared/{presets,providers,i18n}.json by scripts/sync-shared.mjs
+// AUTO-GENERATED from shared/{presets,providers,i18n,design-tokens} by scripts/sync-shared.mjs
 // Do not edit manually; run `node scripts/sync-shared.mjs`.
 
 export const SHARED_PRESETS = {
@@ -288,6 +288,28 @@ export const SHARED_PROVIDERS = [
     }
   }
 ] as const;
+
+export const SHARED_MOTION = {
+  "tactile": {
+    "durationMs": 230,
+    "easing": "linear(0, 0.0463, 0.1531, 0.2853, 0.4205, 0.5461, 0.6556, 0.7467, 0.8197, 0.8763, 0.9188, 0.9498, 0.9715, 0.9863, 0.9958, 1.0015, 1.0046, 1.006, 1.0063, 1.0059, 1.0052, 1.0043, 1.0035, 1.0027, 1)"
+  },
+  "snappy": {
+    "durationMs": 344,
+    "easing": "linear(0, 0.0428, 0.1421, 0.2657, 0.3934, 0.5133, 0.6196, 0.7097, 0.7836, 0.8425, 0.8883, 0.923, 0.9488, 0.9674, 0.9805, 0.9895, 0.9954, 0.9992, 1.0013, 1.0025, 1.0029, 1.0029, 1.0027, 1.0024, 1)"
+  },
+  "smooth": {
+    "durationMs": 484,
+    "easing": "linear(0, 0.0492, 0.1572, 0.2848, 0.4109, 0.5251, 0.6234, 0.7052, 0.7716, 0.8245, 0.8662, 0.8986, 0.9235, 0.9426, 0.9571, 0.968, 0.9762, 0.9824, 0.987, 0.9904, 0.993, 0.9948, 0.9962, 0.9972, 1)"
+  },
+  "exit": {
+    "durationMs": 269,
+    "easing": "linear(0, 0.0492, 0.1573, 0.285, 0.4111, 0.5253, 0.6236, 0.7054, 0.7718, 0.8247, 0.8663, 0.8987, 0.9236, 0.9427, 0.9571, 0.9681, 0.9763, 0.9824, 0.987, 0.9904, 0.993, 0.9948, 0.9962, 0.9972, 1)"
+  },
+  "fadeMs": 140,
+  "revealTotalMs": 450,
+  "revealFadeMs": 200
+} as const;
 
 export const SHARED_I18N = {
   fa: {

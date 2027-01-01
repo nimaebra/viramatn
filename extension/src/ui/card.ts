@@ -10,8 +10,9 @@ import {
   type QuickModifier
 } from '../../../packages/core/src/index.ts';
 import { button, el, icon, setLabel } from './dom.ts';
+import { HeightSpring, reducesMotion, spring } from './motion.ts';
 import type { EditingSession, ViewMode } from './session.ts';
-import { renderDiff } from './text-view.ts';
+import { renderDiff, StreamedText } from './text-view.ts';
 
 const CHIPS: readonly QuickModifier[] = ['proofreadOnly', 'naturalFlow', 'shorter'];
 const SETTINGS_ERRORS = new Set(['missingKey', 'invalidBaseURL', 'insecureBaseURL', 'unauthorized', 'modelNotFound']);
@@ -31,6 +32,8 @@ export interface CardActions {
 /** The compact card: the result first, one main action, everything else behind ⋯. */
 export class Card {
   readonly root: HTMLDivElement;
+  /** Set where the card floats freely. In the popup the browser owns the size. */
+  springsHeight = false;
   private readonly session: EditingSession;
   private readonly actions: CardActions;
   private readonly canReplace: boolean;
@@ -52,6 +55,8 @@ export class Card {
   private copiedTimer: number | null = null;
   private wasWorking = false;
   private drawn: Record<string, string> = {};
+  private readonly height: HeightSpring;
+  private streamed: StreamedText | null = null;
 
   constructor(session: EditingSession, canReplace: boolean, actions: CardActions) {
     this.session = session;
@@ -89,6 +94,7 @@ export class Card {
 
     this.live.setAttribute('role', 'status');
     this.root = el('div', 'card', header, this.menu, this.body, this.status, this.chips, this.footer, this.live);
+    this.height = new HeightSpring(this.root);
     this.root.dir = session.settings.language === 'fa' ? 'rtl' : 'ltr';
     this.root.lang = session.settings.language;
     this.root.tabIndex = -1;
@@ -271,7 +277,9 @@ export class Card {
     );
     // A short card near the bottom of the window would push the menu off screen.
     this.menu.style.removeProperty('top');
-    const overflow = this.menu.getBoundingClientRect().bottom - (window.innerHeight - MENU_MARGIN);
+    // Measured from layout, because the menu is still growing at this point.
+    const bottom = this.root.getBoundingClientRect().top + this.menu.offsetTop + this.menu.offsetHeight;
+    const overflow = bottom - (window.innerHeight - MENU_MARGIN);
     if (overflow > 0) this.menu.style.top = `${this.menu.offsetTop - overflow}px`;
     this.menu.querySelector('select')?.focus({ preventScroll: true });
   }
@@ -315,6 +323,20 @@ export class Card {
   }
 
   update(): void {
+    if (this.springsHeight) this.height.around(() => this.redraw());
+    else this.redraw();
+  }
+
+  private setTitle(title: string): void {
+    if (this.title.textContent === title) return;
+    const isFirst = !this.title.textContent;
+    this.title.textContent = title;
+    if (isFirst) return;
+    const from = { opacity: 0, ...(reducesMotion() ? {} : { transform: 'translateY(5px)' }) };
+    this.title.animate([from, {}], spring('snappy'));
+  }
+
+  private redraw(): void {
     const { session, t } = this;
     const lang = session.settings.language;
     const focused = (this.root.getRootNode() as Document | ShadowRoot).activeElement;
@@ -326,7 +348,7 @@ export class Card {
         : session.changeCount === 1
           ? t.card.oneChange
           : fillTemplate(t.card.changes, { count: formatNumber(session.changeCount, lang) });
-    this.title.textContent = title;
+    this.setTitle(title);
     this.title.title = session.usedAI ? session.settings.model : t.card.offlineOnly;
     this.spinner.hidden = !session.isWorking;
     this.tone.value = session.tone;
@@ -374,15 +396,30 @@ export class Card {
 
   private drawBody(): void {
     const { session, t } = this;
+    if (session.isWorking && session.preview && this.streamed) {
+      this.streamed.show(session.preview);
+      this.body.scrollTop = this.body.scrollHeight;
+      return;
+    }
     const text = el('div', 'text');
     text.dir = 'auto';
     if (session.isWorking) {
-      text.classList.toggle('is-waiting', !session.preview);
-      text.textContent = session.preview || session.result;
+      // The answer starts shorter than the text it replaces, so the card keeps its size until it is done.
+      if (!this.body.style.minHeight) this.body.style.minHeight = `${this.body.offsetHeight}px`;
+      if (session.preview) {
+        this.streamed = new StreamedText(text);
+        this.streamed.show(session.preview);
+      } else {
+        this.streamed = null;
+        text.classList.add('is-waiting');
+        text.textContent = session.result;
+      }
       this.body.replaceChildren(text);
       this.body.scrollTop = this.body.scrollHeight;
       return;
     }
+    this.streamed = null;
+    this.body.style.removeProperty('min-height');
     if (session.view === 'diff') {
       renderDiff(text, session.segments);
       this.body.replaceChildren(text);
@@ -467,6 +504,16 @@ export class Card {
       this.chips.replaceChildren(el('div', 'prompt', input, send));
       return;
     }
+    const shown = [...this.chips.querySelectorAll<HTMLElement>('[data-modifier]')];
+    if (shown.length === CHIPS.length) {
+      // Changing the chips that are there lets their colours move instead of jumping.
+      for (const chip of shown) {
+        const isOn = session.modifiers.includes(chip.dataset.modifier as QuickModifier);
+        chip.classList.toggle('is-on', isOn);
+        chip.setAttribute('aria-pressed', String(isOn));
+      }
+      return;
+    }
     const custom = button('chip', () => this.setPromptOpen(true), icon('pencil', 12), t.card.custom);
     this.chips.replaceChildren(
       ...CHIPS.map((modifier) => {
@@ -488,12 +535,15 @@ export class Card {
       : session.hasChanges || session.isWorking
         ? t.actions.replace
         : t.actions.close;
-    const main = button('button primary', () => this.runMainAction(), mainTitle);
+    const tick = () => this.isCopied && el('span', 'tick', icon('check', 12, 3));
+    const key = el('kbd', '', '⏎');
+    key.setAttribute('aria-hidden', 'true');
+    const main = button('button primary', () => this.runMainAction(), !this.canReplace && tick(), mainTitle, key);
     main.disabled = !session.canApply;
     const parts: Node[] = [main];
 
     if (this.canReplace) {
-      const copy = button('button quiet', () => void this.copy(), copyTitle);
+      const copy = button('button quiet', () => void this.copy(), tick(), copyTitle);
       copy.disabled = !session.canApply;
       parts.push(copy);
     }

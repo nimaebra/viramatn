@@ -7,4 +7,4 @@ export * from './guardrails.ts';
 export * from './facts.ts';
 export * from './placement.ts';
 export * from './i18n.ts';
-export { SHARED_I18N, SHARED_PRESETS, SHARED_PROVIDERS } from './generated/shared-data.ts';
+export { SHARED_I18N, SHARED_MOTION, SHARED_PRESETS, SHARED_PROVIDERS } from './generated/shared-data.ts';

@@ -53,6 +53,14 @@ input[type='checkbox'] {
   cursor: pointer;
 }
 
+.page-button {
+  transition: background-color var(--vira-motion-tactile), scale var(--vira-motion-tactile);
+}
+
+.page-button:active:enabled {
+  scale: 0.97;
+}
+
 .page-button:hover:enabled {
   background: var(--vira-surface-hover);
 }
@@ -143,6 +151,14 @@ input[type='checkbox'] {
   min-height: 250px;
   max-height: 480px;
   box-shadow: none;
+}
+
+.popup :is(.card, .draft) {
+  animation: page-in var(--vira-motion-snappy);
+}
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(8px); }
 }
 
 .popup .card .body {

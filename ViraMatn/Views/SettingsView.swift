@@ -7,6 +7,7 @@ public struct SettingsView: View {
     @Bindable var viewModel: SessionViewModel
     @Bindable var uiState: SettingsUIState
     @Namespace private var sidebarNS
+    @StateObject private var movesDown = ViraBoolState()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(viewModel: SessionViewModel) {
@@ -87,6 +88,8 @@ public struct SettingsView: View {
     private func tabButton(_ tab: SettingsUIState.SettingsTab) -> some View {
         let isSelected = uiState.selectedTab == tab
         return Button {
+            let all = SettingsUIState.SettingsTab.allCases
+            movesDown.value = (all.firstIndex(of: tab) ?? 0) > (all.firstIndex(of: uiState.selectedTab) ?? 0)
             withAnimation(reduceMotion ? nil : ViraMotion.snappySpring) {
                 uiState.selectedTab = tab
             }
@@ -148,7 +151,11 @@ public struct SettingsView: View {
                     }
                 }
                 .id(uiState.selectedTab)
-                .transition(.opacity.combined(with: .offset(y: 4)))
+                // New pages come from the side of the list they are on.
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .offset(y: movesDown.value ? 14 : -14)),
+                    removal: .opacity
+                ))
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 16)

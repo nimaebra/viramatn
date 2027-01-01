@@ -24,9 +24,9 @@ public struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 if isFirstStep {
-                    permissionStep.transition(.opacity)
+                    permissionStep.transition(slide(from: .leading))
                 } else {
-                    providerStep.transition(.opacity)
+                    providerStep.transition(slide(from: .trailing))
                 }
                 Spacer(minLength: 0)
                 footer
@@ -53,6 +53,12 @@ public struct OnboardingView: View {
             uiState.pollTask?.cancel()
             uiState.pollTask = nil
         }
+    }
+
+    private func slide(from edge: HorizontalEdge) -> AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        let isLeft = (edge == .leading) == (lang.layoutDirection == .leftToRight)
+        return .opacity.combined(with: .offset(x: isLeft ? -36 : 36))
     }
 
     private var header: some View {

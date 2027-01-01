@@ -143,8 +143,10 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
             if outcome == .copied {
                 self.viewModel.notice = L10n.copiedInsteadNotice(self.settings.appLanguage)
                 self.panelController?.reopen()
+            } else if let anchor = self.panelController?.lastAnchor {
+                self.badgeController?.showDone(near: anchor, language: self.settings.appLanguage)
             }
-            self.textMonitor?.pauseBriefly(milliseconds: 600)
+            self.textMonitor?.pauseBriefly(milliseconds: 900)
         }
 
         viewModel.onCopyToClipboard = { [weak self] text in
