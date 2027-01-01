@@ -127,12 +127,6 @@ public final class TextContextMonitor {
     }
 
     private func pollOnce() {
-        guard AXIsProcessTrusted() else {
-            clearSelection()
-            clearTypingField()
-            return
-        }
-
         guard Date() >= suppressedUntilDate else {
             return
         }
@@ -142,7 +136,8 @@ public final class TextContextMonitor {
         }
 
         guard let frontApp = NSWorkspace.shared.frontmostApplication,
-              frontApp.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+              frontApp.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              TextAccess.isAllowed(in: frontApp) else {
             clearSelection()
             clearTypingField()
             return

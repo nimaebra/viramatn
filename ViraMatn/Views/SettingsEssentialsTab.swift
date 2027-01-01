@@ -15,8 +15,8 @@ struct EssentialsSettingsTab: View {
                     tone: .warning,
                     icon: "hand.raised.fill",
                     message: lang == .persian
-                        ? "ویرامتن برای خواندن و جایگزینی متن به مجوز دسترسی‌پذیری مک نیاز دارد."
-                        : "ViraMatn needs macOS Accessibility permission to read and replace text."
+                        ? "ویرامتن برای خواندن و جایگزینی متن به مجوز مک نیاز دارد. \(MacPermission.steps(lang))"
+                        : "ViraMatn needs permission from macOS to read and replace text. \(MacPermission.steps(lang))"
                 ) {
                     Button(lang == .persian ? "دادن مجوز" : "Allow") {
                         viewModel.onRequestAccessibility?()

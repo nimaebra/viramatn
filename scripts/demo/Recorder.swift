@@ -1,4 +1,5 @@
 // Films the real ViraMatn app working in TextEdit, driven by the steps in a JSON file.
+// It needs access to those two apps only, not to the whole Mac.
 // Only TextEdit, the demo copy of ViraMatn and this helper's own backdrop are captured.
 import AppKit
 import AVFoundation
@@ -11,8 +12,7 @@ struct Plan: Decodable {
 
 struct Step: Decodable {
     var `do`: String
-    var x: Double?, y: Double?, x2: Double?, y2: Double?
-    var seconds: Double?, key: UInt16?, command: Bool?, name: String?, app: String?
+    var x: Double?, y: Double?, seconds: Double?, name: String?, app: String?, press: Bool?
 }
 
 let region = CGSize(width: 960, height: 600)
@@ -62,18 +62,17 @@ final class Movie: NSObject, SCStreamOutput, @unchecked Sendable {
 
 // MARK: Mouse, keys and finding controls
 
-func post(_ type: CGEventType, _ point: CGPoint) {
-    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+/// Moves the way a hand does: quick in the middle, slow at both ends.
+@MainActor func glide(to end: CGPoint, seconds: Double) async {
+    let start = CGEvent(source: nil)?.location ?? end
+    await animate(seconds) { e in CGWarpMouseCursorPosition(CGPoint(x: start.x + (end.x - start.x) * e, y: start.y + (end.y - start.y) * e)) }
 }
 
-/// Moves the way a hand does: quick in the middle, slow at both ends.
-@MainActor func glide(to end: CGPoint, seconds: Double, dragging: Bool = false) async {
-    let start = CGEvent(source: nil)?.location ?? end
+@MainActor func animate(_ seconds: Double, _ change: (Double) -> Void) async {
     let began = Date()
     while true {
         let t = min(1, Date().timeIntervalSince(began) / max(seconds, 0.01))
-        let e = t * t * t * (t * (6 * t - 15) + 10)
-        post(dragging ? .leftMouseDragged : .mouseMoved, CGPoint(x: start.x + (end.x - start.x) * e, y: start.y + (end.y - start.y) * e))
+        change(t * t * t * (t * (6 * t - 15) + 10))
         if t >= 1 { return }
         try? await Task.sleep(for: .milliseconds(8))
     }
@@ -109,7 +108,7 @@ func walk(_ element: AXUIElement, depth: Int = 0, _ visit: (AXUIElement, Int) ->
     let plan: Plan
     var origin = CGPoint.zero
     var backdrop: NSWindow?
-    var vira: Process?
+    var vira: NSRunningApplication?
     var textEdit: NSRunningApplication?
     init(plan: Plan) { self.plan = plan }
 
@@ -117,7 +116,11 @@ func walk(_ element: AXUIElement, depth: Int = 0, _ visit: (AXUIElement, Int) ->
 
     func run() async {
         let log = Log.shared
-        let accessibility = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        let targets = ["com.apple.TextEdit", "com.viramatn.demo"]
+        var options: [String: Any] = ["AXTrustedCheckOptionPrompt": true]
+        if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "kAXTrustedCheckOptionTargetBundleIdentifier"),
+           let key = symbol.assumingMemoryBound(to: CFString?.self).pointee as String? { options[key] = targets }
+        let accessibility = AXIsProcessTrusted() || AXIsProcessTrustedWithOptions(options as CFDictionary)
         let screen = CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess()
         log.write("permissions accessibility=\(accessibility) screen=\(screen)")
         guard accessibility, screen else { return }
@@ -144,10 +147,10 @@ func walk(_ element: AXUIElement, depth: Int = 0, _ visit: (AXUIElement, Int) ->
             [URL(fileURLWithPath: plan.document)],
             withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"), configuration: configuration)
 
-        let app = Process()
-        app.executableURL = URL(fileURLWithPath: plan.app + "/Contents/MacOS/ViraMatn")
-        app.arguments = ["-NSRequiresAquaSystemAppearance", "YES"]
-        try app.run()
+        let demo = NSWorkspace.OpenConfiguration()
+        demo.arguments = ["-NSRequiresAquaSystemAppearance", "YES"]
+        demo.activates = false
+        let app = try await NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: plan.app), configuration: demo)
         vira = app
         try await Task.sleep(for: .seconds(2))
 
@@ -193,26 +196,31 @@ func walk(_ element: AXUIElement, depth: Int = 0, _ visit: (AXUIElement, Int) ->
         switch step.do {
         case "wait": try? await Task.sleep(for: .seconds(seconds))
         case "move": await glide(to: point, seconds: seconds)
-        case "click":
-            let here = CGEvent(source: nil)?.location ?? point
-            post(.leftMouseDown, here); try? await Task.sleep(for: .milliseconds(70)); post(.leftMouseUp, here)
         case "select":
-            await glide(to: point, seconds: 0.5)
-            post(.leftMouseDown, point)
-            await glide(to: CGPoint(x: origin.x + (step.x2 ?? 0), y: origin.y + (step.y2 ?? 0)), seconds: seconds, dragging: true)
-            post(.leftMouseUp, CGPoint(x: origin.x + (step.x2 ?? 0), y: origin.y + (step.y2 ?? 0)))
-        case "key":
-            for down in [true, false] {
-                let event = CGEvent(keyboardEventSource: nil, virtualKey: step.key ?? 0, keyDown: down)
-                event?.flags = step.command == true ? .maskCommand : []
-                event?.post(tap: .cghidEventTap)
-                try? await Task.sleep(for: .milliseconds(40))
+            // Selects the whole text from its first letter to its last, with the pointer leading the way.
+            guard let area = walk(root("TextEdit"), { element, _ in attribute(element, "AXRole") as? String == "AXTextArea" }),
+                  let length = (attribute(area, "AXValue") as? String)?.utf16.count, length > 0 else { return Log.shared.write("no text area") }
+            if let first = bounds(of: area, at: 0) { await glide(to: CGPoint(x: first.maxX, y: first.midY), seconds: 0.6) }
+            var last = CGEvent(source: nil)?.location ?? .zero
+            await animate(seconds) { e in
+                let end = max(1, Int((Double(length) * e).rounded()))
+                var range = CFRange(location: 0, length: end)
+                AXUIElementSetAttributeValue(area, "AXSelectedTextRange" as CFString, AXValueCreate(.cfRange, &range)!)
+                if let box = bounds(of: area, at: end - 1) {
+                    last = CGPoint(x: last.x + (box.minX - last.x) * 0.35, y: last.y + (box.midY - last.y) * 0.35)
+                    CGWarpMouseCursorPosition(last)
+                }
             }
         case "find":
-            for _ in 0..<20 {
-                if let box = find(step.name ?? "", app: step.app) {
+            for _ in 0..<40 {
+                if let element = find(step.name ?? "", app: step.app), let box = frame(element) {
                     Log.shared.write("found \(step.name ?? "") \(NSStringFromRect(box.offsetBy(dx: -origin.x, dy: -origin.y)))")
                     await glide(to: CGPoint(x: box.midX, y: box.midY), seconds: seconds)
+                    if step.press == true {
+                        try? await Task.sleep(for: .milliseconds(120))
+                        let result = AXUIElementPerformAction(element, "AXPress" as CFString)
+                        Log.shared.write("press \(step.name ?? "") \(result.rawValue)")
+                    }
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(50))
@@ -237,11 +245,18 @@ func walk(_ element: AXUIElement, depth: Int = 0, _ visit: (AXUIElement, Int) ->
         AXUIElementCreateApplication(app == "TextEdit" ? textEdit?.processIdentifier ?? 0 : vira?.processIdentifier ?? 0)
     }
 
-    func find(_ name: String, app: String?) -> CGRect? {
+    func find(_ name: String, app: String?) -> AXUIElement? {
         walk(root(app)) { element, _ in
-            guard let role = attribute(element, "AXRole") as? String, role != "AXWindow", role != "AXApplication" else { return false }
+            guard let role = attribute(element, "AXRole") as? String, role == "AXButton" || role == "AXMenuButton" || role == "AXPopUpButton" else { return false }
             return label(element).contains(name) && (frame(element)?.width ?? 0) > 4
-        }.flatMap(frame)
+        }
+    }
+
+    func bounds(of area: AXUIElement, at index: Int) -> CGRect? {
+        var range = CFRange(location: index, length: 1), value: AnyObject?, box = CGRect.zero
+        guard AXUIElementCopyParameterizedAttributeValue(area, "AXBoundsForRange" as CFString, AXValueCreate(.cfRange, &range)!, &value) == .success,
+              let value, AXValueGetValue(value as! AXValue, .cgRect, &box) else { return nil }
+        return box
     }
 
     func showBackdrop(on screen: NSScreen) {

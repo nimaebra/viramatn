@@ -49,7 +49,7 @@ public final class PasteboardCaptureService {
     public init() {}
 
     public func isAccessibilityGranted() -> Bool {
-        AXIsProcessTrusted()
+        TextAccess.isAllowedSomewhere
     }
 
     public func requestAccessibilityPermission() {
@@ -66,7 +66,8 @@ public final class PasteboardCaptureService {
 
     public func captureSelectedText() async -> CaptureResult {
         let frontmost = NSWorkspace.shared.frontmostApplication
-        guard isAccessibilityGranted() else {
+        guard TextAccess.isAllowed(in: frontmost) else {
+            TextAccess.request(for: frontmost)
             return CaptureResult(
                 text: nil,
                 sourceApp: frontmost,
@@ -106,7 +107,7 @@ public final class PasteboardCaptureService {
             )
         }
 
-        var captured = await copySelection()
+        var captured = await copySelection(in: frontmost)
         if preferCopy, let directText {
             captured = TextCapturePolicy.reconcile(direct: directText, editor: captured)
         }
@@ -144,17 +145,17 @@ public final class PasteboardCaptureService {
             }
         }
         guard stillFocused(), selectedLength == range.length else { return fallback }
-        let copied = await copySelection()
+        let copied = await copySelection(in: app)
         guard stillFocused() else { return nil }
         return TextCapturePolicy.reconcile(direct: fallback, editor: copied)
     }
 
-    private func copySelection() async -> String? {
+    private func copySelection(in app: NSRunningApplication?) async -> String? {
         let pasteboard = NSPasteboard.general
         let snapshot = captureSnapshot(from: pasteboard)
         let initialChangeCount = pasteboard.changeCount
 
-        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_C), flags: .maskCommand)
+        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_C), flags: .maskCommand, in: app)
 
         // Poll briefly for the active app to populate the pasteboard (up to ~240 ms)
         var captured: String?
@@ -178,7 +179,7 @@ public final class PasteboardCaptureService {
         in targetApp: NSRunningApplication?,
         with text: String
     ) async -> ReplaceOutcome {
-        guard isAccessibilityGranted(), let targetApp, await activateTargetApp(targetApp) else {
+        guard TextAccess.isAllowed(in: targetApp), let targetApp, await activateTargetApp(targetApp) else {
             copyToClipboard(text)
             return .copied
         }
@@ -222,7 +223,7 @@ public final class PasteboardCaptureService {
         writeTransientString(text, to: pasteboard)
         let writtenChangeCount = pasteboard.changeCount
 
-        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_V), flags: .maskCommand)
+        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_V), flags: .maskCommand, in: targetApp)
         try? await Task.sleep(for: .milliseconds(350))
         if pasteboard.changeCount == writtenChangeCount {
             restoreSnapshot(snapshot, to: pasteboard)
@@ -236,7 +237,7 @@ public final class PasteboardCaptureService {
         in targetApp: NSRunningApplication?,
         with text: String
     ) async -> ReplaceOutcome {
-        guard isAccessibilityGranted(), let targetApp, await activateTargetApp(targetApp) else {
+        guard TextAccess.isAllowed(in: targetApp), let targetApp, await activateTargetApp(targetApp) else {
             copyToClipboard(text)
             return .copied
         }
@@ -274,9 +275,9 @@ public final class PasteboardCaptureService {
         writeTransientString(text, to: pasteboard)
         let writtenChangeCount = pasteboard.changeCount
 
-        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_A), flags: .maskCommand)
+        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_A), flags: .maskCommand, in: targetApp)
         try? await Task.sleep(for: .milliseconds(60))
-        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_V), flags: .maskCommand)
+        await simulateKeyPress(virtualKey: CGKeyCode(kVK_ANSI_V), flags: .maskCommand, in: targetApp)
         try? await Task.sleep(for: .milliseconds(350))
         if pasteboard.changeCount == writtenChangeCount {
             restoreSnapshot(snapshot, to: pasteboard)
@@ -438,7 +439,7 @@ public final class PasteboardCaptureService {
         pasteboard.writeObjects(restoredItems)
     }
 
-    private func simulateKeyPress(virtualKey: CGKeyCode, flags: CGEventFlags) async {
+    private func simulateKeyPress(virtualKey: CGKeyCode, flags: CGEventFlags, in app: NSRunningApplication?) async {
         let source = CGEventSource(stateID: .privateState)
         guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: true),
               let keyUp = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: false) else {
@@ -446,8 +447,8 @@ public final class PasteboardCaptureService {
         }
         keyDown.flags = flags
         keyUp.flags = flags
-        keyDown.post(tap: .cghidEventTap)
+        TextAccess.post(keyDown, to: app)
         try? await Task.sleep(for: .milliseconds(12))
-        keyUp.post(tap: .cghidEventTap)
+        TextAccess.post(keyUp, to: app)
     }
 }

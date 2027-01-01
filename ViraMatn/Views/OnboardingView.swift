@@ -101,7 +101,7 @@ public struct OnboardingView: View {
             SettingsCard {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(lang == .persian ? "مجوز دسترسی‌پذیری مک" : "macOS Accessibility permission")
+                        Text(MacPermission.title(lang))
                             .font(ViraFont.ui(size: 13.5, weight: .semibold))
                         Text(lang == .persian
                             ? "برای دیدن متن انتخاب‌شده و جایگزینی آن لازم است. تا کارت را باز نکنید، متنی از مک شما بیرون نمی‌رود."
@@ -109,6 +109,11 @@ public struct OnboardingView: View {
                             .font(ViraFont.ui(size: 12))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        if !viewModel.accessibilityGranted {
+                            Text(MacPermission.steps(lang))
+                                .font(ViraFont.ui(size: 12, weight: .medium))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Spacer(minLength: 8)
                     if viewModel.accessibilityGranted {

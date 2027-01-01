@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Lost details are pointed out.** If a rewrite drops a number, a link, an email address or a Latin name, the card names it and offers a new answer. The check runs on your device and uses no tokens.
+- **Access to chosen apps only (macOS 27.3 and later).** You can let ViraMatn work in the apps you pick instead of your whole Mac. Setup now names the right page for your macOS version. Permission you gave earlier keeps working.
 - **Smooth motion.** The card opens out of your text, grows with the answer and closes the way it came. New words fade in, changes appear in reading order, and a tick confirms Copy and Replace. Reduce Motion is respected.
 - **Extension: daily limit and usage.** The settings page shows today's tokens and lets you set a daily limit, as on macOS. The default is 100,000 tokens.
 

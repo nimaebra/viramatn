@@ -84,7 +84,7 @@ struct GeneralSettingsTab: View {
                         .foregroundStyle(viewModel.accessibilityGranted ? ViraColors.successEmerald : ViraColors.warningAmber)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(lang == .persian ? "دسترسی Accessibility" : "Accessibility Permission")
+                        Text(MacPermission.title(lang))
                             .font(ViraFont.ui(size: 13.5, weight: .semibold))
                         Text(
                             viewModel.accessibilityGranted
@@ -109,9 +109,9 @@ struct GeneralSettingsTab: View {
 
                 if !viewModel.accessibilityGranted {
                     Text(
-                        lang == .persian
-                            ? "نکته: اگر ViraMatn در لیست Accessibility روشن است ولی هنوز این پیام را می‌بینید، پس از ساخت نسخهٔ جدید، آن را انتخاب کرده با دکمهٔ «−» حذف کنید و دوباره اضافه نمایید."
-                            : "Tip: If ViraMatn is already ON after a rebuild, select it in Accessibility, click '−' to remove the stale entry, and re-add ViraMatn.app."
+                        MacPermission.steps(lang) + "\n" + (lang == .persian
+                            ? "اگر ویرامتن در فهرست هست ولی این پیام هنوز دیده می‌شود، آن را با «−» حذف و دوباره اضافه کنید."
+                            : "If ViraMatn is in the list but this message stays, remove it with “−” and add it again.")
                     )
                     .font(ViraFont.ui(size: 11))
                     .foregroundStyle(.secondary)

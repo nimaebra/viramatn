@@ -473,8 +473,8 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
 
         if !pasteboardService.isAccessibilityGranted() {
             let axTitle = lang == .persian
-                ? "⚠️ مجوز Accessibility غیرفعال است — کلیک برای تنظیم"
-                : "⚠️ Accessibility Not Granted — Click to Fix"
+                ? "⚠️ ویرامتن هنوز مجوز ندارد — کلیک برای تنظیم"
+                : "⚠️ Permission Needed — Click to Fix"
             let axItem = NSMenuItem(
                 title: axTitle,
                 action: #selector(handleOpenSettings),

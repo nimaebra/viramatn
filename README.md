@@ -151,7 +151,10 @@ Requests go straight from your device to the provider you chose.
      ```bash
      xattr -cr /Applications/ViraMatn.app
      ```
-4. Grant **Accessibility** permission when prompted (`System Settings → Privacy & Security → Accessibility`) so ViraMatn can capture selected text and paste your approved revision back in place.
+4. Let ViraMatn read and replace text. In **System Settings → Privacy & Security**:
+   - **macOS 27.3 or later:** Open **System & App Protection Override**, click **+** and pick ViraMatn. Click **Choose Apps** and add the apps you write in. You do not need to give it your whole Mac.
+   - **macOS 27.0 to 27.2:** Turn on ViraMatn under **Device Control and Data Access**.
+   - **macOS 14 to 26:** Turn on ViraMatn under **Accessibility**.
 
 ---
 
