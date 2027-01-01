@@ -281,6 +281,14 @@ private struct CardStatusRow: View {
             ) {
                 action(L10n.continueAnywayAction(lang)) { viewModel.continuePastBudget() }
             }
+        } else if !viewModel.missingFacts.isEmpty, !viewModel.isStreaming {
+            ViraBanner(
+                tone: .warning,
+                icon: "exclamationmark.magnifyingglass",
+                message: L10n.missingFactsBanner(viewModel.missingFacts, lang)
+            ) {
+                action(L10n.runAgainAction(lang)) { viewModel.regenerate() }
+            }
         } else if viewModel.isNormalizeOnlyMode {
             ViraBanner(tone: .info, icon: "bolt.shield", message: L10n.offlineOnlyNotice(lang)) {
                 action(L10n.turnOnAIAction(lang)) { viewModel.toggleNormalizeOnlyMode() }

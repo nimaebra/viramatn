@@ -103,7 +103,8 @@
       "naturalFlow": "روان‌تر",
       "shorter": "کوتاه‌تر"
     },
-    "continueAnyway": "ادامه در هر حال"
+    "continueAnyway": "ادامه در هر حال",
+    "missingFacts": "در متن تازه نیست: {facts}"
   },
   "errors": {
     "missingKey": "برای ویرایش با هوش مصنوعی، کلید {provider} را در تنظیمات وارد کنید.",

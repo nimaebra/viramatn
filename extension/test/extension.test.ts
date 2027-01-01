@@ -18,7 +18,7 @@ const OFFLINE = 'من می‌روم به خانه.';
 
 // MARK: Session
 
-function makeSession(changes: Partial<PublicSettings> = {}) {
+function makeSession(changes: Partial<PublicSettings> = {}, source = SOURCE) {
   const { apiKeysByProvider: _a, customBaseUrls: _b, modelsByProvider: _c, ...rest } =
     DEFAULT_EXTENSION_SETTINGS;
   const calls: Array<{
@@ -28,7 +28,7 @@ function makeSession(changes: Partial<PublicSettings> = {}) {
     isCancelled: boolean;
   }> = [];
   const session = new EditingSession(
-    SOURCE,
+    source,
     { ...rest, model: 'm', isProviderReady: true, ...changes },
     (request, options, handlers) => {
       const call = { request, options, handlers, isCancelled: false };
@@ -93,6 +93,18 @@ test('Fix-only answers that rewrite the text are rejected', () => {
   calls[0].handlers.onDone('یک متن کاملاً متفاوت که هیچ ربطی به متن اول ندارد', false);
   assert.ok(session.rejectedRewrite);
   assert.equal(session.result, OFFLINE);
+});
+
+test('A lost number is named, except after a custom instruction', () => {
+  const { session, calls } = makeSession({}, 'جلسه ساعت 10 است');
+  session.run();
+  calls[0].handlers.onDone('جلسه صبح است.', false);
+  assert.deepEqual(session.missingFacts, ['۱۰']);
+  session.editResult('جلسه ساعت ۱۰ صبح است.');
+  assert.deepEqual(session.missingFacts, []);
+  session.submitInstruction('بدون ساعت بنویس');
+  calls[1].handlers.onDone('جلسه صبح است.', false);
+  assert.deepEqual(session.missingFacts, []);
 });
 
 test('Instructions build on the shown text, and a new answer repeats the same request', () => {

@@ -9,6 +9,7 @@ import {
   chooseCardPlacement,
   currentModel,
   LLMRequestError,
+  missingFacts,
   nextAdaptation,
   outputCeiling,
   rateLimitWaitSeconds,
@@ -153,6 +154,15 @@ test('Output limits match the shared golden cases', () => {
       afterCutOff: item.afterCutOff
     });
     assert.equal(limit, item.expected, item.name);
+  }
+});
+
+test('Lost facts match the shared golden cases', () => {
+  const { cases } = golden<{
+    cases: Array<{ name: string; original: string; revised: string; missing: string[] }>;
+  }>('fact-guard.json');
+  for (const item of cases) {
+    assert.deepEqual(missingFacts(item.original, item.revised), item.missing, item.name);
   }
 });
 

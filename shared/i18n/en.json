@@ -103,7 +103,8 @@
       "naturalFlow": "Smoother",
       "shorter": "Shorter"
     },
-    "continueAnyway": "Continue anyway"
+    "continueAnyway": "Continue anyway",
+    "missingFacts": "Missing from the new text: {facts}"
   },
   "errors": {
     "missingKey": "To edit with AI, add your {provider} key in Settings.",

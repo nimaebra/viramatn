@@ -1,0 +1,19 @@
+{
+  "cases": [
+    { "name": "digits in another script are the same number", "original": "جلسه ساعت 10:30 با 12 نفر است", "revised": "جلسه ساعت ۱۰:۳۰ با ۱۲ نفر برگزار می‌شود.", "missing": [] },
+    { "name": "a changed amount is reported as written", "original": "مبلغ ۱٬۵۰۰٬۰۰۰ تومان واریز شد", "revised": "مبلغ ۱٬۰۵۰٬۰۰۰ تومان واریز شد.", "missing": ["۱٬۵۰۰٬۰۰۰"] },
+    { "name": "thousands separators do not matter", "original": "مبلغ 1,500,000 تومان", "revised": "مبلغ ۱۵۰۰۰۰۰ تومان", "missing": [] },
+    { "name": "small numbers may be spelled out", "original": "من 3 ابزار و ۲۰ کتاب دارم", "revised": "من سه ابزار و بیست کتاب دارم.", "missing": [] },
+    { "name": "an ordinal counts as its number", "original": "طبقه 3 هستیم", "revised": "در طبقهٔ سوم هستیم.", "missing": [] },
+    { "name": "a rounded number may use a unit word", "original": "قیمتش 2000 تومن و ۵ میلیون تومنه", "revised": "قیمت آن ۲ هزار تومان و ۵۰۰۰۰۰۰ تومان است.", "missing": [] },
+    { "name": "dates keep their parts", "original": "تاریخ 1403/05/12 را ثبت کن", "revised": "تاریخ ۱۴۰۳/۵/۱۳ را ثبت کنید.", "missing": ["12"] },
+    { "name": "links and emails must survive", "original": "فرم در https://example.com/form?id=7 است، یا به ali@example.com بنویس.", "revised": "فرم در سایت است یا ایمیل بزنید.", "missing": ["https://example.com/form?id=7", "ali@example.com"] },
+    { "name": "punctuation after a link is not part of it", "original": "نشانی: https://example.com/a.", "revised": "نشانی ما https://example.com/a است.", "missing": [] },
+    { "name": "names in Latin script must survive", "original": "با SwiftUI و GPT-4o کار می کنم", "revised": "با SwiftUI کار می‌کنم.", "missing": ["GPT-4o"] },
+    { "name": "case and hyphens in names do not matter", "original": "وصل شدن به Wi-Fi با iphone و Github", "revised": "اتصال به WiFi با iPhone و GitHub", "missing": [] },
+    { "name": "plain Latin words may be translated", "original": "برای meeting فردا آماده ای؟", "revised": "برای جلسهٔ فردا آماده‌اید؟", "missing": [] },
+    { "name": "words of an English text may change", "original": "Hello Team, the meeting is at 9.", "revised": "Hi everyone, we meet at 9.", "missing": [] },
+    { "name": "each missing fact is listed once", "original": "کد 4821 را بزن، فقط 4821", "revised": "کد را وارد کنید.", "missing": ["4821"] },
+    { "name": "nothing to check", "original": "سلام خوبی", "revised": "سلام، حالتان چطور است؟", "missing": [] }
+  ]
+}

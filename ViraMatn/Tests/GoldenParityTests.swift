@@ -223,6 +223,25 @@ struct GoldenParityTests {
         }
     }
 
+    // MARK: - Facts
+
+    struct FactFixture: Decodable {
+        struct CaseDTO: Decodable {
+            let name: String
+            let original: String
+            let revised: String
+            let missing: [String]
+        }
+        let cases: [CaseDTO]
+    }
+
+    @Test("Lost facts match shared golden test vectors")
+    func factParity() throws {
+        for c in try Self.loadJSON("fact-guard.json", as: FactFixture.self).cases {
+            #expect(FactGuard.missingFacts(original: c.original, revised: c.revised) == c.missing, "\(c.name)")
+        }
+    }
+
     // MARK: - Output limits
 
     struct OutputLimitFixture: Decodable {

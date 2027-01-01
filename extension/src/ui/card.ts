@@ -3,6 +3,7 @@ import {
   fillTemplate,
   formatNumber,
   getMessages,
+  missingFactsMessage,
   PRONOUN_LEVELS,
   TAAROF_LEVELS,
   TONE_MODES,
@@ -339,7 +340,7 @@ export class Card {
     );
     this.draw(
       'status',
-      [this.notice, session.error, session.rejectedRewrite, session.settings.normalizeOnlyMode, session.canUseAI, session.instruction, session.isWorking],
+      [this.notice, session.error, session.rejectedRewrite, session.missingFacts, session.settings.normalizeOnlyMode, session.canUseAI, session.instruction, session.isWorking],
       () => this.drawStatus()
     );
     this.draw('chips', [session.canUseAI, this.isPromptOpen, session.modifiers], () => this.drawChips());
@@ -426,6 +427,11 @@ export class Card {
       show('info', this.notice);
     } else if (session.rejectedRewrite) {
       show('warning', t.card.proofreadGuard);
+    } else if (session.missingFacts.length > 0 && !session.isWorking) {
+      show('warning', missingFactsMessage(session.missingFacts, session.settings.language), [
+        t.card.newAnswer,
+        () => session.run(true)
+      ]);
     } else if (session.settings.normalizeOnlyMode) {
       show('info', t.card.offlineNotice, [t.card.turnOn, () => this.actions.setOfflineOnly(false)]);
     } else if (!session.canUseAI) {

@@ -233,6 +233,15 @@ public enum L10n {
         lang == .persian ? "ویرایش با هوش مصنوعی" : "Refine with AI"
     }
 
+    /// Names up to three lost facts. Each is isolated, so Latin text does not reorder a Persian sentence.
+    public static func missingFactsBanner(_ facts: [String], _ lang: AppLanguage) -> String {
+        var shown = facts.prefix(3).map { "\u{2068}\($0)\u{2069}" }
+        if facts.count > shown.count { shown.append("…") }
+        return lang == .persian
+            ? "در متن تازه نیست: \(shown.joined(separator: "، "))"
+            : "Missing from the new text: \(shown.joined(separator: ", "))"
+    }
+
     public static func continueAnywayAction(_ lang: AppLanguage) -> String {
         lang == .persian ? "ادامه در هر حال" : "Continue anyway"
     }

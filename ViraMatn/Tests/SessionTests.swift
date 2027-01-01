@@ -112,6 +112,25 @@ struct SessionTests {
         #expect(session.usageTracker.snapshot.cloudTotalTokens > 15)
     }
 
+    @Test("A lost number is named, and editing it back clears the message")
+    func lostFactIsReported() async {
+        let session = makeSession()
+        session.startSession(capturedText: "جلسه ساعت 10 است")
+        await wait { provider.requests.count == 1 }
+        provider.stream(0).yield(.textDelta("جلسه صبح است."))
+        provider.stream(0).finish()
+        await wait { session.usedAI }
+        #expect(session.missingFacts == ["۱۰"])
+        session.updateScratchpadText("جلسه ساعت ۱۰ صبح است.")
+        #expect(session.missingFacts.isEmpty)
+        session.submitCustomInstruction("بدون ساعت بنویس")
+        await wait { provider.requests.count == 2 }
+        provider.stream(1).yield(.textDelta("جلسه صبح است."))
+        provider.stream(1).finish()
+        await wait { !session.isStreaming }
+        #expect(session.missingFacts.isEmpty)
+    }
+
     @Test("A cut-off answer is not sent to a backup model with the same limit")
     func cutOffDoesNotFailOver() async {
         let session = makeSession()

@@ -77,6 +77,9 @@ public final class SessionViewModel {
     private var promptHistoryCursor: Int? = nil
     private var stashedPromptDraft: String = ""
 
+    /// Numbers, links and names the AI left out. Not checked after a custom instruction.
+    public private(set) var missingFacts: [String] = []
+
     // Guardrail, Fallback & Token Telemetry State
     public var activeModelLabel: String?
     public var activeProviderUsed: LLMProviderKind?
@@ -293,6 +296,7 @@ public final class SessionViewModel {
     }
 
     private func clearError() {
+        missingFacts = []
         errorMessage = nil
         errorNeedsSettings = false
     }
@@ -368,7 +372,7 @@ public final class SessionViewModel {
         let request = makeRequest(text: normResult.normalizedText)
         let cacheKey = makeCacheKey(request: request)
         if let cached = responseCache.get(for: cacheKey) {
-            applyCachedRefinement(cached)
+            applyCachedRefinement(cached, for: request)
             return
         }
 
@@ -386,6 +390,9 @@ public final class SessionViewModel {
         if isScratchpadMode {
             originalText = newValue
         } else {
+            if !missingFacts.isEmpty {
+                missingFacts = FactGuard.missingFacts(original: localNormalizedText, revised: newValue)
+            }
             recomputeDiff()
         }
     }
@@ -660,7 +667,7 @@ public final class SessionViewModel {
         )
         let cacheKey = makeCacheKey(request: request)
         if !bypassCache, let cached = responseCache.get(for: cacheKey) {
-            applyCachedRefinement(cached)
+            applyCachedRefinement(cached, for: request)
             return
         }
 
@@ -838,6 +845,7 @@ public final class SessionViewModel {
         activeModelLabel = attempt.config.model
         activeProviderUsed = attempt.config.provider
         usedFallbackModel = attempt.isFallback
+        checkFacts(of: request, in: output)
         commit(output)
         responseCache.set(
             CachedRefinement(
@@ -848,6 +856,12 @@ public final class SessionViewModel {
             ),
             for: cacheKey
         )
+    }
+
+    private func checkFacts(of request: RefinementRequest, in output: String) {
+        missingFacts = request.customInstruction == nil
+            ? FactGuard.missingFacts(original: request.text, revised: output)
+            : []
     }
 
     private func commit(_ text: String) {
@@ -1014,7 +1028,8 @@ public final class SessionViewModel {
         )
     }
 
-    private func applyCachedRefinement(_ cached: CachedRefinement) {
+    private func applyCachedRefinement(_ cached: CachedRefinement, for request: RefinementRequest) {
+        checkFacts(of: request, in: cached.text)
         usedAI = true
         servedFromCache = true
         activeModelLabel = cached.modelUsed
@@ -1037,7 +1052,7 @@ public final class SessionViewModel {
         if let cached = responseCache.get(for: makeCacheKey(request: request)) {
             debounceTask?.cancel()
             debounceTask = nil
-            applyCachedRefinement(cached)
+            applyCachedRefinement(cached, for: request)
             return
         }
 

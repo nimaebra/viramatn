@@ -3,6 +3,7 @@ import {
   containsPersian,
   diffText,
   isAcceptableProofread,
+  missingFacts,
   normalizePersian,
   type DiffSegment,
   type PronounLevel,
@@ -52,6 +53,8 @@ export class EditingSession {
   isWorking = false;
   usedAI = false;
   rejectedRewrite = false;
+  /** Numbers, links and names the AI left out. Not checked after a custom instruction. */
+  missingFacts: string[] = [];
   error: RefineFailure | null = null;
   segments: DiffSegment[] = [];
   changeCount = 0;
@@ -100,6 +103,7 @@ export class EditingSession {
     this.halt();
     this.error = null;
     this.rejectedRewrite = false;
+    this.missingFacts = [];
     if (!this.canUseAI) {
       if (!this.settings.normalizeOnlyMode) this.error = { code: 'missingKey' };
       this.onChange();
@@ -196,6 +200,7 @@ export class EditingSession {
     this.instruction = null;
     this.usedAI = false;
     this.error = null;
+    this.missingFacts = [];
     this.setResult(this.offline);
     if (this.settings.autoRunAI && this.canUseAI) this.run();
     else this.onChange();
@@ -206,6 +211,7 @@ export class EditingSession {
     this.settings = { ...this.settings, normalizeOnlyMode: value };
     this.error = null;
     this.rejectedRewrite = false;
+    this.missingFacts = [];
     if (value) {
       this.instruction = null;
       this.usedAI = false;
@@ -224,6 +230,7 @@ export class EditingSession {
 
   /** The user typed in the final text. The caller owns the text field, so no redraw is needed. */
   editResult(text: string): void {
+    if (this.missingFacts.length > 0) this.missingFacts = missingFacts(this.offline, text);
     this.setResult(text);
   }
 
@@ -250,6 +257,7 @@ export class EditingSession {
       return;
     }
     this.usedAI = true;
+    if (!request.customInstruction) this.missingFacts = missingFacts(source, output);
     this.setResult(output);
   }
 
@@ -257,6 +265,7 @@ export class EditingSession {
   private runSoon(): void {
     this.halt();
     this.error = null;
+    this.missingFacts = [];
     if (this.canUseAI) {
       this.isWorking = true;
       this.timer = setTimeout(() => this.run(), DEBOUNCE_MS);

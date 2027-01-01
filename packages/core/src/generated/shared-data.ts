@@ -395,7 +395,8 @@ export const SHARED_I18N = {
       "naturalFlow": "روان‌تر",
       "shorter": "کوتاه‌تر"
     },
-    "continueAnyway": "ادامه در هر حال"
+    "continueAnyway": "ادامه در هر حال",
+    "missingFacts": "در متن تازه نیست: {facts}"
   },
   "errors": {
     "missingKey": "برای ویرایش با هوش مصنوعی، کلید {provider} را در تنظیمات وارد کنید.",
@@ -562,7 +563,8 @@ export const SHARED_I18N = {
       "naturalFlow": "Smoother",
       "shorter": "Shorter"
     },
-    "continueAnyway": "Continue anyway"
+    "continueAnyway": "Continue anyway",
+    "missingFacts": "Missing from the new text: {facts}"
   },
   "errors": {
     "missingKey": "To edit with AI, add your {provider} key in Settings.",

@@ -59,6 +59,13 @@ export function fillTemplate(template: string, values: Record<string, string>): 
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
 }
 
+/** Names up to three lost facts. Each is isolated, so Latin text does not reorder a Persian sentence. */
+export function missingFactsMessage(facts: readonly string[], lang: AppLanguage): string {
+  const shown = facts.slice(0, 3).map((fact) => `\u2068${fact}\u2069`);
+  if (facts.length > shown.length) shown.push('…');
+  return fillTemplate(getMessages(lang).card.missingFacts, { facts: shown.join(lang === 'fa' ? '، ' : ', ') });
+}
+
 export function errorMessage(
   error: { code: LLMErrorCode; waitSeconds?: number; used?: number; budget?: number },
   provider: LLMProviderKind,
