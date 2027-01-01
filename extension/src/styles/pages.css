@@ -349,3 +349,9 @@ progress::-webkit-progress-value {
     gap: 5px;
   }
 }
+
+/* An empty field counts as left-to-right, which puts a Persian hint's "…" on the wrong side. */
+:root[dir='rtl'] :is(input, textarea):placeholder-shown {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
