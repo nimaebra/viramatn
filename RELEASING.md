@@ -60,6 +60,7 @@ https://api.github.com/repos/nimaebra/viramatn/releases/latest
 4. **(Optional) Test release packaging locally:**
    ```bash
    make release-pkg
+   # Empties dist/ first, so move older packages elsewhere if you want to keep them.
    # Produces dist/ViraMatn-1.1.0-macOS.dmg, .zip, Extension .zip, and SHA256SUMS.txt
    ```
 
@@ -71,7 +72,9 @@ https://api.github.com/repos/nimaebra/viramatn/releases/latest
    git push origin main v1.1.0
    ```
 
-6. **Verify Automated GitHub Release:**
+6. **Record a new GIF when the card looks different:** see [`scripts/demo/README.md`](scripts/demo/README.md).
+
+7. **Verify Automated GitHub Release:**
    - Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) on `macos-15`.
    - The workflow checks tag/version parity, runs TypeScript + Swift golden parity tests, fetches Vazirmatn OFL fonts, builds a universal (`arm64` + `x86_64`) `ViraMatn.app`, packages `.dmg`, `.zip`, Chrome Extension `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release with this version's changelog, the download table and GitHub's auto-generated notes.
    - Verify the live update endpoint:

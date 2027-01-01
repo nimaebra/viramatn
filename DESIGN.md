@@ -77,15 +77,22 @@ Ad-hoc radii (`8.5`, `9`, `9.5`) and arbitrary padding values are disallowed. Us
 
 Motion must feel **fluid, physical, and restrained**—guiding spatial continuity without slowing rapid editing.
 
-| Token | Web Timing & Curve | SwiftUI Spring | Usage |
-| :--- | :--- | :--- | :--- |
-| `tactile` | `160ms cubic-bezier(0.22, 1, 0.36, 1)` | `response: 0.16, dampingFraction: 0.78` | Hover fills, button press (`scale(0.97)`), focus rings, chevron rotation |
-| `snappy` | `220ms cubic-bezier(0.22, 1, 0.36, 1)` | `response: 0.22, dampingFraction: 0.84` | Sliding segmented/tone thumbs, dropdown open/close, chip toggles |
-| `smooth` | `320ms cubic-bezier(0.22, 1, 0.36, 1)` | `response: 0.32, dampingFraction: 0.86` | Panel enter/exit, view-mode crossfades, banner enter/exit |
+Motion comes from springs described once in `shared/design-tokens.json`. SwiftUI uses the values directly; `scripts/sync-shared.mjs` turns the same springs into CSS `linear()` curves.
 
-- **Floating Panel Enter/Exit:** Enters over `220ms` with subtle `8px` vertical lift and `0.985 → 1.0` scale; exits over `140ms` fade-out.
-- **Non-Destructive Web Updates:** Never tear down and recreate the Shadow DOM popover during streaming or state updates; patch mutated nodes in place and throttle SSE canvas renders via `requestAnimationFrame`.
-- **Mandatory Reduced Motion:** Respect `accessibilityReduceMotion` (macOS) and `@media (prefers-reduced-motion: reduce)` (Extension). Collapse springs/durations to `nil` / `0ms`.
+| Token | Response / damping | Usage |
+| :--- | :--- | :--- |
+| `tactile` | `0.18` / `0.85` | Hover, press (`scale 0.96`), focus |
+| `snappy` | `0.28` / `0.88` | Card and button opening, menus, chips, messages, page changes |
+| `smooth` | `0.36` / `1` | Card height |
+| `exit` | `0.20` / `1` | Everything that closes |
+
+- **Card:** opens out of the edge nearest its text and closes the way it came, faster than it opened. macOS unfolds the window from `84%` of its height with an `8px` lift, which keeps the blur steady. The extension scales from `0.94`.
+- **Height:** springs to the new height. The edge near the text stays still and the buttons travel with the other edge. While an answer arrives the card never gets shorter.
+- **Waiting:** a soft light crosses the dimmed text in its reading direction. New words fade in over `200ms`.
+- **Changes:** fade in one after another in reading order, all within `450ms`.
+- **Done:** a tick pops in where the text was replaced, or on the Copy button.
+- **Always interruptible:** a new movement starts from what is on screen. No animation holds back typing, Enter or Escape.
+- **Reduce Motion:** movement becomes a short fade, and the moving light becomes plain dimming.
 
 ---
 
@@ -94,7 +101,7 @@ Motion must feel **fluid, physical, and restrained**—guiding spatial continuit
 1. **Embedded Latin Isolation:** Isolate URLs, emails, model names, and Latin phrases inside RTL prose using Unicode LRI/PDI (`\u{2066}...\u{2069}`).
 2. **Bilingual Provider Labels:** Wrap Latin brand names inside Persian strings with LRI/PDI so trailing parentheses never flip in RTL layouts (e.g., `\u{2066}Ollama\u{2069} (محلی / آفلاین)` and `سفارشی (سازگار با \u{2066}OpenAI\u{2069})`).
 3. **Numeral-Safe Separators:** Never use `•` adjacent to Persian digits (`۰–۹`), as it visually resembles Persian zero `۰`. Use `"، "` in Persian (`fa`) and `" · "` in English (`en`) inside `normalizerBadge`.
-4. **Word Diff Pill Separation:** Render deleted and inserted runs as rounded pills (`4px` radius). Whenever a delete segment immediately touches an insert segment (or vice versa), enforce a `4px` horizontal gap (`NSTextAttachment` spacer on macOS stripped on copy; `margin-inline` on Web) so Persian glyphs never collide.
+4. **Word Diff Pill Separation:** Render deleted and inserted runs as rounded pills (`4px` radius). Whenever a delete segment immediately touches an insert segment (or vice versa), enforce a `4px` horizontal gap (`NSTextAttachment` spacer on macOS stripped on copy; `margin-inline` and a ZWNJ on Web) so Persian letters never join. Marking stops at the word: surrounding spaces and line breaks stay plain.
 
 ---
 
@@ -114,7 +121,7 @@ Motion must feel **fluid, physical, and restrained**—guiding spatial continuit
 | :--- | :--- | :--- | :--- |
 | Brand Mark | `ViraMark` | `.mark` (SVG) | Static gradient badge (`20–46px`) |
 | Card | `EditorCardView` | `ui/card.ts` + `card.css` | Working, Changes, No changes, Offline, Missing key, Error, Empty |
-| Selection button | `FloatingBadgeController` | `content/selection-button.ts` | Default, Hover |
+| Selection button | `FloatingBadgeController` | `content/selection-button.ts` | Default, Hover, Done (tick) |
 | Glass Dropdown | `ViraDropdownSelect` | native `<select>` | Closed, Hover, Open (chevron 180° + menu), Option Selected |
 | Quick Chip | `QuickModifier` capsule | `.chip` | Inactive, Hover, Active (`brandTint` + `brandBorder` + checkmark) |
 | Prompt field | `CardChips` | `ui/card.ts` | Idle, Focused (`brandPrimary` + `inputFocusRing`), Sending disabled |

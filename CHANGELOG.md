@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
+### Added
+- **Lost details are pointed out.** If a rewrite drops a number, a link, an email address or a Latin name, the card names it and offers a new answer. The check runs on your device and uses no tokens.
+- **Smooth motion.** The card opens out of your text, grows with the answer and closes the way it came. New words fade in, changes appear in reading order, and a tick confirms Copy and Replace. Reduce Motion is respected.
+- **Extension: daily limit and usage.** The settings page shows today's tokens and lets you set a daily limit, as on macOS. The default is 100,000 tokens.
+
+### Changed
+- **Custom instructions have room to answer.** Short texts no longer limit the answer to 256 tokens, and long texts get a limit that fits them.
+- **New answer** and **Retry** respect the daily limit. Only **Continue anyway** goes past it.
+- Change marking stops at the word, so neighbouring words no longer look joined.
+- The extension card matches the app more closely, including the ⏎ hint.
+
+### Fixed
+- An answer that was cut off is no longer sent to a backup model with the same limit, which cost tokens for nothing.
+- Tokens used before a switch to a backup model are now counted.
+- A line break inside a change no longer colours the rest of the line.
+- In the extension, letters of a deleted and an added word no longer join.
+- A scroll bar no longer flashes, or moves words to another line, while the card changes size.
+
+### Security
+- An API key is never sent to an unencrypted `http://` address, except on your own computer.
+- The update check opens only links to GitHub.
+- Release builds verify the bundled font files, pin GitHub Actions to exact versions and run checks with read-only access.
+
 ## [1.2.0] - 2026-12-29
 
 ### Added
@@ -79,7 +104,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Golden parity tests verified across both Swift and TypeScript (`make test`).
   - Automated `.dmg`, `.zip`, Chrome Extension `.zip`, and `SHA256SUMS.txt` release pipeline via GitHub Actions.
 
-[Unreleased]: https://github.com/nimaebra/viramatn/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/nimaebra/viramatn/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/nimaebra/viramatn/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/nimaebra/viramatn/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/nimaebra/viramatn/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/nimaebra/viramatn/releases/tag/v1.0.0

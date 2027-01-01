@@ -5,7 +5,10 @@
 ViraMatn is built around a strict local-first privacy model:
 
 - **Zero Telemetry:** ViraMatn collects no analytics, crash telemetry, usage pings, or writing samples.
-- **macOS Keychain Storage:** All provider API keys in the macOS app are stored exclusively in the system **macOS Keychain** (`Security` framework), never in `UserDefaults`, plists, or plain files on disk.
+- **API keys, macOS app:** Keys are stored only in the system **macOS Keychain**, never in `UserDefaults`, plists, or plain files on disk.
+- **API keys, browser extension:** Browsers give extensions no access to the Keychain, so keys are kept in `chrome.storage.local` on your device. Web pages and the script ViraMatn adds to them cannot read this storage; only the extension's own background and settings pages can. It is not encrypted, so anyone who can use your browser profile could read it. Use a key with a spending limit where your provider offers one.
+- **Encrypted connections:** A key is never sent to an `http://` address, unless that address is on your own computer.
+- **Recent edits:** The macOS app keeps your last 10 edits on your Mac so you can copy them again. Clear them from the menu bar under **Recent edits**.
 - **Direct Requests Only:** Text sent for AI refinement goes directly from your device to the provider you configured (or `http://localhost:11434` when using local Ollama).
 - **Clipboard Safety:** When capturing selected text via the global hotkey, ViraMatn snapshots your existing pasteboard items and restores them immediately after capture/replacement.
 
@@ -13,7 +16,8 @@ ViraMatn is built around a strict local-first privacy model:
 
 | Version | Supported |
 | --- | --- |
-| `1.0.x` | :white_check_mark: Yes |
+| Latest release (`1.3.x`) | :white_check_mark: Yes |
+| Older releases | :x: Please update first |
 
 ## Reporting a Vulnerability
 
