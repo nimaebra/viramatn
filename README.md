@@ -143,9 +143,10 @@ Writing clean Persian across macOS apps, emails, Slack, Notion, and browsers usu
 
 1. Download **`ViraMatn-1.2.0-macOS.dmg`** (or `.zip`) from the [**Latest GitHub Release**](https://github.com/nimaebra/viramatn/releases/latest).
 2. Open the `.dmg` and drag **ViraMatn.app** into **Applications**.
-3. **First Launch (Gatekeeper Notice):** Because ViraMatn is open-source and ad-hoc signed without a paid Apple Developer ID certificate, macOS may show *"ViraMatn cannot be opened because it is from an unidentified developer."*
-   - **GUI method:** Right-click **ViraMatn.app** in Applications → click **Open** → click **Open**.
-   - **Terminal method:**
+3. **First Launch (Gatekeeper Notice):** Because ViraMatn is open-source and ad-hoc signed without a paid Apple Developer ID certificate, macOS blocks the first launch with a message that it could not verify the app or its developer. You need to allow it once for each version you download:
+   - **macOS 15 or later:** Open **ViraMatn.app**, then click **Done** in the warning (not **Move to Trash**). Go to **System Settings → Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to ViraMatn, and confirm.
+   - **macOS 14:** Right-click **ViraMatn.app** in Applications → click **Open** → click **Open**.
+   - **Terminal method (any version):**
      ```bash
      xattr -cr /Applications/ViraMatn.app
      ```

@@ -125,9 +125,10 @@
 
 1. فایل **`ViraMatn-1.2.0-macOS.dmg`** را از صفحهٔ [**آخرین نسخه در GitHub Releases**](https://github.com/nimaebra/viramatn/releases/latest) دانلود کنید.
 2. فایل `.dmg` را باز کرده و **ViraMatn.app** را به پوشهٔ **Applications** بکشید.
-3. **نکتهٔ اولین اجرا (Gatekeeper):** از آنجا که برنامه متن‌باز است و با امضای Ad-Hoc منتشر می‌شود، ممکن است macOS در اولین اجرا پیغام *"cannot be opened because it is from an unidentified developer"* نشان دهد:
-   - **روش ساده:** روی **ViraMatn.app** راست‌کلیک کنید ← **Open** را بزنید ← دوباره **Open** را تأیید کنید.
-   - **روش ترمینال:**
+3. **نکتهٔ اولین اجرا (Gatekeeper):** از آنجا که برنامه متن‌باز است و با امضای Ad-Hoc منتشر می‌شود، macOS در اولین اجرا جلوی باز شدن آن را می‌گیرد و پیغام می‌دهد که نتوانسته برنامه یا سازنده‌اش را تأیید کند. کافی است برای هر نسخه‌ای که دانلود می‌کنید یک بار اجازه دهید:
+   - **در macOS 15 و بالاتر:** برنامهٔ **ViraMatn.app** را باز کنید و در پیغام هشدار **Done** را بزنید (نه **Move to Trash**). سپس به `System Settings → Privacy & Security` بروید، تا بخش **Security** پایین بیایید، کنار نام ViraMatn روی **Open Anyway** بزنید و تأیید کنید.
+   - **در macOS 14:** روی **ViraMatn.app** راست‌کلیک کنید ← **Open** را بزنید ← دوباره **Open** را تأیید کنید.
+   - **روش ترمینال (همهٔ نسخه‌ها):**
      ```bash
      xattr -cr /Applications/ViraMatn.app
      ```
