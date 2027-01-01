@@ -178,7 +178,8 @@ export type LLMErrorCode =
   | 'runaway'
   | 'cancelled'
   | 'inputTooLong'
-  | 'rateLimitGuard';
+  | 'rateLimitGuard'
+  | 'budgetReached';
 
 /** An AI request failure. `code` lets the UI show a localized message; `message` is the English detail. */
 export class LLMRequestError extends Error {

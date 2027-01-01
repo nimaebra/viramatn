@@ -3,6 +3,7 @@ import {
   type AppRequest,
   type PageRequest,
   type RefineFailure,
+  type RefineOptions,
   type RefinePortEvent,
   type RefinePortRequest
 } from './messages.ts';
@@ -34,7 +35,7 @@ export async function sendRequest<T>(request: AppRequest | PageRequest): Promise
 /** Starts a request and returns a function that cancels it. No handler runs after cancelling. */
 export function startRefinement(
   request: RefinePortRequest['request'],
-  fresh: boolean,
+  options: RefineOptions,
   handlers: RefineHandlers
 ): () => void {
   let isOpen = true;
@@ -67,7 +68,7 @@ export function startRefinement(
     isOpen = false;
     handlers.onError({ code: 'network' });
   });
-  port.postMessage({ type: 'start', request, fresh } satisfies RefinePortRequest);
+  port.postMessage({ type: 'start', request, options } satisfies RefinePortRequest);
   return () => {
     if (isOpen) close();
   };

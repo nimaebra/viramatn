@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  addUsage,
   buildChatBody,
   cardTop,
   ChatStreamReader,
@@ -9,10 +10,12 @@ import {
   currentModel,
   LLMRequestError,
   nextAdaptation,
+  outputCeiling,
   rateLimitWaitSeconds,
   recommendedMaxOutputTokens,
   ResponseCache,
   SHARED_PROVIDERS,
+  usageToday,
   type LLMProviderKind,
   type RequestAdaptation
 } from '../src/index.ts';
@@ -131,7 +134,33 @@ test('The rate limit opens again once the oldest request is a minute old', () =>
   assert.equal(rateLimitWaitSeconds([0, 1000, 2000], 60_001, 3), 0);
 });
 
-test('The output limit follows the length of the text', () => {
-  assert.equal(recommendedMaxOutputTokens('سلام'), 256);
-  assert.equal(recommendedMaxOutputTokens('سلام '.repeat(2000)), 4096);
+test('Output limits match the shared golden cases', () => {
+  const { cases } = golden<{
+    cases: Array<{
+      name: string;
+      text: string;
+      repeat: number;
+      maxInputCharacters: number;
+      isOpenEnded: boolean;
+      afterCutOff: boolean;
+      expected: number;
+    }>;
+  }>('output-limits.json');
+  for (const item of cases) {
+    const limit = recommendedMaxOutputTokens(item.text.repeat(item.repeat), {
+      ceiling: outputCeiling(item.maxInputCharacters),
+      isOpenEnded: item.isOpenEnded,
+      afterCutOff: item.afterCutOff
+    });
+    assert.equal(limit, item.expected, item.name);
+  }
+});
+
+test('Usage adds up during a day and starts again the next day', () => {
+  const tokens = { promptTokens: 30, completionTokens: 12, totalTokens: 42, isEstimated: false };
+  const noon = new Date(2026, 4, 1, 12);
+  const day = addUsage(addUsage(undefined, tokens, false, noon), tokens, true, noon);
+  assert.deepEqual(day, { date: '2026-05-01', tokens: 42, requests: 1, localRequests: 1 });
+  assert.equal(usageToday(day, new Date(2026, 4, 1, 23)).tokens, 42);
+  assert.equal(usageToday(day, new Date(2026, 4, 2, 0)).tokens, 0);
 });

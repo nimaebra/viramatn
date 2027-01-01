@@ -24,19 +24,29 @@ public enum TokenEstimator {
         return max(1, Int(ceil(estimated)))
     }
 
-    /// Computes a safe output token ceiling proportional to input length so short edits
-    /// cannot unexpectedly generate huge responses, while giving prompt-based drafts room.
+    /// The highest output limit for the chosen input length, so a full-length answer always fits.
+    public static func outputCeiling(maxInputCharacters: Int, base: Int = 4_096) -> Int {
+        max(base, maxInputCharacters * 4_096 / 4_000)
+    }
+
+    /// An output limit in proportion to the input, so a short edit cannot turn into a long, costly answer.
+    /// - Parameters:
+    ///   - isOpenEnded: True for drafts and custom instructions, whose answer may be much longer than the input.
+    ///   - afterCutOff: True when the last answer to this request hit the limit; asking again with the same
+    ///     limit would only be billed and cut off again.
     public static func recommendedMaxOutputTokens(
         forInput input: String,
         ceiling: Int,
-        isDraftFromPrompt: Bool = false
+        isOpenEnded: Bool = false,
+        afterCutOff: Bool = false
     ) -> Int {
         let safeCeiling = max(256, ceiling)
         let inputTokens = estimateTokens(for: input)
-        if isDraftFromPrompt {
-            return min(safeCeiling, max(1024, inputTokens * 6 + 512))
-        }
-        return min(safeCeiling, max(256, inputTokens * 3 + 128))
+        let limit = min(
+            safeCeiling,
+            isOpenEnded ? max(1024, inputTokens * 6 + 512) : max(256, inputTokens * 3 + 128)
+        )
+        return afterCutOff ? max(2048, limit * 2) : limit
     }
 }
 

@@ -1,6 +1,7 @@
 import {
   errorMessage,
   fillTemplate,
+  formatCount,
   formatNumber,
   getMessages,
   getProviderMeta,
@@ -9,10 +10,12 @@ import {
   SHARED_PROVIDERS,
   TAAROF_LEVELS,
   TONE_MODES,
+  type DailyUsage,
   type DigitConversionMode,
   type ExtensionSettings,
   type LLMProviderKind
 } from '../../../packages/core/src/index.ts';
+import { loadUsage, onUsageChanged } from '../background/usage.ts';
 import { sendRequest } from '../shared/client.ts';
 import { applyDocumentAppearance, type RefineFailure } from '../shared/messages.ts';
 import { loadSettings, mergeSettings, updateSettings } from '../shared/storage.ts';
@@ -22,8 +25,10 @@ const app = document.getElementById('app')!;
 const RELEASES_URL = 'https://github.com/nimaebra/viramatn/releases/latest';
 const OTHER = '__other__';
 const SAVE_DELAY_MS = 300;
+const BUDGETS = [0, 25_000, 50_000, 100_000, 250_000, 500_000];
 
 let settings: ExtensionSettings;
+let usage: DailyUsage;
 let ollamaModels: string[] = [];
 let isAdvancedOpen = false;
 let isTypingModel = false;
@@ -269,6 +274,46 @@ function describe(failure: RefineFailure): string {
   return errorMessage(failure, settings.provider, settings.language);
 }
 
+function usageSummary(): HTMLElement {
+  const { language, dailyTokenBudget: budget } = settings;
+  const values = { used: formatCount(usage.tokens, language), budget: formatCount(budget, language) };
+  const text = fillTemplate(budget > 0 ? t().options.usageOfBudget : t().options.usageTotal, values);
+  const summary = el('div', 'usage', el('strong', '', text));
+  if (budget > 0) {
+    const bar = el('progress');
+    bar.max = budget;
+    bar.value = Math.min(usage.tokens, budget);
+    bar.setAttribute('aria-label', text);
+    summary.append(bar);
+  }
+  const counts = {
+    requests: formatCount(usage.requests, language),
+    local: formatCount(usage.localRequests, language)
+  };
+  summary.append(el('small', '', fillTemplate(t().options.usageRequests, counts)));
+  return summary;
+}
+
+function usageSection(): HTMLElement {
+  const title = (budget: number) =>
+    budget === 0
+      ? t().options.noBudget
+      : fillTemplate(t().options.budgetTokens, { count: formatCount(budget, settings.language) });
+  return section(
+    t().options.usage,
+    usageSummary(),
+    field(
+      t().options.dailyBudget,
+      select(
+        [...new Set([...BUDGETS, settings.dailyTokenBudget])].map((b) => [String(b), title(b)] as const),
+        String(settings.dailyTokenBudget),
+        (value) => void saveAndRender({ dailyTokenBudget: Number(value) })
+      )
+    ),
+    el('p', 'hint', t().options.usageHint)
+  );
+}
+
 function writingSection(): HTMLElement {
   return section(
     t().options.writing,
@@ -387,6 +432,7 @@ function render(): void {
   app.replaceChildren(
     el('header', 'page-header', el('span', 'mark', icon('mark', 16, 2.4)), el('h1', '', t().appName), saved),
     aiSection(),
+    usageSection(),
     writingSection(),
     appearanceSection(),
     advancedSection(),
@@ -402,7 +448,12 @@ function formatVersion(version: string): string {
     .join('.');
 }
 
-void loadSettings().then((loaded) => {
+void Promise.all([loadSettings(), loadUsage()]).then(([loaded, today]) => {
   settings = loaded;
+  usage = today;
   render();
+  onUsageChanged((changed) => {
+    usage = changed;
+    app.querySelector('.usage')?.replaceWith(usageSummary());
+  });
 });

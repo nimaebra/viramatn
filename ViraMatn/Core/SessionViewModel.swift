@@ -96,6 +96,10 @@ public final class SessionViewModel {
     private var activeTask: Task<Void, Never>?
     /// Identifies the current request, so a cancelled one cannot change the state of a newer one.
     private var runID = 0
+    /// The request whose last answer hit the output limit. Asking for it again gets a higher limit.
+    private var cutOffRequest: RefinementRequest?
+    /// Repeats the request that the daily budget stopped.
+    private var continuePausedRequest: (@MainActor () -> Void)?
     /// The text the active custom instruction was applied to; empty for a new draft.
     private var instructionSource: String?
     private var debounceTask: Task<Void, Never>?
@@ -533,8 +537,6 @@ public final class SessionViewModel {
         }
 
         runAIRefinement(
-            bypassCache: false,
-            bypassBudget: false,
             customInstruction: trimmed,
             isDraftFromPrompt: isDraft
         )
@@ -572,16 +574,21 @@ public final class SessionViewModel {
         }
     }
 
+    /// Sends the request that the daily budget stopped. Only this skips the budget.
+    public func continuePastBudget() {
+        guard !isStreaming else { return }
+        continuePausedRequest?()
+    }
+
     /// Asks for a fresh answer to the last request, including a custom instruction.
     public func regenerate() {
         guard !isStreaming else { return }
         guard let instruction = activeCustomInstruction, let source = instructionSource else {
-            runAIRefinement(bypassCache: true, bypassBudget: true)
+            runAIRefinement(bypassCache: true)
             return
         }
         runAIRefinement(
             bypassCache: true,
-            bypassBudget: true,
             customInstruction: instruction,
             isDraftFromPrompt: source.isEmpty,
             instructionText: source
@@ -659,8 +666,12 @@ public final class SessionViewModel {
 
         let maxTokens = TokenEstimator.recommendedMaxOutputTokens(
             forInput: guardInputText,
-            ceiling: settings.maxOutputTokens,
-            isDraftFromPrompt: effectiveIsDraft
+            ceiling: TokenEstimator.outputCeiling(
+                maxInputCharacters: settings.maxInputCharacters,
+                base: settings.maxOutputTokens
+            ),
+            isOpenEnded: activeInstruction != nil,
+            afterCutOff: cutOffRequest == request
         )
         let fullChain = settings.buildExecutionChain(keychain: keychain, maxOutputTokens: maxTokens, localOnly: false)
 
@@ -699,6 +710,15 @@ public final class SessionViewModel {
                     ? "سقف ابری پر شد — ادامه با Ollama محلی"
                     : "Cloud budget reached — using local Ollama"
             } else {
+                continuePausedRequest = { [weak self] in
+                    self?.runAIRefinement(
+                        bypassCache: bypassCache,
+                        bypassBudget: true,
+                        customInstruction: activeInstruction,
+                        isDraftFromPrompt: effectiveIsDraft,
+                        instructionText: activeInstruction == nil ? nil : sourceText
+                    )
+                }
                 budgetBannerCounts = (used, budget)
                 isBudgetPausedBannerVisible = true
                 return
@@ -735,6 +755,8 @@ public final class SessionViewModel {
                     guard runID == run else { throw CancellationError() }
                     switch event {
                     case .attemptStarted(let config, let index, _):
+                        // The model that failed midway is billed too.
+                        recordUnfinishedUsage(attempt, promptTokens: promptTokens)
                         attempt = Attempt(config: config, isFallback: index > 0)
                         streamingPreview = ""
                     case .failedOver(let from, let to, _):
@@ -764,6 +786,7 @@ public final class SessionViewModel {
                 recordUnfinishedUsage(attempt, promptTokens: promptTokens)
                 guard runID == run else { return }
                 endStreaming()
+                cutOffRequest = (error as? LLMError) == .incompleteResponse ? request : nil
                 switch error {
                 case is CancellationError, LLMError.cancelled: break
                 case let error as LLMError: show(error)
@@ -790,6 +813,7 @@ public final class SessionViewModel {
         cacheKey: RefinementCacheKey
     ) {
         endStreaming()
+        cutOffRequest = nil
         let cleaned = LLMOutputCleaner.clean(attempt.text)
         let output = PersianNormalizer.containsPersian(cleaned)
             ? normalizer.normalize(cleaned, options: settings.normalizerOptions).normalizedText

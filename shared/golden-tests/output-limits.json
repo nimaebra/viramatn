@@ -1,0 +1,11 @@
+{
+  "cases": [
+    { "name": "a short rewrite stays small", "text": "سلام", "repeat": 1, "maxInputCharacters": 4000, "isOpenEnded": false, "afterCutOff": false, "expected": 256 },
+    { "name": "an instruction on a short text has room for a letter", "text": "سلام", "repeat": 1, "maxInputCharacters": 4000, "isOpenEnded": true, "afterCutOff": false, "expected": 1024 },
+    { "name": "a long rewrite stops at the normal ceiling", "text": "سلام ", "repeat": 2000, "maxInputCharacters": 4000, "isOpenEnded": false, "afterCutOff": false, "expected": 4096 },
+    { "name": "a longer input setting raises the ceiling", "text": "سلام ", "repeat": 2000, "maxInputCharacters": 12000, "isOpenEnded": false, "afterCutOff": false, "expected": 12288 },
+    { "name": "a shorter input setting keeps the normal ceiling", "text": "سلام ", "repeat": 2000, "maxInputCharacters": 2000, "isOpenEnded": false, "afterCutOff": false, "expected": 4096 },
+    { "name": "retrying a cut-off rewrite gets much more room", "text": "سلام", "repeat": 1, "maxInputCharacters": 4000, "isOpenEnded": false, "afterCutOff": true, "expected": 2048 },
+    { "name": "retrying a cut-off long rewrite doubles the ceiling", "text": "سلام ", "repeat": 2000, "maxInputCharacters": 4000, "isOpenEnded": false, "afterCutOff": true, "expected": 8192 }
+  ]
+}

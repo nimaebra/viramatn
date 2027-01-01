@@ -20,15 +20,16 @@ struct StubKeychain: APIKeyStoring {
 final class ManualLLMProvider: LLMProvider, @unchecked Sendable {
     typealias Continuation = AsyncThrowingStream<LLMStreamEvent, Error>.Continuation
     private let lock = NSLock()
-    private var storage: [(request: RefinementRequest, continuation: Continuation)] = []
+    private var storage: [(request: RefinementRequest, config: LLMConfiguration, continuation: Continuation)] = []
 
     var requests: [RefinementRequest] { lock.withLock { storage.map(\.request) } }
+    var configs: [LLMConfiguration] { lock.withLock { storage.map(\.config) } }
     func stream(_ index: Int) -> Continuation { lock.withLock { storage[index].continuation } }
 
     func streamRefinementEvents(
         request: RefinementRequest, systemPrompt: String, config: LLMConfiguration, apiKey: String?
     ) -> AsyncThrowingStream<LLMStreamEvent, Error> {
-        AsyncThrowingStream { continuation in lock.withLock { storage.append((request, continuation)) } }
+        AsyncThrowingStream { continuation in lock.withLock { storage.append((request, config, continuation)) } }
     }
 
     func streamRefinement(

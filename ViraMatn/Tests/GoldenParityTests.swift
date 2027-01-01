@@ -223,6 +223,34 @@ struct GoldenParityTests {
         }
     }
 
+    // MARK: - Output limits
+
+    struct OutputLimitFixture: Decodable {
+        struct CaseDTO: Decodable {
+            let name: String
+            let text: String
+            let `repeat`: Int
+            let maxInputCharacters: Int
+            let isOpenEnded: Bool
+            let afterCutOff: Bool
+            let expected: Int
+        }
+        let cases: [CaseDTO]
+    }
+
+    @Test("Output limits match shared golden test vectors")
+    func outputLimitParity() throws {
+        for c in try Self.loadJSON("output-limits.json", as: OutputLimitFixture.self).cases {
+            let limit = TokenEstimator.recommendedMaxOutputTokens(
+                forInput: String(repeating: c.text, count: c.repeat),
+                ceiling: TokenEstimator.outputCeiling(maxInputCharacters: c.maxInputCharacters),
+                isOpenEnded: c.isOpenEnded,
+                afterCutOff: c.afterCutOff
+            )
+            #expect(limit == c.expected, "\(c.name)")
+        }
+    }
+
     // MARK: - Provider & Badge Parity
 
     struct ProvidersFixture: Decodable {

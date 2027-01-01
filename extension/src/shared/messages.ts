@@ -34,12 +34,23 @@ export type TabMessage =
 
 export const REFINE_PORT = 'viramatn-refine';
 
-export type RefinePortRequest = { type: 'start'; request: RefinementRequest; fresh: boolean };
+export interface RefineOptions {
+  /** Skips the cache, for "new answer". */
+  fresh?: boolean;
+  /** The user chose to continue past the daily token budget. */
+  overBudget?: boolean;
+  /** The last answer to this request was cut off, so it needs a higher output limit. */
+  afterCutOff?: boolean;
+}
+
+export type RefinePortRequest = { type: 'start'; request: RefinementRequest; options: RefineOptions };
 
 export interface RefineFailure {
   code: LLMErrorCode;
   detail?: string;
   waitSeconds?: number;
+  used?: number;
+  budget?: number;
 }
 
 export type RefinePortEvent =

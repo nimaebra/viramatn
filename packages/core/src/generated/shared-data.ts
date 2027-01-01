@@ -394,7 +394,8 @@ export const SHARED_I18N = {
       "proofreadOnly": "غلط‌گیری",
       "naturalFlow": "روان‌تر",
       "shorter": "کوتاه‌تر"
-    }
+    },
+    "continueAnyway": "ادامه در هر حال"
   },
   "errors": {
     "missingKey": "برای ویرایش با هوش مصنوعی، کلید {provider} را در تنظیمات وارد کنید.",
@@ -410,7 +411,8 @@ export const SHARED_I18N = {
     "runaway": "پاسخ مدل تکراری شد و متوقف شد. دوباره تلاش کنید.",
     "cancelled": "درخواست متوقف شد.",
     "inputTooLong": "متن برای هوش مصنوعی بلند است (حداکثر {limit} نویسه). اصلاحات آفلاین انجام شد.",
-    "rateLimitGuard": "درخواست‌ها پشت سر هم زیاد شد. {seconds} ثانیهٔ دیگر تلاش کنید."
+    "rateLimitGuard": "درخواست‌ها پشت سر هم زیاد شد. {seconds} ثانیهٔ دیگر تلاش کنید.",
+    "budgetReached": "سقف مصرف امروز پر شده است ({used} از {budget} توکن) و درخواستی فرستاده نشد."
   },
   "options": {
     "writing": "نگارش",
@@ -433,7 +435,15 @@ export const SHARED_I18N = {
     "releases": "نسخه‌های جدید",
     "ai": "هوش مصنوعی",
     "appearance": "زبان و ظاهر",
-    "modelName": "نام مدل"
+    "modelName": "نام مدل",
+    "usage": "مصرف امروز هوش مصنوعی",
+    "usageOfBudget": "{used} از {budget} توکن",
+    "usageTotal": "{used} توکن",
+    "usageRequests": "درخواست ابری: {requests}، محلی: {local}",
+    "dailyBudget": "سقف روزانهٔ توکن",
+    "noBudget": "بدون محدودیت",
+    "budgetTokens": "{count} توکن",
+    "usageHint": "وقتی سقف پر شود، کارت پیش از مصرف بیشتر از شما می‌پرسد. Ollama حساب نمی‌شود."
   },
   "popup": {
     "editField": "بررسی متن در این صفحه",
@@ -551,7 +561,8 @@ export const SHARED_I18N = {
       "proofreadOnly": "Fix errors",
       "naturalFlow": "Smoother",
       "shorter": "Shorter"
-    }
+    },
+    "continueAnyway": "Continue anyway"
   },
   "errors": {
     "missingKey": "To edit with AI, add your {provider} key in Settings.",
@@ -567,7 +578,8 @@ export const SHARED_I18N = {
     "runaway": "The model started repeating itself and was stopped. Try again.",
     "cancelled": "The request was stopped.",
     "inputTooLong": "This text is too long for AI (limit: {limit} characters). Offline fixes were applied.",
-    "rateLimitGuard": "Too many requests in a row. Try again in {seconds} seconds."
+    "rateLimitGuard": "Too many requests in a row. Try again in {seconds} seconds.",
+    "budgetReached": "Today's budget is used up ({used} of {budget} tokens), so nothing was sent."
   },
   "options": {
     "writing": "Writing",
@@ -590,7 +602,15 @@ export const SHARED_I18N = {
     "releases": "New releases",
     "ai": "AI",
     "appearance": "Language and appearance",
-    "modelName": "Model name"
+    "modelName": "Model name",
+    "usage": "AI usage today",
+    "usageOfBudget": "{used} of {budget} tokens",
+    "usageTotal": "{used} tokens",
+    "usageRequests": "Cloud requests: {requests} · Local: {local}",
+    "dailyBudget": "Daily token budget",
+    "noBudget": "No limit",
+    "budgetTokens": "{count} tokens",
+    "usageHint": "At the limit, the card asks before it spends more. Ollama does not count."
   },
   "popup": {
     "editField": "Check text on this page",

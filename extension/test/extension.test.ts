@@ -7,8 +7,9 @@ import {
   type StreamRefinementParams
 } from '../../packages/core/src/index.ts';
 import { Refiner, type RefineJob } from '../src/background/refiner.ts';
+import { UsageMeter } from '../src/background/usage.ts';
 import type { RefineHandlers } from '../src/shared/client.ts';
-import type { PublicSettings } from '../src/shared/messages.ts';
+import type { PublicSettings, RefineOptions } from '../src/shared/messages.ts';
 import { isProviderReady, mergeSettings, providerConfig, upgradeSettings } from '../src/shared/storage.ts';
 import { EditingSession } from '../src/ui/session.ts';
 
@@ -22,15 +23,15 @@ function makeSession(changes: Partial<PublicSettings> = {}) {
     DEFAULT_EXTENSION_SETTINGS;
   const calls: Array<{
     request: RefinementRequest;
-    fresh: boolean;
+    options: RefineOptions;
     handlers: RefineHandlers;
     isCancelled: boolean;
   }> = [];
   const session = new EditingSession(
     SOURCE,
     { ...rest, model: 'm', isProviderReady: true, ...changes },
-    (request, fresh, handlers) => {
-      const call = { request, fresh, handlers, isCancelled: false };
+    (request, options, handlers) => {
+      const call = { request, options, handlers, isCancelled: false };
       calls.push(call);
       return () => {
         call.isCancelled = true;
@@ -103,7 +104,7 @@ test('Instructions build on the shown text, and a new answer repeats the same re
   calls[1].handlers.onDone('به منزل می‌روم.', false);
   session.run(true);
   assert.deepEqual(calls[2].request, calls[1].request);
-  assert.equal(calls[2].fresh, true);
+  assert.equal(calls[2].options.fresh, true);
 });
 
 test('Offline only and a missing key send nothing', () => {
@@ -131,11 +132,13 @@ const request: RefinementRequest = {
 function makeRefiner(memory = {}) {
   const calls: Array<StreamRefinementParams & { finish(text: string): void; fail(err: Error): void }> = [];
   let saved = {};
+  const usage = new UsageMeter(undefined, () => {});
   const refiner = new Refiner(
     memory,
     (m) => {
       saved = m;
     },
+    usage,
     (params) =>
       new Promise<string>((finish, fail) => {
         calls.push({ ...params, finish, fail });
@@ -145,12 +148,13 @@ function makeRefiner(memory = {}) {
     request,
     config: { provider: 'groq', baseURL: 'https://x', model: 'm' },
     apiKey: 'k',
-    fresh: false,
+    options: {},
+    dailyTokenBudget: 100_000,
     signal: new AbortController().signal,
     onDelta: () => {},
     ...changes
   });
-  return { refiner, calls, job, saved: () => saved };
+  return { refiner, usage, calls, job, saved: () => saved };
 }
 
 test('A repeated text costs nothing, also after the worker restarts', async () => {
@@ -164,7 +168,7 @@ test('A repeated text costs nothing, also after the worker restarts', async () =
 
   const restarted = makeRefiner(saved());
   assert.equal((await restarted.refiner.refine(restarted.job())).cached, true);
-  void restarted.refiner.refine(restarted.job({ fresh: true }));
+  void restarted.refiner.refine(restarted.job({ options: { fresh: true } }));
   assert.equal(restarted.calls.length, 1);
 });
 
@@ -204,6 +208,37 @@ test('Long texts and bursts of requests are stopped before they cost anything', 
   const busy = makeRefiner({ requestTimes: Array(12).fill(Date.now()) });
   await assert.rejects(busy.refiner.refine(busy.job()), { code: 'rateLimitGuard' });
   assert.equal(busy.calls.length, 0);
+});
+
+test('The daily budget stops cloud requests until the user continues', async () => {
+  const { refiner, usage, calls, job } = makeRefiner();
+  const first = refiner.refine(job({ request: { ...request, customInstruction: 'نامهٔ کامل بنویس' } }));
+  assert.equal(calls[0].config.maxOutputTokens, 1024);
+  calls[0].onUsage?.({ promptTokens: 90_000, completionTokens: 10_000, totalTokens: 100_000, isEstimated: false });
+  calls[0].finish('نامه');
+  await first;
+  assert.equal(usage.today.tokens, 100_000);
+
+  await assert.rejects(refiner.refine(job()), { code: 'budgetReached', used: 100_000, budget: 100_000 });
+  await assert.rejects(refiner.refine(job({ options: { fresh: true } })), { code: 'budgetReached' });
+  assert.equal(calls.length, 1);
+  void refiner.refine(job({ options: { overBudget: true, afterCutOff: true } }));
+  assert.equal(calls[1].config.maxOutputTokens, 2048);
+  void refiner.refine(job({ config: { provider: 'ollama', baseURL: 'http://localhost', model: 'm' } }));
+  void refiner.refine(job({ request: { ...request, tone: 'formal' }, dailyTokenBudget: 0 }));
+  assert.equal(calls.length, 4);
+});
+
+test('Continue anyway repeats the stopped request, and a retry after a cut-off asks for more room', () => {
+  const { session, calls } = makeSession();
+  session.run(true);
+  calls[0].handlers.onError({ code: 'budgetReached', used: 5, budget: 5 });
+  session.continuePastBudget();
+  assert.deepEqual(calls[1].request, calls[0].request);
+  assert.deepEqual(calls[1].options, { fresh: true, overBudget: true, afterCutOff: false });
+  calls[1].handlers.onError({ code: 'incomplete' });
+  session.run();
+  assert.deepEqual(calls[2].options, { fresh: false, overBudget: false, afterCutOff: true });
 });
 
 // MARK: Settings

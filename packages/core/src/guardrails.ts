@@ -1,4 +1,4 @@
-import type { LLMProviderKind, RefinementRequest } from './models.ts';
+import type { LLMProviderKind, RefinementRequest, TokenUsage } from './models.ts';
 
 /** Estimates tokens: about 1.8 characters per token in Persian script and 4 in ASCII. */
 export function estimateTokens(text: string): number {
@@ -16,9 +16,59 @@ export const MAX_INPUT_CHARACTERS = 4000;
 export const MAX_REQUESTS_PER_MINUTE = 12;
 const MAX_OUTPUT_TOKENS = 4096;
 
-/** Output ceiling in proportion to the input, so a short edit cannot turn into a long, costly answer. */
-export function recommendedMaxOutputTokens(input: string): number {
-  return Math.min(MAX_OUTPUT_TOKENS, Math.max(256, estimateTokens(input) * 3 + 128));
+/** The highest output limit for the chosen input length, so a full-length answer always fits. */
+export function outputCeiling(maxInputCharacters: number): number {
+  return Math.max(MAX_OUTPUT_TOKENS, Math.floor((maxInputCharacters * MAX_OUTPUT_TOKENS) / 4000));
+}
+
+/** An output limit in proportion to the input, so a short edit cannot turn into a long, costly answer. */
+export function recommendedMaxOutputTokens(
+  input: string,
+  options: {
+    ceiling?: number;
+    /** For drafts and custom instructions, whose answer may be much longer than the input. */
+    isOpenEnded?: boolean;
+    /** The last answer hit the limit; the same limit would only be billed and cut off again. */
+    afterCutOff?: boolean;
+  } = {}
+): number {
+  const tokens = estimateTokens(input);
+  const limit = Math.min(
+    options.ceiling ?? MAX_OUTPUT_TOKENS,
+    options.isOpenEnded ? Math.max(1024, tokens * 6 + 512) : Math.max(256, tokens * 3 + 128)
+  );
+  return options.afterCutOff ? Math.max(2048, limit * 2) : limit;
+}
+
+/** What was used on one calendar day. Local (Ollama) requests cost nothing and do not count towards the budget. */
+export interface DailyUsage {
+  date: string;
+  tokens: number;
+  requests: number;
+  localRequests: number;
+}
+
+function dateKey(now: Date): string {
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** The stored usage if it is from today, otherwise a fresh day. */
+export function usageToday(stored: DailyUsage | undefined, now = new Date()): DailyUsage {
+  const date = dateKey(now);
+  return stored?.date === date ? stored : { date, tokens: 0, requests: 0, localRequests: 0 };
+}
+
+export function addUsage(
+  stored: DailyUsage | undefined,
+  usage: TokenUsage,
+  isLocal: boolean,
+  now = new Date()
+): DailyUsage {
+  const today = usageToday(stored, now);
+  return isLocal
+    ? { ...today, localRequests: today.localRequests + 1 }
+    : { ...today, tokens: today.tokens + usage.totalTokens, requests: today.requests + 1 };
 }
 
 export function refinementCacheKey(

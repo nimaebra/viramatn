@@ -102,7 +102,8 @@
       "proofreadOnly": "غلط‌گیری",
       "naturalFlow": "روان‌تر",
       "shorter": "کوتاه‌تر"
-    }
+    },
+    "continueAnyway": "ادامه در هر حال"
   },
   "errors": {
     "missingKey": "برای ویرایش با هوش مصنوعی، کلید {provider} را در تنظیمات وارد کنید.",
@@ -118,7 +119,8 @@
     "runaway": "پاسخ مدل تکراری شد و متوقف شد. دوباره تلاش کنید.",
     "cancelled": "درخواست متوقف شد.",
     "inputTooLong": "متن برای هوش مصنوعی بلند است (حداکثر {limit} نویسه). اصلاحات آفلاین انجام شد.",
-    "rateLimitGuard": "درخواست‌ها پشت سر هم زیاد شد. {seconds} ثانیهٔ دیگر تلاش کنید."
+    "rateLimitGuard": "درخواست‌ها پشت سر هم زیاد شد. {seconds} ثانیهٔ دیگر تلاش کنید.",
+    "budgetReached": "سقف مصرف امروز پر شده است ({used} از {budget} توکن) و درخواستی فرستاده نشد."
   },
   "options": {
     "writing": "نگارش",
@@ -141,7 +143,15 @@
     "releases": "نسخه‌های جدید",
     "ai": "هوش مصنوعی",
     "appearance": "زبان و ظاهر",
-    "modelName": "نام مدل"
+    "modelName": "نام مدل",
+    "usage": "مصرف امروز هوش مصنوعی",
+    "usageOfBudget": "{used} از {budget} توکن",
+    "usageTotal": "{used} توکن",
+    "usageRequests": "درخواست ابری: {requests}، محلی: {local}",
+    "dailyBudget": "سقف روزانهٔ توکن",
+    "noBudget": "بدون محدودیت",
+    "budgetTokens": "{count} توکن",
+    "usageHint": "وقتی سقف پر شود، کارت پیش از مصرف بیشتر از شما می‌پرسد. Ollama حساب نمی‌شود."
   },
   "popup": {
     "editField": "بررسی متن در این صفحه",

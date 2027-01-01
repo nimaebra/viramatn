@@ -69,6 +69,59 @@ struct SessionTests {
         #expect(!session.errorNeedsSettings)
         session.regenerate()
         await wait { provider.requests.count == 2 }
+        let limits = provider.configs.compactMap(\.maxOutputTokens)
+        #expect(limits == [256, 2048])
+    }
+
+    @Test("New answer and Retry stop at the daily budget; only Continue anyway passes it")
+    func budgetIsRespected() async {
+        let session = makeSession()
+        session.startSession(capturedText: source, allowAI: false)
+        session.submitCustomInstruction("نامهٔ کامل بنویس")
+        await wait { provider.requests.count == 1 }
+        #expect(provider.configs[0].maxOutputTokens == 1024)
+        provider.stream(0).yield(.textDelta("نامه"))
+        provider.stream(0).yield(.usage(TokenUsage(promptTokens: 60_000, completionTokens: 40_000)))
+        provider.stream(0).finish()
+        await wait { session.usedAI }
+
+        session.regenerate()
+        #expect(session.isBudgetPausedBannerVisible && !session.isStreaming)
+        #expect(provider.requests.count == 1)
+
+        session.continuePastBudget()
+        await wait { provider.requests.count == 2 }
+        #expect(provider.requests[1] == provider.requests[0])
+        #expect(!session.isBudgetPausedBannerVisible)
+    }
+
+    @Test("Switching to a backup model mid-answer counts both models")
+    func failoverCountsBothModels() async {
+        let session = makeSession()
+        session.settings.fallbackModels = [FallbackModelEntry(provider: .groq, model: "backup", isEnabled: true)]
+        session.startSession(capturedText: source)
+        await wait { provider.requests.count == 1 }
+        provider.stream(0).yield(.textDelta("به خانه"))
+        provider.stream(0).finish(throwing: LLMError.networkError("lost"))
+        await wait { provider.requests.count == 2 }
+        provider.stream(1).yield(.textDelta("به خانه می‌روم."))
+        provider.stream(1).yield(.usage(TokenUsage(promptTokens: 10, completionTokens: 5)))
+        provider.stream(1).finish()
+        await wait { session.usedAI }
+        #expect(session.usageTracker.snapshot.cloudRequestCount == 2)
+        #expect(session.usageTracker.snapshot.cloudTotalTokens > 15)
+    }
+
+    @Test("A cut-off answer is not sent to a backup model with the same limit")
+    func cutOffDoesNotFailOver() async {
+        let session = makeSession()
+        session.settings.fallbackModels = [FallbackModelEntry(provider: .groq, model: "backup", isEnabled: true)]
+        session.startSession(capturedText: source)
+        await wait { provider.requests.count == 1 }
+        provider.stream(0).yield(.textDelta("به"))
+        provider.stream(0).finish(throwing: LLMError.incompleteResponse)
+        await wait { session.errorMessage != nil }
+        #expect(provider.requests.count == 1)
     }
 
     @Test("A finished answer is applied and the same text is free the next time")

@@ -10,6 +10,8 @@ import {
   type LLMConfiguration,
   type RefinementRequest
 } from '../../../packages/core/src/index.ts';
+import type { RefineOptions } from '../shared/messages.ts';
+import type { UsageMeter } from './usage.ts';
 
 export interface RefinerMemory {
   cache: CacheEntry[];
@@ -25,6 +27,17 @@ export class RateLimitGuardError extends LLMRequestError {
   }
 }
 
+export class BudgetReachedError extends LLMRequestError {
+  readonly used: number;
+  readonly budget: number;
+
+  constructor(used: number, budget: number) {
+    super('budgetReached', `Daily token budget reached (${used} of ${budget}).`);
+    this.used = used;
+    this.budget = budget;
+  }
+}
+
 interface Flight {
   text: string;
   listeners: Set<(delta: string) => void>;
@@ -36,34 +49,38 @@ export interface RefineJob {
   request: RefinementRequest;
   config: LLMConfiguration;
   apiKey: string;
-  /** Skips the cache, for "new answer". */
-  fresh: boolean;
+  options: RefineOptions;
+  /** Cloud tokens per day; 0 means no limit. */
+  dailyTokenBudget: number;
   signal: AbortSignal;
   onDelta: (delta: string) => void;
 }
 
-/** Keeps paid requests to a minimum: caches answers, shares identical requests and limits the rate. */
+/** Keeps paid requests to a minimum: caches answers, shares identical requests, and limits the rate and the daily total. */
 export class Refiner {
   private cache: ResponseCache;
   private requestTimes: number[];
   private flights = new Map<string, Flight>();
   private readonly remember: (memory: RefinerMemory) => void;
+  private readonly usage: UsageMeter;
   private readonly stream: typeof streamRefinement;
 
   constructor(
     memory: Partial<RefinerMemory>,
     remember: (memory: RefinerMemory) => void,
+    usage: UsageMeter,
     stream: typeof streamRefinement = streamRefinement
   ) {
     this.cache = new ResponseCache(memory.cache);
     this.requestTimes = memory.requestTimes ?? [];
     this.remember = remember;
+    this.usage = usage;
     this.stream = stream;
   }
 
   async refine(job: RefineJob): Promise<{ text: string; cached: boolean }> {
     const key = refinementCacheKey(job.request, job.config.provider, `${job.config.model}@${job.config.baseURL}`);
-    if (!job.fresh) {
+    if (!job.options.fresh) {
       const cached = this.cache.get(key);
       if (cached !== null) return { text: cached, cached: true };
     }
@@ -85,6 +102,11 @@ export class Refiner {
     const now = Date.now();
     const waitSeconds = rateLimitWaitSeconds(this.requestTimes, now);
     if (waitSeconds > 0) throw new RateLimitGuardError(waitSeconds);
+    const isLocal = job.config.provider === 'ollama';
+    const used = this.usage.today.tokens;
+    if (!isLocal && !job.options.overBudget && job.dailyTokenBudget > 0 && used >= job.dailyTokenBudget) {
+      throw new BudgetReachedError(used, job.dailyTokenBudget);
+    }
     this.requestTimes = [...this.requestTimes.filter((t) => t > now - 60_000), now];
     this.save();
 
@@ -95,13 +117,20 @@ export class Refiner {
       controller,
       result: this.stream({
         request: job.request,
-        config: { ...job.config, maxOutputTokens: recommendedMaxOutputTokens(input) },
+        config: {
+          ...job.config,
+          maxOutputTokens: recommendedMaxOutputTokens(input, {
+            isOpenEnded: Boolean(job.request.customInstruction),
+            afterCutOff: job.options.afterCutOff
+          })
+        },
         apiKey: job.apiKey,
         signal: controller.signal,
         onDelta: (delta) => {
           flight.text += delta;
           for (const listener of flight.listeners) listener(delta);
-        }
+        },
+        onUsage: (usage) => this.usage.add(usage, isLocal)
       })
     };
     this.flights.set(key, flight);

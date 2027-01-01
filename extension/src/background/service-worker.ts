@@ -22,7 +22,8 @@ import {
   providerConfig,
   updateSettings
 } from '../shared/storage.ts';
-import { RateLimitGuardError, Refiner, type RefinerMemory } from './refiner.ts';
+import { BudgetReachedError, RateLimitGuardError, Refiner, type RefinerMemory } from './refiner.ts';
+import { loadUsageMeter } from './usage.ts';
 
 const MENU_ID = 'viramatn-refine-selection';
 const MEMORY_KEY = 'viramatn_refiner';
@@ -31,11 +32,15 @@ const MEMORY_KEY = 'viramatn_refiner';
 void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 
 // Session storage lives in memory only: answers survive a worker restart but never reach the disk.
-const refiner = chrome.storage.session.get(MEMORY_KEY).then(
-  (stored) =>
-    new Refiner((stored[MEMORY_KEY] as Partial<RefinerMemory> | undefined) ?? {}, (memory) => {
-      void chrome.storage.session.set({ [MEMORY_KEY]: memory }).catch(() => {});
-    })
+const refiner = Promise.all([chrome.storage.session.get(MEMORY_KEY), loadUsageMeter()]).then(
+  ([stored, usage]) =>
+    new Refiner(
+      (stored[MEMORY_KEY] as Partial<RefinerMemory> | undefined) ?? {},
+      (memory) => {
+        void chrome.storage.session.set({ [MEMORY_KEY]: memory }).catch(() => {});
+      },
+      usage
+    )
 );
 
 function publicSettings(settings: ExtensionSettings): PublicSettings {
@@ -49,6 +54,7 @@ function publicSettings(settings: ExtensionSettings): PublicSettings {
 
 function describeError(err: unknown): RefineFailure {
   if (err instanceof RateLimitGuardError) return { code: err.code, waitSeconds: err.waitSeconds };
+  if (err instanceof BudgetReachedError) return { code: err.code, used: err.used, budget: err.budget };
   if (err instanceof LLMRequestError) return { code: err.code, detail: err.message };
   return { code: 'server', detail: err instanceof Error ? err.message : String(err) };
 }
@@ -155,7 +161,8 @@ chrome.runtime.onConnect.addListener((port) => {
       const { text, cached } = await service.refine({
         request: message.request,
         ...providerConfig(settings),
-        fresh: message.fresh,
+        options: message.options,
+        dailyTokenBudget: settings.dailyTokenBudget,
         signal: controller.signal,
         onDelta: (delta) => post({ type: 'delta', delta })
       });

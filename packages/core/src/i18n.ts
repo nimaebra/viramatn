@@ -19,6 +19,11 @@ export function formatNumber(value: number, lang: AppLanguage): string {
   return raw.replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)] ?? d);
 }
 
+/** A large count with separators: 100,000 or ۱۰۰٬۰۰۰. */
+export function formatCount(value: number, lang: AppLanguage): string {
+  return value.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US');
+}
+
 export function getMessages(lang: AppLanguage) {
   return SHARED_I18N[lang];
 }
@@ -55,13 +60,15 @@ export function fillTemplate(template: string, values: Record<string, string>): 
 }
 
 export function errorMessage(
-  error: { code: LLMErrorCode; waitSeconds?: number },
+  error: { code: LLMErrorCode; waitSeconds?: number; used?: number; budget?: number },
   provider: LLMProviderKind,
   lang: AppLanguage
 ): string {
   return fillTemplate(getMessages(lang).errors[error.code], {
     provider: providerDisplayName(provider, lang),
     seconds: formatNumber(error.waitSeconds ?? 60, lang),
-    limit: formatNumber(MAX_INPUT_CHARACTERS, lang)
+    limit: formatNumber(MAX_INPUT_CHARACTERS, lang),
+    used: formatCount(error.used ?? 0, lang),
+    budget: formatCount(error.budget ?? 0, lang)
   });
 }

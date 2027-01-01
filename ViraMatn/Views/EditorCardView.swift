@@ -279,7 +279,7 @@ private struct CardStatusRow: View {
                     budget: viewModel.budgetBannerCounts.budget
                 )
             ) {
-                action(L10n.continueAnywayAction(lang)) { viewModel.runAIRefinement(bypassBudget: true) }
+                action(L10n.continueAnywayAction(lang)) { viewModel.continuePastBudget() }
             }
         } else if viewModel.isNormalizeOnlyMode {
             ViraBanner(tone: .info, icon: "bolt.shield", message: L10n.offlineOnlyNotice(lang)) {

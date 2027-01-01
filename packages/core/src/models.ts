@@ -128,6 +128,8 @@ export interface ExtensionSettings {
   showFloatingBadge: boolean;
   autoRunAI: boolean;
   normalizeOnlyMode: boolean;
+  /** Cloud tokens per day before asking; 0 means no limit. */
+  dailyTokenBudget: number;
   disabledHosts: string[];
   recentPrompts: string[];
 }
@@ -187,6 +189,7 @@ export const DEFAULT_EXTENSION_SETTINGS: ExtensionSettings = {
   showFloatingBadge: true,
   autoRunAI: true,
   normalizeOnlyMode: false,
+  dailyTokenBudget: 100_000,
   disabledHosts: [],
   recentPrompts: []
 };

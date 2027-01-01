@@ -65,7 +65,7 @@ export class Card {
       session.selectTone(TONE_MODES[tone.selectedIndex]);
     });
 
-    this.menuButton = button('icon-button', () => this.setMenuOpen(this.menu.hidden), icon('more', 16));
+    this.menuButton = button('icon-button', () => this.setMenuOpen(this.menu.hidden !== false), icon('more', 16));
     setLabel(this.menuButton, t.card.more);
     this.menuButton.setAttribute('aria-expanded', 'false');
     this.menu.hidden = true;
@@ -418,7 +418,9 @@ export class Card {
           ? settings
           : session.error.code === 'inputTooLong'
             ? undefined
-            : [t.actions.retry, () => session.run()]
+            : session.error.code === 'budgetReached'
+              ? [t.card.continueAnyway, () => session.continuePastBudget()]
+              : [t.actions.retry, () => session.run()]
       );
     } else if (this.notice) {
       show('info', this.notice);

@@ -12,13 +12,13 @@ import {
   type ToneMode
 } from '../../../packages/core/src/index.ts';
 import type { RefineHandlers } from '../shared/client.ts';
-import type { PublicSettings, RefineFailure } from '../shared/messages.ts';
+import type { PublicSettings, RefineFailure, RefineOptions } from '../shared/messages.ts';
 
 export type ViewMode = 'diff' | 'clean' | 'compare';
 
 export type StartRefinement = (
   request: RefinementRequest,
-  fresh: boolean,
+  options: RefineOptions,
   handlers: RefineHandlers
 ) => () => void;
 
@@ -61,6 +61,7 @@ export class EditingSession {
   private cancelRequest: (() => void) | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private instructionSource = '';
+  private wasFresh = false;
 
   constructor(
     text: string,
@@ -93,7 +94,9 @@ export class EditingSession {
   }
 
   /** Runs the AI. `fresh` asks for a new answer instead of a saved one. */
-  run(fresh = false): void {
+  run(fresh = false, overBudget = false): void {
+    const afterCutOff = this.error?.code === 'incomplete';
+    this.wasFresh = fresh;
     this.halt();
     this.error = null;
     this.rejectedRewrite = false;
@@ -116,7 +119,7 @@ export class EditingSession {
     let received = '';
     let lastPreview = 0;
 
-    this.cancelRequest = this.start(request, fresh, {
+    this.cancelRequest = this.start(request, { fresh, overBudget, afterCutOff }, {
       onDelta: (delta) => {
         received += delta;
         const now = Date.now();
@@ -139,6 +142,11 @@ export class EditingSession {
       }
     });
     this.onChange();
+  }
+
+  /** Sends the request that the daily budget stopped. */
+  continuePastBudget(): void {
+    this.run(this.wasFresh, true);
   }
 
   stop(): void {
@@ -179,6 +187,7 @@ export class EditingSession {
   submitInstruction(instruction: string): void {
     this.instructionSource = this.result;
     this.instruction = instruction;
+    this.error = null;
     this.run();
   }
 

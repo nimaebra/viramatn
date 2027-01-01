@@ -348,7 +348,7 @@ struct APIGuardrailsTests {
         let draftMax = TokenEstimator.recommendedMaxOutputTokens(
             forInput: "ایمیل مرخصی",
             ceiling: 2048,
-            isDraftFromPrompt: true
+            isOpenEnded: true
         )
         #expect(draftMax >= 1024)
     }

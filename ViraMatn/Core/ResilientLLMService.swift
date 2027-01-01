@@ -74,10 +74,13 @@ public final class ResilientLLMService: @unchecked Sendable {
                             lastError = error
                         }
 
-                        circuitBreaker.recordFailure(
-                            for: config,
-                            isRateLimited: error == .rateLimited
-                        )
+                        // A cut-off answer means the limit was too low, not that the model is unhealthy.
+                        if error != .incompleteResponse {
+                            circuitBreaker.recordFailure(
+                                for: config,
+                                isRateLimited: error == .rateLimited
+                            )
+                        }
 
                         if hasNextCandidate && shouldFailover(on: error) {
                             let nextConfig = orderedChain[index + 1]
@@ -219,13 +222,15 @@ public final class ResilientLLMService: @unchecked Sendable {
         switch error {
         case .cancelled:
             return false
+        case .incompleteResponse:
+            // A backup model would get the same output limit and be billed for the same cut-off answer.
+            return false
         case .rateLimited,
              .serverError,
              .networkError,
              .modelNotFound,
              .ollamaNotRunning,
              .emptyResponse,
-             .incompleteResponse,
              .firstTokenTimeout,
              .runawayStream,
              .unauthorized,

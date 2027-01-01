@@ -234,7 +234,7 @@ public enum L10n {
     }
 
     public static func continueAnywayAction(_ lang: AppLanguage) -> String {
-        lang == .persian ? "ادامه در هر حال" : "Continue Anyway"
+        lang == .persian ? "ادامه در هر حال" : "Continue anyway"
     }
 
     public static func dailyBudgetReachedBanner(_ lang: AppLanguage, used: Int, budget: Int) -> String {
