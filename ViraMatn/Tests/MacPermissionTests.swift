@@ -17,6 +17,9 @@ struct MacPermissionTests {
     @Test("Suggests access to chosen apps only where macOS offers it")
     func chosenApps() {
         #expect(MacPermission.steps(.english, major: 27, minor: 3).contains("Choose Apps"))
+        for language in AppLanguage.allCases {
+            #expect(MacPermission.steps(language, major: 27, minor: 3).contains("Always"))
+        }
         #expect(!MacPermission.steps(.english, major: 27, minor: 2).contains("Choose Apps"))
     }
 }

@@ -27,7 +27,7 @@ public enum MacPermission {
                 : "Turn on ViraMatn under \(page) in System Settings."
         }
         return lang == .persian
-            ? "در بخش \u{2066}\(page)\u{2069} روی \u{2066}+\u{2069} بزنید و ViraMatn را انتخاب کنید. بعد \u{2066}Choose Apps\u{2069} را بزنید و برنامه‌هایی را که در آن‌ها می‌نویسید اضافه کنید."
-            : "Under \(page), click + and pick ViraMatn. Then click Choose Apps and add the apps you write in."
+            ? "در بخش \u{2066}\(page)\u{2069} روی \u{2066}+\u{2069} بزنید و ViraMatn را انتخاب کنید. بعد \u{2066}Choose Apps\u{2069} را بزنید و برنامه‌هایی را که در آن‌ها می‌نویسید اضافه کنید. هر کدام را روی \u{2066}Always\u{2069} بگذارید."
+            : "Under \(page), click + and pick ViraMatn. Then click Choose Apps and add the apps you write in. Set each one to Always."
     }
 }

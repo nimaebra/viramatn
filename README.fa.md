@@ -137,7 +137,7 @@
      xattr -cr /Applications/ViraMatn.app
      ```
 4. به ویرامتن اجازه دهید متن را بخواند و جایگزین کند. در `System Settings → Privacy & Security`:
-   - **macOS 27.3 و بالاتر:** بخش **System & App Protection Override** را باز کنید، روی **+** بزنید و ViraMatn را انتخاب کنید. بعد **Choose Apps** را بزنید و برنامه‌هایی را که در آن‌ها می‌نویسید اضافه کنید. لازم نیست دسترسی کل مک را بدهید.
+   - **macOS 27.3 و بالاتر:** بخش **System & App Protection Override** را باز کنید، روی **+** بزنید و ViraMatn را انتخاب کنید. بعد **Choose Apps** را بزنید و برنامه‌هایی را که در آن‌ها می‌نویسید اضافه کنید. هر کدام را روی **Always** بگذارید؛ با *Ask First* دکمهٔ کوچک دیده نمی‌شود. لازم نیست دسترسی کل مک را بدهید.
    - **macOS 27.0 تا 27.2:** در بخش **Device Control and Data Access**، ViraMatn را روشن کنید.
    - **macOS 14 تا 26:** در بخش **Accessibility**، ViraMatn را روشن کنید.
 
