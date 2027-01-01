@@ -1,5 +1,6 @@
 import {
   errorMessage,
+  exposesKey,
   fillTemplate,
   formatCount,
   formatNumber,
@@ -178,18 +179,26 @@ function aiSection(): HTMLElement {
   }
 
   if (meta.supportsCustomBaseURL) {
+    const address = settings.customBaseUrls[provider] || meta.defaultBaseURL;
+    const warning = el('p', 'problem', t().options.insecureAddress);
+    warning.setAttribute('role', 'alert');
+    const check = (value: string) => (warning.hidden = provider === 'ollama' || !exposesKey(value));
+    check(address);
     parts.push(
       field(
         t().extension.baseUrlLabel,
         textInput(
-          settings.customBaseUrls[provider] || meta.defaultBaseURL,
-          (value) =>
+          address,
+          (value) => {
+            check(value);
             saveSoon({
               customBaseUrls: { ...settings.customBaseUrls, [provider]: value || meta.defaultBaseURL }
-            }),
+            });
+          },
           'url'
         )
-      )
+      ),
+      warning
     );
   }
 

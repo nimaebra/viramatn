@@ -235,6 +235,7 @@ public final class ResilientLLMService: @unchecked Sendable {
              .runawayStream,
              .unauthorized,
              .missingAPIKey,
+             .insecureBaseURL,
              .invalidBaseURL:
             return true
         case .budgetExceeded,

@@ -55,6 +55,31 @@ struct UpdateCheckerTests {
         #expect(info.preferredOpenURL.absoluteString.hasSuffix(".dmg") == true)
     }
 
+    @Test("Accepts download links only from github.com")
+    func rejectsForeignLinks() throws {
+        func release(page: String, file: String) -> Data {
+            Data("""
+            {"tag_name": "v9.0.0", "html_url": "\(page)",
+             "assets": [{"name": "ViraMatn-9.0.0-macOS.dmg", "browser_download_url": "\(file)"}]}
+            """.utf8)
+        }
+        let page = "https://github.com/nimaebra/viramatn/releases/tag/v9.0.0"
+        for file in ["https://example.com/a.dmg", "http://github.com/a.dmg", "https://github.com@example.com/a.dmg"] {
+            let status = try UpdateChecker.parseLatestRelease(data: release(page: page, file: file), currentVersion: "1.0.0")
+            guard case .updateAvailable(let info) = status else {
+                Issue.record("Expected an update")
+                return
+            }
+            #expect(info.downloadURL == nil && info.preferredOpenURL.absoluteString == page)
+        }
+        #expect(throws: UpdateCheckerError.invalidReleasePayload) {
+            try UpdateChecker.parseLatestRelease(
+                data: release(page: "https://example.com", file: "https://github.com/a.dmg"),
+                currentVersion: "1.0.0"
+            )
+        }
+    }
+
     @Test("Reports up-to-date when release version matches or is older")
     func reportsUpToDate() throws {
         let json = """

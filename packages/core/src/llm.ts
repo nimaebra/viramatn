@@ -167,6 +167,7 @@ export function isRunawayStream(accumulatedText: string, inputCharCount: number)
 export type LLMErrorCode =
   | 'missingKey'
   | 'invalidBaseURL'
+  | 'insecureBaseURL'
   | 'unauthorized'
   | 'rateLimited'
   | 'modelNotFound'
@@ -194,6 +195,22 @@ export class LLMRequestError extends Error {
 
 const incomplete = () =>
   new LLMRequestError('incomplete', 'The answer was cut off before it finished.');
+
+/**
+ * True when a key sent to this address could be read on the network:
+ * plain http to anything but this computer.
+ */
+export function exposesKey(baseURL: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(baseURL.trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:') return false;
+  const host = url.hostname;
+  return !(host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]');
+}
 
 function chatCompletionsURL(baseURL: string): string | null {
   const trimmed = baseURL.trim().replace(/\/+$/, '');
@@ -371,6 +388,10 @@ async function postChat(options: {
   const endpoint = chatCompletionsURL(config.baseURL || meta.defaultBaseURL);
   if (!endpoint) {
     throw new LLMRequestError('invalidBaseURL', 'The configured Base URL is invalid.');
+  }
+
+  if (apiKey && exposesKey(endpoint)) {
+    throw new LLMRequestError('insecureBaseURL', 'The key was not sent because the address is not encrypted.');
   }
 
   const memoryKey = `${endpoint}|${config.model}`;

@@ -121,7 +121,8 @@
     "cancelled": "The request was stopped.",
     "inputTooLong": "This text is too long for AI (limit: {limit} characters). Offline fixes were applied.",
     "rateLimitGuard": "Too many requests in a row. Try again in {seconds} seconds.",
-    "budgetReached": "Today's budget is used up ({used} of {budget} tokens), so nothing was sent."
+    "budgetReached": "Today's budget is used up ({used} of {budget} tokens), so nothing was sent.",
+    "insecureBaseURL": "This address is not encrypted (http), so your key was not sent. Use https in Settings."
   },
   "options": {
     "writing": "Writing",
@@ -152,7 +153,8 @@
     "dailyBudget": "Daily token budget",
     "noBudget": "No limit",
     "budgetTokens": "{count} tokens",
-    "usageHint": "At the limit, the card asks before it spends more. Ollama does not count."
+    "usageHint": "At the limit, the card asks before it spends more. Ollama does not count.",
+    "insecureAddress": "This address is not encrypted. To protect your key, it is only sent over https."
   },
   "popup": {
     "editField": "Check text on this page",

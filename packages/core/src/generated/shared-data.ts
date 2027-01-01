@@ -413,7 +413,8 @@ export const SHARED_I18N = {
     "cancelled": "درخواست متوقف شد.",
     "inputTooLong": "متن برای هوش مصنوعی بلند است (حداکثر {limit} نویسه). اصلاحات آفلاین انجام شد.",
     "rateLimitGuard": "درخواست‌ها پشت سر هم زیاد شد. {seconds} ثانیهٔ دیگر تلاش کنید.",
-    "budgetReached": "سقف مصرف امروز پر شده است ({used} از {budget} توکن) و درخواستی فرستاده نشد."
+    "budgetReached": "سقف مصرف امروز پر شده است ({used} از {budget} توکن) و درخواستی فرستاده نشد.",
+    "insecureBaseURL": "این نشانی رمزنگاری ندارد (http) و کلید شما فرستاده نشد. در تنظیمات از https استفاده کنید."
   },
   "options": {
     "writing": "نگارش",
@@ -444,7 +445,8 @@ export const SHARED_I18N = {
     "dailyBudget": "سقف روزانهٔ توکن",
     "noBudget": "بدون محدودیت",
     "budgetTokens": "{count} توکن",
-    "usageHint": "وقتی سقف پر شود، کارت پیش از مصرف بیشتر از شما می‌پرسد. Ollama حساب نمی‌شود."
+    "usageHint": "وقتی سقف پر شود، کارت پیش از مصرف بیشتر از شما می‌پرسد. Ollama حساب نمی‌شود.",
+    "insecureAddress": "این نشانی رمزنگاری ندارد. برای حفاظت از کلید، فقط با https فرستاده می‌شود."
   },
   "popup": {
     "editField": "بررسی متن در این صفحه",
@@ -581,7 +583,8 @@ export const SHARED_I18N = {
     "cancelled": "The request was stopped.",
     "inputTooLong": "This text is too long for AI (limit: {limit} characters). Offline fixes were applied.",
     "rateLimitGuard": "Too many requests in a row. Try again in {seconds} seconds.",
-    "budgetReached": "Today's budget is used up ({used} of {budget} tokens), so nothing was sent."
+    "budgetReached": "Today's budget is used up ({used} of {budget} tokens), so nothing was sent.",
+    "insecureBaseURL": "This address is not encrypted (http), so your key was not sent. Use https in Settings."
   },
   "options": {
     "writing": "Writing",
@@ -612,7 +615,8 @@ export const SHARED_I18N = {
     "dailyBudget": "Daily token budget",
     "noBudget": "No limit",
     "budgetTokens": "{count} tokens",
-    "usageHint": "At the limit, the card asks before it spends more. Ollama does not count."
+    "usageHint": "At the limit, the card asks before it spends more. Ollama does not count.",
+    "insecureAddress": "This address is not encrypted. To protect your key, it is only sent over https."
   },
   "popup": {
     "editField": "Check text on this page",

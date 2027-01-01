@@ -304,7 +304,7 @@ public final class SessionViewModel {
     private func show(_ error: LLMError) {
         errorMessage = error.localizedMessage(for: settings.appLanguage)
         errorNeedsSettings = switch error {
-        case .missingAPIKey, .unauthorized, .modelNotFound, .invalidBaseURL, .inputTooLong: true
+        case .missingAPIKey, .unauthorized, .modelNotFound, .invalidBaseURL, .insecureBaseURL, .inputTooLong: true
         default: false
         }
     }

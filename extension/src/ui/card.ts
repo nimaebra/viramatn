@@ -14,7 +14,7 @@ import type { EditingSession, ViewMode } from './session.ts';
 import { renderDiff } from './text-view.ts';
 
 const CHIPS: readonly QuickModifier[] = ['proofreadOnly', 'naturalFlow', 'shorter'];
-const SETTINGS_ERRORS = new Set(['missingKey', 'invalidBaseURL', 'unauthorized', 'modelNotFound']);
+const SETTINGS_ERRORS = new Set(['missingKey', 'invalidBaseURL', 'insecureBaseURL', 'unauthorized', 'modelNotFound']);
 const COPIED_MS = 1500;
 const MENU_MARGIN = 8;
 

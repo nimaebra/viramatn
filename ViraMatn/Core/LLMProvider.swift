@@ -3,6 +3,7 @@ import Foundation
 public enum LLMError: Error, LocalizedError, Sendable, Equatable {
     case missingAPIKey(LLMProviderKind)
     case invalidBaseURL
+    case insecureBaseURL
     case unauthorized
     case rateLimited
     case modelNotFound(String)
@@ -33,6 +34,11 @@ public enum LLMError: Error, LocalizedError, Sendable, Equatable {
             "نشانی پایه (Base URL) نامعتبر است."
         case (.invalidBaseURL, .english):
             "The configured Base URL is invalid."
+
+        case (.insecureBaseURL, .persian):
+            "این نشانی رمزنگاری ندارد (http) و کلید شما فرستاده نشد. در تنظیمات از https استفاده کنید."
+        case (.insecureBaseURL, .english):
+            "This address is not encrypted (http), so your key was not sent. Use https in Settings."
 
         case (.unauthorized, .persian):
             "کلید API نامعتبر یا منقضی است (خطای ۴۰۱/۴۰۳)."
@@ -106,6 +112,20 @@ public enum LLMError: Error, LocalizedError, Sendable, Equatable {
         case (.runawayStream, .english):
             "Model output appeared stuck in a loop and was stopped safely."
         }
+    }
+}
+
+public enum KeySafety {
+    /// True when a key sent to this address could be read on the network:
+    /// plain http to anything but this computer.
+    public static func exposesKey(baseURL: String) -> Bool {
+        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let components = URLComponents(string: trimmed),
+              components.scheme?.lowercased() == "http" else { return false }
+        let host = (components.host ?? "").lowercased()
+        let isThisComputer = host == "localhost" || host.hasSuffix(".localhost")
+            || host == "127.0.0.1" || host == "::1" || host == "[::1]"
+        return !isThisComputer
     }
 }
 
@@ -488,6 +508,10 @@ public struct OpenAICompatibleProvider: LLMProvider, Sendable {
 
         guard let endpointURL = chatCompletionsURL(from: config.baseURL) else {
             throw LLMError.invalidBaseURL
+        }
+
+        if let trimmedKey, !trimmedKey.isEmpty, KeySafety.exposesKey(baseURL: config.baseURL) {
+            throw LLMError.insecureBaseURL
         }
 
         var request = URLRequest(url: endpointURL)

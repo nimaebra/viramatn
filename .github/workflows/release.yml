@@ -20,31 +20,41 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
       - name: Resolve release metadata
         id: meta
+        # The tag is passed as data, never pasted into a command.
+        env:
+          TAG_NAME: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
+          if [[ ! "${TAG_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "Not a version tag: ${TAG_NAME}" >&2
+            exit 1
+          fi
           echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           VERSION="${TAG_NAME#v}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Verify version parity & shared artifacts
+        env:
+          TAG_NAME: ${{ steps.meta.outputs.tag }}
         run: |
-          node scripts/bump-version.mjs --check --tag "${{ steps.meta.outputs.tag }}"
+          node scripts/bump-version.mjs --check --tag "${TAG_NAME}"
           node scripts/sync-shared.mjs --check
 
       # Runs before the build, so a missing changelog entry stops the release early.
       - name: Read changelog for this version
-        run: node scripts/release-notes.mjs "${{ steps.meta.outputs.tag }}" > release-notes.md
+        env:
+          TAG_NAME: ${{ steps.meta.outputs.tag }}
+        run: node scripts/release-notes.mjs "${TAG_NAME}" > release-notes.md
 
       - name: Run TypeScript core, golden parity & extension tests
         run: node --test packages/core/test/*.test.ts extension/test/*.test.ts
@@ -69,15 +79,17 @@ jobs:
         run: lipo -info build/ViraMatn.app/Contents/MacOS/ViraMatn
 
       - name: Add downloads to release notes
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          cat >> release-notes.md <<'EOF'
+          sed "s/@VERSION@/${VERSION}/g" >> release-notes.md <<'EOF'
           ## 📥 Downloads
 
           | Platform | Artifact | Notes |
           | --- | --- | --- |
-          | **macOS 14+ (Apple Silicon & Intel)** | `ViraMatn-${{ steps.meta.outputs.version }}-macOS.dmg` | Drag & drop installer (recommended — used by in-app auto-updater) |
-          | **macOS 14+ (Archive)** | `ViraMatn-${{ steps.meta.outputs.version }}-macOS.zip` | Portable `.app` archive |
-          | **Chrome / Edge / Brave** | `ViraMatn-Extension-${{ steps.meta.outputs.version }}.zip` | Unzip and load unpacked via `chrome://extensions` |
+          | **macOS 14+ (Apple Silicon & Intel)** | `ViraMatn-@VERSION@-macOS.dmg` | Drag & drop installer (recommended — used by in-app auto-updater) |
+          | **macOS 14+ (Archive)** | `ViraMatn-@VERSION@-macOS.zip` | Portable `.app` archive |
+          | **Chrome / Edge / Brave** | `ViraMatn-Extension-@VERSION@.zip` | Unzip and load unpacked via `chrome://extensions` |
           | **Checksums** | `SHA256SUMS.txt` | SHA-256 verification hashes |
 
           > **First Launch on macOS (Gatekeeper):** ViraMatn is open-source and ad-hoc signed without a paid Apple Developer certificate. macOS blocks the first launch. On macOS 15 or later, try to open the app, click **Done**, then go to **System Settings → Privacy & Security** and click **Open Anyway**. On macOS 14, right-click **ViraMatn.app** → **Open**. Or, on any version, run:
@@ -89,7 +101,7 @@ jobs:
           EOF
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ViraMatn ${{ steps.meta.outputs.tag }}

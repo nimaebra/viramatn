@@ -146,6 +146,15 @@ struct ProviderSetupForm: View {
                         isMonospace: true
                     )
                 }
+                if provider != .ollama, KeySafety.exposesKey(baseURL: viewModel.settings.baseURL(for: provider)) {
+                    ViraBanner(
+                        tone: .warning,
+                        icon: "lock.open.fill",
+                        message: lang == .persian
+                            ? "این نشانی رمزنگاری ندارد. برای حفاظت از کلید، فقط با https فرستاده می‌شود."
+                            : "This address is not encrypted. To protect your key, it is only sent over https."
+                    ) { EmptyView() }
+                }
             }
 
             modelRows

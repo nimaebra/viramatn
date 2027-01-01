@@ -223,6 +223,27 @@ struct GoldenParityTests {
         }
     }
 
+    // MARK: - Key safety
+
+    struct KeySafetyFixture: Decodable {
+        struct CaseDTO: Decodable {
+            let url: String
+            let exposesKey: Bool
+        }
+        let cases: [CaseDTO]
+    }
+
+    @Test("Addresses that would expose a key match shared golden test vectors")
+    func keySafetyParity() async throws {
+        for c in try Self.loadJSON("key-safety.json", as: KeySafetyFixture.self).cases {
+            #expect(KeySafety.exposesKey(baseURL: c.url) == c.exposesKey, "\(c.url)")
+        }
+        let config = LLMConfiguration(provider: .custom, baseURL: "http://ai.example.invalid/v1", model: "m")
+        await #expect(throws: LLMError.insecureBaseURL) {
+            _ = try await OpenAICompatibleProvider().testConnection(config: config, apiKey: "k")
+        }
+    }
+
     // MARK: - Facts
 
     struct FactFixture: Decodable {

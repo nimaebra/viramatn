@@ -8,6 +8,7 @@ import {
   ChatStreamReader,
   chooseCardPlacement,
   currentModel,
+  exposesKey,
   LLMRequestError,
   missingFacts,
   nextAdaptation,
@@ -16,6 +17,7 @@ import {
   recommendedMaxOutputTokens,
   ResponseCache,
   SHARED_PROVIDERS,
+  streamRefinement,
   usageToday,
   type LLMProviderKind,
   type RequestAdaptation
@@ -155,6 +157,23 @@ test('Output limits match the shared golden cases', () => {
     });
     assert.equal(limit, item.expected, item.name);
   }
+});
+
+test('A key is never sent over an unencrypted connection', async (t) => {
+  const { cases } = golden<{ cases: Array<{ url: string; exposesKey: boolean }> }>('key-safety.json');
+  for (const item of cases) assert.equal(exposesKey(item.url), item.exposesKey, item.url);
+
+  const fetched = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 500 }));
+  await assert.rejects(
+    streamRefinement({
+      request: { text: 'سلام', tone: 'formal', pronoun: 'politeYou', taarof: 'balanced', modifiers: [] },
+      config: { provider: 'custom', baseURL: 'http://ai.example.com/v1', model: 'm' },
+      apiKey: 'k',
+      onDelta: () => {}
+    }),
+    { code: 'insecureBaseURL' }
+  );
+  assert.equal(fetched.mock.callCount(), 0);
 });
 
 test('Lost facts match the shared golden cases', () => {

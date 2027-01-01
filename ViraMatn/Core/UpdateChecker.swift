@@ -138,7 +138,7 @@ public struct UpdateChecker: Sendable {
         }
 
         guard let latestVersion = AppVersion(parsing: payload.tag_name),
-              let htmlURL = URL(string: payload.html_url) else {
+              let htmlURL = gitHubURL(payload.html_url) else {
             throw UpdateCheckerError.invalidReleasePayload
         }
 
@@ -154,7 +154,7 @@ public struct UpdateChecker: Sendable {
             let lower = asset.name.lowercased()
             return lower.hasSuffix(".zip") && !extensionAssetKeywords.contains(where: { lower.contains($0) })
         })
-        let downloadURL = preferredAsset.flatMap { URL(string: $0.browser_download_url) }
+        let downloadURL = preferredAsset.flatMap { gitHubURL($0.browser_download_url) }
 
         let info = ReleaseUpdateInfo(
             version: latestVersion,
@@ -168,6 +168,13 @@ public struct UpdateChecker: Sendable {
             publishedAt: payload.published_at
         )
         return .updateAvailable(info)
+    }
+
+    /// The app opens these links for the user, so only GitHub's own pages are accepted.
+    private static func gitHubURL(_ string: String) -> URL? {
+        guard let url = URL(string: string), url.scheme == "https", url.host() == "github.com",
+              url.user() == nil, url.port == nil else { return nil }
+        return url
     }
 
     public func checkForUpdates(
