@@ -6,14 +6,20 @@ export function renderDiff(container: HTMLElement, segments: readonly DiffSegmen
   const changes = segments.filter(({ operation }) => operation !== 'equal').length;
   const step = (SHARED_MOTION.revealTotalMs - SHARED_MOTION.revealFadeMs) / Math.max(1, changes - 1);
   let index = 0;
+  let touchesChange = false;
   container.replaceChildren(
     ...segments.flatMap(({ operation, text }): (Node | string)[] => {
       const shown = isolateEmbeddedLTR(text);
-      if (operation === 'equal') return [shown];
+      if (operation === 'equal') {
+        touchesChange = false;
+        return [shown];
+      }
       // The space after a word is not part of the change, so the marking stops at the word.
       const word = shown.trimEnd();
       if (!word) return [operation === 'delete' ? el('del', '', shown) : shown];
       const node = el(operation === 'delete' ? 'del' : 'ins', 'change', word);
+      if (touchesChange && !/^\s/.test(word)) node.classList.add('is-touching');
+      touchesChange = word === shown;
       node.style.animationDelay = `${Math.round(step * index++)}ms`;
       return [node, shown.slice(word.length)];
     })

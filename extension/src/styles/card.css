@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--vira-hairline-border);
-  border-radius: var(--vira-radius-panel);
+  border-radius: var(--vira-radius-window);
   background: var(--vira-surface-solid);
   color: var(--vira-web-text-primary);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -295,6 +295,16 @@
   padding-inline: 1px;
 }
 
+/* Without this, the last letter of one change joins the first letter of the next. */
+.card .change::before,
+.card .change::after {
+  content: '\200c';
+}
+
+.card .change.is-touching {
+  margin-inline-start: 4px;
+}
+
 .card del {
   border-radius: 3px;
   background: var(--vira-diff-delete-bg);
@@ -366,7 +376,7 @@
   padding: 0 11px;
   border: 1px solid var(--vira-hairline-border);
   border-radius: var(--vira-radius-pill);
-  background: transparent;
+  background: var(--vira-control-track);
   color: var(--vira-web-text-secondary);
   font-size: 12px;
   cursor: pointer;
