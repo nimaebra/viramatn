@@ -12,7 +12,7 @@ body { background: #0b1220; }
 #stage * { position: absolute; }
 .wipe { border-radius: 50%; width: 2400px; height: 2400px; margin: -1200px; }
 .word { left: 0; top: 0; white-space: pre; transform-origin: 50% 50%; line-height: 1.7; }
-.caption { left: 0; width: 960px; top: 494px; text-align: center; font-weight: 700; font-size: 38px; line-height: 56px; letter-spacing: -.5px; }
+.caption { left: 0; width: 960px; top: 494px; text-align: center; font-weight: 700; font-size: 38px; line-height: 56px; direction: rtl; }
 #stage .caption span { position: relative; display: inline-block; white-space: pre; }
 #card { left: 150px; top: 58px; width: 660px; height: 396px; border-radius: 30px; background: #fff; box-shadow: 0 26px 60px -18px rgba(15, 60, 70, .32), 0 0 0 1.5px rgba(15, 23, 42, .07); }
 .pill { height: 52px; border-radius: 26px; background: #eef1f3; color: #475569; font-weight: 600; font-size: 21px; line-height: 52px; text-align: center; }
@@ -96,20 +96,20 @@ const mini = `<div class="minicard" style="right:22px;top:104px;width:156px;heig
 const mac = el(stage, `<div class="device" style="left:-130px;top:-95px;width:260px;height:190px"><div style="left:0;top:0;width:100%;height:34px;background:#f1f5f6"></div>${['#ff5f57', '#febc2e', '#28c840'].map((c, i) => `<div style="left:${15 + i * 18}px;top:11px;width:11px;height:11px;border-radius:50%;background:${c}"></div>`).join('')}${lines([196, 150], 54)}${mini}</div>`);
 const web = el(stage, `<div class="device" style="left:-130px;top:-95px;width:260px;height:190px"><div style="left:0;top:0;width:100%;height:46px;background:#e6ecee"></div><div style="left:14px;top:8px;width:84px;height:38px;border-radius:10px 10px 0 0;background:#fff"></div><div class="bar" style="left:26px;top:22px;width:48px;height:8px"></div><div class="bar" style="left:112px;top:17px;width:132px;height:18px;background:#fff"></div>${lines([196, 150], 62)}${mini}</div>`);
 const label = (text) => el(stage, `<div style="left:-130px;width:260px;text-align:center;color:#fff;font-weight:700;font-size:23px;line-height:34px">${text}</div>`);
-const names = [label('Mac app'), label('Browser extension')];
-const ways = ['Offline', 'Your API key', 'Local Ollama'].map((n) => el(stage, `<div class="way" style="left:-92px;top:-27px;width:184px">${n}</div>`));
+const names = [label('برنامهٔ مک'), label('افزونهٔ مرورگر')];
+const ways = ['آفلاین', 'کلید خودتان', 'مدل محلی'].map((n) => el(stage, `<div class="way" style="left:-92px;top:-27px;width:184px">${n}</div>`));
 const core = el(stage, `<div style="left:-60px;top:-60px;width:120px;height:120px"><div style="inset:-14px;border-radius:42px;background:rgba(255,255,255,.16)"></div>${LOGO}</div>`);
 const fa = el(stage, '<div style="left:0;width:960px;top:308px;text-align:center;direction:rtl;font-weight:700;font-size:82px;line-height:120px;color:#0f172a">ویرامتن</div>');
-const en = el(stage, '<div style="left:0;width:960px;top:418px;text-align:center;font-weight:600;font-size:31px;line-height:46px;color:#0f766e">ViraMatn · Persian writing, polished</div>');
+const en = el(stage, '<div style="left:0;width:960px;top:418px;text-align:center;direction:rtl;font-weight:600;font-size:31px;line-height:46px;color:#0f766e">نوشتهٔ فارسی، مرتب و روان</div>');
 const ink = el(stage, '<div class="wipe" style="background:#0f172a"></div>');
 const cursor = el(stage, '<svg viewBox="0 0 32 40" style="left:0;top:0;width:44px;height:55px;transform-origin:3px 3px;filter:drop-shadow(0 4px 5px rgba(0,0,0,.35))"><path d="M4 3L4 30L11 24L16 36L21.500 33.500L16.500 22.500L26 22Z" fill="#0f172a" stroke="#fff" stroke-width="2.600" stroke-linejoin="round"/></svg>');
 
 const captions = [
-  [.5, 2.95, 'Persian text gets messy.', '#fff'],
-  [4.55, 6.75, 'Fixed in an instant. 0 tokens.', '#0f172a'],
-  [7.2, 9.65, 'Any tone. Your key or local AI.', '#0f172a'],
-  [10.2, 11.5, 'Enter. Done.', '#0f172a'],
-  [12.3, 14.9, 'One core. Mac and browser.', '#fff']
+  [.5, 2.95, 'متن فارسی‌تان نامرتب است؟', '#fff'],
+  [4.55, 6.75, 'فوری اصلاح می‌شود، بدون مصرف توکن.', '#0f172a'],
+  [7.2, 9.65, 'هر لحنی، با کلید خودتان یا مدل محلی.', '#0f172a'],
+  [10.2, 11.5, 'اینتر بزنید، تمام!', '#0f172a'],
+  [12.3, 14.9, 'یک هسته، برای مک و مرورگر.', '#fff']
 ].map(([from, to, text, color]) => {
   const e = el(stage, `<div class="caption" style="color:${color}"></div>`);
   return { from, to, words: text.split(' ').map((w, i, all) => el(e, `<span>${w}${i < all.length - 1 ? ' ' : ''}</span>`)) };
@@ -256,7 +256,7 @@ function render(t) {
   };
   place(mac, 188, 190, CORE + .25, 0); place(web, 772, 190, CORE + .35, 1);
   place(names[0], 188, 293, CORE + .45, 0); place(names[1], 772, 293, CORE + .55, 1);
-  ways.forEach((e, i) => place(e, [262, 480, 698][i], 436, CORE + .75 + i * .1, i + 2));
+  ways.forEach((e, i) => place(e, [698, 480, 262][i], 436, CORE + .75 + i * .1, i + 2));
   for (const device of [mac, web]) {
     const m = device.querySelector('.minicard'), s = spring(t - CORE - (device === mac ? 1.25 : 1.35), .42, .58);
     m.style.transformOrigin = '100% 0'; put(m, 0, 0, s, 0, clamp(s * 3));
