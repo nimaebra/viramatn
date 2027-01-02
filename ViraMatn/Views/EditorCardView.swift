@@ -294,7 +294,7 @@ private struct CardStatusRow: View {
                 }
             }
         } else if let app = viewModel.appWithoutAccess {
-            ViraBanner(tone: .warning, icon: "hand.raised.fill", message: L10n.noAccessNotice(lang, app: app) + " " + MacPermission.steps(lang)) {
+            ViraBanner(tone: .warning, icon: "hand.raised.fill", message: L10n.noAccessNotice(lang, app: app) + " " + MacPermission.steps(lang), lineLimit: nil) {
                 action(L10n.openSettings(lang)) { viewModel.onOpenAccessibilitySettings?() }
             }
         } else if let notice = viewModel.notice {

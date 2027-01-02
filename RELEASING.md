@@ -72,7 +72,7 @@ https://api.github.com/repos/nimaebra/viramatn/releases/latest
    git push origin main v1.1.0
    ```
 
-6. **Record a new GIF when the card looks different:** see [`scripts/demo/README.md`](scripts/demo/README.md).
+6. **Update the GIF when the card looks different:** see [`scripts/demo/README.md`](scripts/demo/README.md).
 
 7. **Verify Automated GitHub Release:**
    - Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) on `macos-15`.

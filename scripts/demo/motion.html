@@ -1,0 +1,299 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ViraMatn motion graphic</title>
+<style>
+@font-face { font-family: V; font-weight: 400; src: url(../../ViraMatn/App/Resources/Fonts/Vazirmatn-Regular.ttf); }
+@font-face { font-family: V; font-weight: 500; src: url(../../ViraMatn/App/Resources/Fonts/Vazirmatn-Medium.ttf); }
+@font-face { font-family: V; font-weight: 600; src: url(../../ViraMatn/App/Resources/Fonts/Vazirmatn-SemiBold.ttf); }
+@font-face { font-family: V; font-weight: 700; src: url(../../ViraMatn/App/Resources/Fonts/Vazirmatn-Bold.ttf); }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b1220; }
+#stage { position: relative; width: 960px; height: 600px; overflow: hidden; font-family: V; background: #0f172a; }
+#stage * { position: absolute; }
+.wipe { border-radius: 50%; width: 2400px; height: 2400px; margin: -1200px; }
+.word { left: 0; top: 0; white-space: pre; transform-origin: 50% 50%; line-height: 1.7; }
+.caption { left: 0; width: 960px; top: 494px; text-align: center; font-weight: 700; font-size: 38px; line-height: 56px; letter-spacing: -.5px; }
+#stage .caption span { position: relative; display: inline-block; white-space: pre; }
+#card { left: 150px; top: 58px; width: 660px; height: 396px; border-radius: 30px; background: #fff; box-shadow: 0 26px 60px -18px rgba(15, 60, 70, .32), 0 0 0 1.5px rgba(15, 23, 42, .07); }
+.pill { height: 52px; border-radius: 26px; background: #eef1f3; color: #475569; font-weight: 600; font-size: 21px; line-height: 52px; text-align: center; }
+#thumb { height: 52px; border-radius: 26px; background: #0f766e; }
+#replace { left: 30px; bottom: 28px; width: 236px; height: 62px; border-radius: 18px; background: #0f766e; color: #fff; font-weight: 700; font-size: 24px; line-height: 62px; }
+#replace b { left: 24px; top: 13px; width: 50px; height: 36px; border-radius: 10px; background: rgba(255, 255, 255, .22); font-size: 24px; line-height: 36px; text-align: center; font-family: -apple-system; }
+#replace i { right: 30px; font-style: normal; }
+#count { right: 84px; top: 26px; font-weight: 700; font-size: 24px; line-height: 40px; color: #0f172a; direction: rtl; white-space: pre; }
+.device { background: #fff; border-radius: 22px; box-shadow: 0 22px 44px -14px rgba(4, 40, 38, .5); overflow: hidden; }
+.bar { border-radius: 99px; background: #dfe5e8; }
+.way { height: 54px; border-radius: 27px; background: rgba(255, 255, 255, .14); border: 1.5px solid rgba(255, 255, 255, .3); color: #fff; font-weight: 600; font-size: 21px; line-height: 50px; text-align: center; }
+</style>
+<div id="stage"></div>
+<script>
+// Every frame is a pure function of time, so the film renders the same on any computer.
+const DURATION = 17.4;
+const stage = document.getElementById('stage');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = (t) => { t = clamp(t); return t * t * t * (t * (6 * t - 15) + 10); };
+/** The springs of the app: response in seconds, and damping. */
+const spring = (t, response = .36, damping = .78) => {
+  if (t <= 0) return 0;
+  const w = 2 * Math.PI / response;
+  if (damping >= 1) return 1 - Math.exp(-w * t) * (1 + w * t);
+  const d = w * Math.sqrt(1 - damping * damping);
+  return 1 - Math.exp(-damping * w * t) * (Math.cos(d * t) + damping * w / d * Math.sin(d * t));
+};
+const noise = (n) => { const x = Math.sin(n * 127.1) * 43758.5; return x - Math.floor(x); };
+const el = (parent, html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); parent.append(t.content.firstChild); return parent.lastChild; };
+const put = (e, x, y, s = 1, r = 0, o = 1) => { e.style.transform = `translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`; e.style.opacity = o; };
+const LOGO = `<svg viewBox="0 0 92 92" style="inset:0;width:100%;height:100%" fill="none"><defs><linearGradient id="g" x2="92" y2="92" gradientUnits="userSpaceOnUse"><stop stop-color="#2DD4BF"/><stop offset=".5" stop-color="#14A89A"/><stop offset="1" stop-color="#0A7F76"/></linearGradient></defs><rect width="92" height="92" rx="22" fill="url(#g)"/><rect x="1" y="1" width="90" height="90" rx="21" stroke="#fff" stroke-opacity=".28" stroke-width="1.5"/><path d="M50.600 31.200H64.800M50.600 42.100H64.800M27 53H64.800M27 63.800H64.800" stroke="#fff" stroke-width="4.200" stroke-linecap="round"/><circle cx="35.200" cy="36.800" r="10.600" fill="#fff"/><path d="M30.400 37.300L33.900 40.700L40.300 32.900" stroke="#0F8F84" stroke-width="2.900" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// ---------- Pieces, back to front
+const paper = el(stage, '<div class="wipe" style="background:#e9f5f2"></div>');
+const teal = el(stage, '<div class="wipe" style="background:#0f766e"></div>');
+const paper2 = el(stage, '<div class="wipe" style="background:#e9f5f2"></div>');
+const card = el(stage, '<div id="card"></div>');
+const head = el(card, `<div style="right:28px;top:26px;width:40px;height:40px">${LOGO}</div>`);
+const count = el(card, '<div id="count"></div>');
+const TONES = [['محاوره‌ای', 148], ['صمیمی', 120], ['رسمی', 108], ['اداری', 112]];
+const thumb = el(card, '<div id="thumb"></div>');
+const pills = []; { let x = 632; for (const [name, w] of TONES) { x -= w; pills.push({ e: el(card, `<div class="pill" style="left:0;top:0;width:${w}px">${name}</div>`), x, w }); x -= 12; } }
+const replace = el(card, '<div id="replace"><b>⏎</b><i>جایگزینی</i></div>');
+
+// The message. Each part knows what it was and what ViraMatn makes of it.
+const PARTS = [
+  [['سلام'], [' ,', '،'], [' جلسه ي', ' جلسه‌ی'], [' فردا'], [' ساعت'], [' 10', ' ۱۰'], [' برگزار'], [' مي شه', ' می‌شه'], [' .', '.']],
+  [['فایل ها', 'فایل‌ها'], [' رو'], [' بفرست']]
+];
+const FORMAL = [['با', ' سلام،', ' جلسهٔ', ' فردا', ' ساعت', ' ۱۰', ' برگزار', ' می‌شود.'], ['لطفاً', ' فایل‌ها', ' را', ' ارسال', ' بفرمایید.']];
+const SIZE = 46;
+const selection = [0, 1].map(() => el(stage, '<div style="background:#2dd4bf;opacity:.34;border-radius:10px"></div>'));
+const word = (text) => { const e = el(stage, `<div class="word" style="font-size:${SIZE}px;font-weight:600;direction:rtl"></div>`); e.textContent = text.trim(); return e; };
+const gap = SIZE * .27;
+let order = 0, fix = 0;
+const parts = PARTS.map((line) => line.map(([before, after]) => ({
+  before: word(before), after: after && word(after), lead: before.startsWith(' ') ? gap : 0, lead2: (after ?? before).startsWith(' ') ? gap : 0,
+  i: order++, fix: after ? fix++ : -1
+})));
+const formal = FORMAL.map((line) => line.map((text) => ({ e: word(text), lead: text.startsWith(' ') ? gap : 0 })));
+{ let i = 0; for (const line of formal) for (const w of line) w.i = i++; }
+const FIXES = fix;
+
+const button = el(stage, `<div style="left:-34px;top:-34px;width:68px;height:68px">${LOGO}</div>`);
+const ring = el(stage, '<div style="left:-50px;top:-50px;width:100px;height:100px;border-radius:50%;border:5px solid #2dd4bf"></div>');
+const done = el(stage, '<div style="left:-64px;top:-64px;width:128px;height:128px;border-radius:50%;background:#0f766e"><svg viewBox="0 0 128 128" style="inset:0" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" stroke-dasharray="1" d="M40 66L57 83L90 48"/></svg></div>');
+const key = el(stage, '<div style="left:-62px;top:-46px;width:124px;height:92px;border-radius:20px;background:#fff;box-shadow:0 9px 0 #b9cbc8,0 26px 40px -10px rgba(15,60,70,.35);color:#0f766e;font:600 46px/92px -apple-system;text-align:center">⏎</div>');
+
+// Structure
+const wires = el(stage, '<svg viewBox="0 0 960 600" style="inset:0;width:960px;height:600px" fill="none" stroke-linecap="round"></svg>');
+const NS = 'http://www.w3.org/2000/svg';
+const PATHS = ['M480 236C400 236 380 210 318 210', 'M480 236C560 236 580 210 642 210', 'M480 236C480 330 262 320 262 410', 'M480 236C480 320 480 340 480 410', 'M480 236C480 330 698 320 698 410'].map((d, i) => {
+  const make = (w, c) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('stroke', c); p.setAttribute('stroke-width', w); wires.append(p); return p; };
+  const line = make(4, 'rgba(255,255,255,.38)'); const length = line.getTotalLength(); line.setAttribute('stroke-dasharray', length);
+  const dots = [0, 1].map(() => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 7); c.setAttribute('fill', '#5eead4'); wires.append(c); return c; });
+  return { line, length, dots, inward: i > 1 };
+});
+const lines = (widths, top) => widths.map((w, i) => `<div class="bar" style="right:22px;top:${top + i * 22}px;width:${w}px;height:10px"></div>`).join('');
+const mini = `<div class="minicard" style="right:22px;top:104px;width:156px;height:58px;border-radius:13px;background:#fff;box-shadow:0 8px 20px -5px rgba(15,60,70,.38),0 0 0 1px rgba(15,23,42,.07)"><div style="right:10px;top:10px;width:16px;height:16px">${LOGO}</div><div class="bar" style="right:32px;top:13px;width:62px;height:9px;background:#99e0d3"></div><div style="left:10px;bottom:9px;width:46px;height:17px;border-radius:6px;background:#0f766e"></div></div>`;
+const mac = el(stage, `<div class="device" style="left:-130px;top:-95px;width:260px;height:190px"><div style="left:0;top:0;width:100%;height:34px;background:#f1f5f6"></div>${['#ff5f57', '#febc2e', '#28c840'].map((c, i) => `<div style="left:${15 + i * 18}px;top:11px;width:11px;height:11px;border-radius:50%;background:${c}"></div>`).join('')}${lines([196, 150], 54)}${mini}</div>`);
+const web = el(stage, `<div class="device" style="left:-130px;top:-95px;width:260px;height:190px"><div style="left:0;top:0;width:100%;height:46px;background:#e6ecee"></div><div style="left:14px;top:8px;width:84px;height:38px;border-radius:10px 10px 0 0;background:#fff"></div><div class="bar" style="left:26px;top:22px;width:48px;height:8px"></div><div class="bar" style="left:112px;top:17px;width:132px;height:18px;background:#fff"></div>${lines([196, 150], 62)}${mini}</div>`);
+const label = (text) => el(stage, `<div style="left:-130px;width:260px;text-align:center;color:#fff;font-weight:700;font-size:23px;line-height:34px">${text}</div>`);
+const names = [label('Mac app'), label('Browser extension')];
+const ways = ['Offline', 'Your API key', 'Local Ollama'].map((n) => el(stage, `<div class="way" style="left:-92px;top:-27px;width:184px">${n}</div>`));
+const core = el(stage, `<div style="left:-60px;top:-60px;width:120px;height:120px"><div style="inset:-14px;border-radius:42px;background:rgba(255,255,255,.16)"></div>${LOGO}</div>`);
+const fa = el(stage, '<div style="left:0;width:960px;top:308px;text-align:center;direction:rtl;font-weight:700;font-size:82px;line-height:120px;color:#0f172a">ویرامتن</div>');
+const en = el(stage, '<div style="left:0;width:960px;top:418px;text-align:center;font-weight:600;font-size:31px;line-height:46px;color:#0f766e">ViraMatn · Persian writing, polished</div>');
+const ink = el(stage, '<div class="wipe" style="background:#0f172a"></div>');
+const cursor = el(stage, '<svg viewBox="0 0 32 40" style="left:0;top:0;width:44px;height:55px;transform-origin:3px 3px;filter:drop-shadow(0 4px 5px rgba(0,0,0,.35))"><path d="M4 3L4 30L11 24L16 36L21.500 33.500L16.500 22.500L26 22Z" fill="#0f172a" stroke="#fff" stroke-width="2.600" stroke-linejoin="round"/></svg>');
+
+const captions = [
+  [.5, 2.95, 'Persian text gets messy.', '#fff'],
+  [4.55, 6.75, 'Fixed in an instant. 0 tokens.', '#0f172a'],
+  [7.2, 9.65, 'Any tone. Your key or local AI.', '#0f172a'],
+  [10.2, 11.5, 'Enter. Done.', '#0f172a'],
+  [12.3, 14.9, 'One core. Mac and browser.', '#fff']
+].map(([from, to, text, color]) => {
+  const e = el(stage, `<div class="caption" style="color:${color}"></div>`);
+  return { from, to, words: text.split(' ').map((w, i, all) => el(e, `<span>${w}${i < all.length - 1 ? ' ' : ''}</span>`)) };
+});
+
+// ---------- Measuring
+let ready = false;
+function measure() {
+  for (const line of parts) for (const p of line) { p.w = p.before.offsetWidth; p.w2 = p.after ? p.after.offsetWidth : p.w; }
+  for (const line of formal) for (const p of line) p.w = p.e.offsetWidth;
+  ready = true;
+}
+
+// ---------- Beats
+const SELECT = 2.35, CLICK = 3.55, FIX = 4.45, TONE = 7.25, STREAM = 8.05, PRESS = 10.45, BLOOM = 11.55, CORE = 11.75, LOGO_AT = 15, END = 16.75;
+const fixAt = (n) => FIX + n * .2;
+
+function render(t) {
+  if (!ready) measure();
+  const open = spring(t - CLICK - .05, .5, .82);
+  const wipe = (e, x, y, at, seconds = .75) => { const p = ease((t - at) / seconds); e.style.left = x + 'px'; e.style.top = y + 'px'; e.style.transform = `scale(${p})`; e.style.display = p > 0 ? '' : 'none'; };
+  wipe(paper, 190, 372, CLICK);
+  wipe(teal, 480, 264, BLOOM);
+  wipe(paper2, 480, 236, LOGO_AT - .1);
+  wipe(ink, 480, 236, END, .65);
+
+  // The message: large and loose at first, then set neatly in the card.
+  const scale = mix(1, .7, open);
+  const gone = ease((t - TONE - .55) / .3);
+  const close = ease((t - PRESS - .1) / .16);
+  const dimmed = t > TONE + .05 && t < STREAM + .2;
+  const bounds = [];
+  const layout = (line, width, lead) => {
+    let total = 0; for (const p of line) total += lead(p) + width(p);
+    return total * scale;
+  };
+  const rows = [mix(190, 176, open), mix(286, 238, open)];
+  parts.forEach((line, row) => {
+    const at = (p) => p.fix < 0 ? 0 : clamp(spring(t - fixAt(p.fix), .3, .9), 0, 1);
+    const width = (p) => mix(p.w, p.w2, at(p)), lead = (p) => mix(p.lead, p.lead2, at(p));
+    const total = layout(line, width, lead);
+    let x = mix(480 + total / 2, 776, open);
+    bounds.push([x - total, x]);
+    for (const p of line) {
+      x -= lead(p) * scale;
+      const w = width(p) * scale, center = x - w / 2; x -= w;
+      const arrive = t - .12 - p.i * .1, drop = spring(arrive, .5, .62);
+      const calm = 1 - ease((t - SELECT + .1) / .4);
+      const wobble = p.fix >= 0 ? Math.sin(t * 13 + p.i * 2) * 3.2 * calm * clamp((t - 1.5) * 3) : 0;
+      const tilt = (noise(p.i + 3) - .5) * 13 * calm + wobble;
+      const y = rows[row] + (1 - drop) * (row ? 150 : -260) + (noise(p.i + 9) - .5) * 20 * calm;
+      const f = p.fix < 0 ? 0 : t - fixAt(p.fix);
+      // White on the dark ground, dark as soon as the growing card is behind the word.
+      const size = mix(.1, 1, open);
+      const behind = t < CLICK + .03 ? 0 : clamp((190 + 620 * size - center) / 40 + .5) * clamp((y - 372 + 314 * size) / 24);
+      const white = 1 - behind;
+      let shade = `rgb(${[15, 23, 42].map((c) => Math.round(mix(c, 255, white)))})`;
+      if (p.fix >= 0 && behind < .5) shade = `color-mix(in srgb, #fb7185 ${Math.round(clamp((t - 1.45) * 4) * 100)}%, ${shade})`;
+      if (p.fix >= 0 && behind >= .5) shade = '#c2303c';
+      let o = clamp(arrive * 9) * (1 - gone);
+      if (dimmed) o *= shimmer(t, center);
+      const e = p.before, half = p.w / 2;
+      e.style.color = shade;
+      put(e, center - half, y - 39, scale * (p.fix < 0 ? 1 : mix(1, .6, clamp(f * 7))), tilt, p.fix < 0 ? o : o * (1 - clamp(f * 7)));
+      if (p.after) {
+        const pop = spring(f, .36, .55), old = ease((f - 1.1) / .5);
+        p.after.style.color = `color-mix(in srgb, #0f172a ${Math.round(old * 100)}%, #0b8a6b)`;
+        put(p.after, center - p.w2 / 2, y - 39 - Math.sin(clamp(f * 3) * Math.PI) * 9, scale * mix(.5, 1, pop), 0, clamp(f * 10) * (1 - gone) * (dimmed ? shimmer(t, center) : 1));
+      }
+    }
+  });
+
+  // Selecting: light sweeps from the first letter to the last.
+  selection.forEach((e, row) => {
+    const p = ease((t - SELECT - row * .3) / .42), [left, right] = bounds[row];
+    e.style.left = mix(right + 10, left - 10, p) + 'px'; e.style.width = (right - left + 20) * p + 'px';
+    e.style.top = rows[row] - 36 + 'px'; e.style.height = '72px'; e.style.opacity = p > 0 ? .34 * (1 - ease((t - CLICK) / .2)) : 0;
+  });
+
+  // The formal answer arrives word by word.
+  formal.forEach((line, row) => {
+    let x = 776;
+    for (const p of line) {
+      x -= p.lead * scale; const w = p.w * scale, center = x - w / 2; x -= w;
+      const f = t - STREAM - p.i * .095, up = spring(f, .42, .8);
+      p.e.style.color = `color-mix(in srgb, #0f172a ${Math.round(ease((f - .25) / .5) * 100)}%, #0d9488)`;
+      put(p.e, center - p.w / 2, rows[row] - 39 + (1 - up) * 26, scale * mix(.86, 1, up), 0, clamp(f * 6) * (1 - close));
+    }
+  });
+
+  // The small button, its click, and the card that grows out of it.
+  const pop = spring(t - 3.0, .42, .55);
+  const pressed = Math.sin(clamp((t - CLICK + .08) / .2) * Math.PI) * .16;
+  put(button, 190, 372, pop * (1 - pressed) * mix(1, .55, clamp(open)), 0, t > 3 ? 1 - ease((t - CLICK - .06) / .16) : 0);
+  const shrink = ease((t - PRESS - .12) / .36);
+  card.style.transformOrigin = shrink > 0 ? '330px 206px' : '40px 314px';
+  card.style.borderRadius = mix(30, 120, shrink) + 'px';
+  put(card, 0, shrink * 0, mix(.1, 1, open) * mix(1, .16, shrink), 0, clamp((t - CLICK - .03) * 10) * (1 - ease((t - PRESS - .36) / .12)));
+  const inside = 1 - ease((t - PRESS - .12) / .18);
+  put(head, 0, 0, spring(t - CLICK - .22, .4, .6), 0, inside);
+  const fixed = parts.flat().filter((p) => p.fix >= 0 && t >= fixAt(p.fix)).length;
+  const bump = fixed && fixed <= FIXES ? Math.sin(clamp((t - fixAt(fixed - 1)) / .2) * Math.PI) * .12 : 0;
+  const working = t > TONE + .05 && t < STREAM + 1.35;
+  count.textContent = working ? 'در حال بازنویسی…' : t >= STREAM ? 'لحن رسمی' : `${'۰۱۲۳۴۵۶۷۸۹'[fixed]} اصلاح`;
+  count.style.transformOrigin = '100% 50%';
+  put(count, 0, 0, 1 + bump, 0, inside * clamp((t - CLICK - .3) * 6));
+
+  // Tones
+  const slide = spring(t - TONE, .36, .78), from = pills[1], to = pills[2];
+  pills.forEach((p, i) => {
+    const up = spring(t - CLICK - .42 - i * .06, .42, .68);
+    put(p.e, p.x, 226 + (1 - up) * 34, mix(.7, 1, up), 0, clamp(up * 1.6) * inside);
+    const on = i === 1 ? 1 - clamp(slide) : i === 2 ? clamp(slide) : 0;
+    p.e.style.background = 'rgba(15,23,42,.055)'; p.e.style.color = `color-mix(in srgb, #fff ${Math.round(on * 100)}%, #475569)`;
+  });
+  const up = spring(t - CLICK - .48, .42, .68);
+  thumb.style.width = mix(from.w, to.w, slide) + 'px';
+  put(thumb, mix(from.x, to.x, slide), 226 + (1 - up) * 34, 1, 0, clamp(up * 1.6) * inside);
+
+  // Enter
+  const ready2 = spring(t - CLICK - .6, .45, .66), push = Math.sin(clamp((t - PRESS) / .24) * Math.PI);
+  replace.style.background = t > TONE + .05 && t < STREAM + 1.35 ? '#9cc4bf' : '#0f766e';
+  put(replace, 0, (1 - ready2) * 40, mix(.8, 1, ready2) * (1 - push * .06), 0, clamp(ready2 * 1.5) * inside);
+  const k = spring(t - 9.95, .42, .62), leave = ease((t - PRESS - .16) / .22);
+  key.style.boxShadow = `0 ${9 - push * 8}px 0 #b9cbc8, 0 26px 40px -10px rgba(15,60,70,.35)`;
+  put(key, 560, 404 + (1 - k) * 210 + push * 8, mix(.6, 1, k) * (1 - leave * .5), mix(14, -6, k), clamp(k * 3) * (1 - leave));
+
+  // Done
+  const d = spring(t - PRESS - .34, .44, .55), grow = ease((t - BLOOM) / .35);
+  put(done, 480, 264, d * (1 + grow * .3), 0, t > PRESS + .34 ? 1 - ease((t - BLOOM - .12) / .2) : 0);
+  done.querySelector('path').setAttribute('stroke-dashoffset', 1 - ease((t - PRESS - .48) / .3));
+  const r = t < 9 ? t - CLICK : t - PRESS - .36, q = clamp(r / .55);
+  ring.style.borderWidth = 7 * (1 - q) + 'px';
+  put(ring, t < 9 ? 190 : 480, t < 9 ? 372 : 264, mix(.5, t < 9 ? 2 : 2.6, 1 - (1 - q) ** 3), 0, r > 0 && q < 1 ? 1 - q : 0);
+
+  // One core, two homes, three ways to run
+  const gather = (i) => ease((t - LOGO_AT + .25 - i * .03) / .42);
+  const c = spring(t - CORE, .55, .62), final = spring(t - LOGO_AT, .6, .72);
+  put(core, 480, mix(236, 216, final), c * mix(1, 1.18, final) * (1 + Math.sin(clamp((t - 13.2) / .3) * Math.PI) * .05), (1 - clamp(c)) * -40, t > CORE ? 1 : 0);
+  core.firstChild.style.opacity = 1 - clamp(final);
+  const place = (e, x, y, at, i, s = 1) => {
+    const p = spring(t - at, .5, .68), g = gather(i);
+    put(e, mix(mix(480, x, p), 480, g), mix(mix(236, y, p), 236, g), mix(.3, 1, p) * mix(1, .1, g) * s, 0, clamp((t - at) * 9) * (1 - ease((g - .6) / .4)));
+  };
+  place(mac, 188, 190, CORE + .25, 0); place(web, 772, 190, CORE + .35, 1);
+  place(names[0], 188, 293, CORE + .45, 0); place(names[1], 772, 293, CORE + .55, 1);
+  ways.forEach((e, i) => place(e, [262, 480, 698][i], 436, CORE + .75 + i * .1, i + 2));
+  for (const device of [mac, web]) {
+    const m = device.querySelector('.minicard'), s = spring(t - CORE - (device === mac ? 1.25 : 1.35), .42, .58);
+    m.style.transformOrigin = '100% 0'; put(m, 0, 0, s, 0, clamp(s * 3));
+  }
+  PATHS.forEach(({ line, length, dots, inward }, i) => {
+    const drawn = ease((t - CORE - .3 - (inward ? .45 : 0)) / .45), fade = 1 - ease((t - LOGO_AT + .3) / .2);
+    line.setAttribute('stroke-dashoffset', length * (1 - drawn)); line.style.opacity = drawn > 0 ? fade : 0;
+    dots.forEach((dot, n) => {
+      const start = CORE + (inward ? 1.1 : 1.45) + n * .8 + i * .05, p = ((t - start) % 1.6 + 1.6) % 1.6 / .8;
+      const at = line.getPointAtLength(length * ease(inward ? 1 - p : p));
+      dot.setAttribute('cx', at.x); dot.setAttribute('cy', at.y);
+      dot.style.opacity = t > start && p < 1 ? fade * Math.sin(p * Math.PI) ** .5 : 0;
+    });
+  });
+
+  // Name
+  const name = spring(t - LOGO_AT - .2, .5, .72), tag = spring(t - LOGO_AT - .42, .5, .85);
+  put(fa, 0, (1 - name) * 46, mix(.86, 1, name), 0, clamp(name * 1.4));
+  put(en, 0, (1 - tag) * 28, 1, 0, clamp(tag * 1.2));
+
+  // Pointer: in for the button, then the tone, then away.
+  const hop = (a, b, at, s) => ease((t - at) / s) * (b - a);
+  const x = 620 + hop(620, 196, 2.95, .55) + hop(196, 610, CLICK + .3, .7) + hop(610, 440, 6.6, .58) + hop(440, 700, TONE + .25, .6);
+  const y = 660 + hop(660, 378, 2.95, .55) + hop(378, 400, CLICK + .3, .7) + hop(400, 310, 6.6, .58) + hop(310, 680, TONE + .25, .6);
+  const tap = Math.max(...[CLICK, TONE].map((at) => Math.sin(clamp((t - at + .1) / .22) * Math.PI)));
+  put(cursor, x, y, 1 - tap * .16, 0, t > 2.95 && t < 8.2 ? 1 : 0);
+
+  for (const { from, to, words } of captions) words.forEach((w, i) => {
+    const p = spring(t - from - i * .065, .45, .74), q = ease((t - to - i * .02) / .22);
+    put(w, 0, (1 - p) * 42 - q * 22, 1, (1 - clamp(p)) * 5, clamp((t - from - i * .065) * 8) * (1 - q));
+  });
+}
+/** A soft light that crosses the waiting text in its reading direction. */
+function shimmer(t, x) { const light = 830 - ((t - TONE) * 900) % 1100; return .34 + .66 * Math.exp(-(((x - light) / 95) ** 2)); }
+
+document.fonts.ready.then(() => Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 20px V`, 'سلام A')))).then(() => {
+  window.film = { duration: DURATION, render };
+  if (!location.hash.includes('render')) { const start = performance.now(); (function play() { render((performance.now() - start) / 1000 % DURATION); requestAnimationFrame(play); })(); }
+});
+</script>

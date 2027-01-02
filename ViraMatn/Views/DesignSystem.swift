@@ -1328,17 +1328,21 @@ public struct ViraBanner<Trailing: View>: View {
     public let tone: Tone
     public let icon: String
     public let message: String
+    private let lineLimit: Int?
     private let trailing: Trailing
 
     public init(
         tone: Tone = .info,
         icon: String,
         message: String,
+        /// `nil` shows the whole message, for steps that must not be cut short.
+        lineLimit: Int? = 2,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.tone = tone
         self.icon = icon
         self.message = message
+        self.lineLimit = lineLimit
         self.trailing = trailing()
     }
 
@@ -1382,7 +1386,7 @@ public struct ViraBanner<Trailing: View>: View {
             Text(message)
                 .font(ViraFont.ui(size: 11.5))
                 .foregroundStyle(textColor)
-                .lineLimit(2)
+                .lineLimit(lineLimit)
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: ViraDesignSpacing.xs)

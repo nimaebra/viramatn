@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.3.0] - 2027-01-01
+## [1.3.0] - 2027-01-02
 
 ### Added
 - **Lost details are pointed out.** If a rewrite drops a number, a link, an email address or a Latin name, the card names it and offers a new answer. The check runs on your device and uses no tokens.
@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tokens used before a switch to a backup model are now counted.
 - A line break inside a change no longer colours the rest of the line.
 - In the extension, letters of a deleted and an added word no longer join.
+- The window background of Settings and setup now reaches the top edge.
 - A scroll bar no longer flashes, or moves words to another line, while the card changes size.
 
 ### Security

@@ -22,6 +22,7 @@ public struct SettingsView: View {
     public var body: some View {
         ZStack {
             GlassWindowBackground(material: .windowBackground)
+                .ignoresSafeArea()
 
             HStack(spacing: 0) {
                 sidebar
@@ -82,7 +83,7 @@ public struct SettingsView: View {
             .padding(.bottom, 16)
         }
         .frame(width: 192)
-        .background(VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow))
+        .background(VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow).ignoresSafeArea())
     }
 
     private func tabButton(_ tab: SettingsUIState.SettingsTab) -> some View {

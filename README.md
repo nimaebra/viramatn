@@ -48,9 +48,9 @@
 
 <div align="center">
 
-<img alt="ViraMatn fixing a Persian message in TextEdit: offline fixes appear first, then an AI rewrite streams in and replaces the text" src="docs/assets/demo.gif" width="860" />
+<img alt="Animation of ViraMatn: a messy Persian message is selected and fixed offline, rewritten in a formal tone, and replaced. One core runs the Mac app and the browser extension." src="docs/assets/demo.gif" width="860" />
 
-<p><sub><em>Recorded from the real macOS app. The AI answer is prepared in advance, so the recording needs no API key. <a href="docs/assets/demo.mp4">Watch as video</a>.</em></sub></p>
+<p><sub><em>An illustration of how ViraMatn works, not a screen recording. <a href="docs/assets/demo.mp4">Watch as video</a>.</em></sub></p>
 
 </div>
 

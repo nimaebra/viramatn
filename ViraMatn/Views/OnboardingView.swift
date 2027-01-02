@@ -20,6 +20,7 @@ public struct OnboardingView: View {
     public var body: some View {
         ZStack {
             GlassWindowBackground(material: .windowBackground)
+                .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 20) {
                 header
