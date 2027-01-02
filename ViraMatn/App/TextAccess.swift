@@ -28,7 +28,8 @@ enum TextAccess {
         })
     }
 
-    /// Lets macOS ask about one app. Only for a moment when the person asked for ViraMatn there.
+    /// Tells macOS that ViraMatn is wanted in this app. macOS 27.3 shows no question for it, but then
+    /// lists ViraMatn under "Recently Requested", where it is easy to add.
     static func request(for app: NSRunningApplication?) {
         guard let targetOption, let identifier = app?.bundleIdentifier, !isAllowed(in: app) else { return }
         _ = AXIsProcessTrustedWithOptions([targetOption: identifier, "AXTrustedCheckOptionPrompt": true] as CFDictionary)

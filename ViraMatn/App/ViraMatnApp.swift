@@ -600,6 +600,9 @@ final class ViraMatnApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         } else {
             replaceTarget = .selection(capture.focusedElement, capture.sourceApp)
             viewModel.startSession(capturedText: nil)
+            if let app = capture.sourceApp, app != .current, !TextAccess.isAllowed(in: app) {
+                viewModel.appWithoutAccess = app.localizedName ?? app.bundleIdentifier
+            }
             panelController?.show(near: capture.anchorRect, presentation: .focused)
         }
     }

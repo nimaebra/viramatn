@@ -374,6 +374,12 @@ public enum L10n {
         lang == .persian ? "پاسخ تازه" : "New answer"
     }
 
+    public static func noAccessNotice(_ lang: AppLanguage, app: String) -> String {
+        lang == .persian
+            ? "ویرامتن اجازهٔ خواندن متن در \u{2068}\(app)\u{2069} را ندارد."
+            : "ViraMatn is not allowed to read text in \(app)."
+    }
+
     public static func copiedInsteadNotice(_ lang: AppLanguage) -> String {
         lang == .persian ? "برنامهٔ مقصد در دسترس نبود. متن کپی شد؛ با ⌘V بچسبانید." : "The original app was not available. The text was copied; paste it with ⌘V."
     }

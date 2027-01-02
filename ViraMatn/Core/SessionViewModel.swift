@@ -56,6 +56,8 @@ public final class SessionViewModel {
     public private(set) var errorNeedsSettings: Bool = false
     /// A neutral message, such as "copied instead" when the original app could not be reached.
     public var notice: String?
+    /// The app the card was asked for in, when macOS does not let ViraMatn read it.
+    public var appWithoutAccess: String?
     public var isPromptBarOpen: Bool = false
     public var lastResultText: String?
 
@@ -317,6 +319,7 @@ public final class SessionViewModel {
         cancelStreaming()
         clearError()
         notice = nil
+        appWithoutAccess = nil
         isPromptBarOpen = false
         isPromptFieldFocused = false
         promptFocusRequestID = 0
@@ -935,6 +938,7 @@ public final class SessionViewModel {
         cancelStreaming()
         clearError()
         notice = nil
+        appWithoutAccess = nil
         isPromptBarOpen = false
         isPromptFieldFocused = false
         promptFocusRequestID = 0

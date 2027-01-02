@@ -10,7 +10,7 @@ ViraMatn is built around a strict local-first privacy model:
 - **Encrypted connections:** A key is never sent to an `http://` address, unless that address is on your own computer.
 - **Recent edits:** The macOS app keeps your last 10 edits on your Mac so you can copy them again. Clear them from the menu bar under **Recent Edits**.
 - **Direct Requests Only:** Text sent for AI refinement goes directly from your device to the provider you configured (or `http://localhost:11434` when using local Ollama).
-- **Least access:** From macOS 27.3, ViraMatn works with access to only the apps you choose. It checks that access before it reads anything, and never asks by itself while you work.
+- **Least access:** From macOS 27.3, ViraMatn works with access to only the apps you choose. It checks that access before it reads anything.
 - **Clipboard Safety:** When capturing selected text via the global hotkey, ViraMatn snapshots your existing pasteboard items and restores them immediately after capture/replacement.
 
 ## Supported Versions

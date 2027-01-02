@@ -274,6 +274,7 @@ private struct CardStatusRow: View {
     private var messageKey: String {
         [
             viewModel.errorMessage,
+            viewModel.appWithoutAccess,
             viewModel.notice,
             viewModel.isBudgetPausedBannerVisible ? "budget" : nil,
             viewModel.isStreaming ? nil : viewModel.missingFacts.joined(),
@@ -291,6 +292,10 @@ private struct CardStatusRow: View {
                 } else {
                     action(L10n.retry(lang)) { viewModel.regenerate() }
                 }
+            }
+        } else if let app = viewModel.appWithoutAccess {
+            ViraBanner(tone: .warning, icon: "hand.raised.fill", message: L10n.noAccessNotice(lang, app: app) + " " + MacPermission.steps(lang)) {
+                action(L10n.openSettings(lang)) { viewModel.onOpenAccessibilitySettings?() }
             }
         } else if let notice = viewModel.notice {
             ViraBanner(tone: .info, icon: "doc.on.clipboard", message: notice) { EmptyView() }

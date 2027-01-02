@@ -20,6 +20,8 @@ if [[ "${PART}" != "recorder" ]]; then
   cp -R "${BIN}"/*.bundle "${APP}/Contents/Resources/"
   cp "${ROOT}"/ViraMatn/App/Resources/Fonts/*.ttf "${APP}/Contents/Resources/Fonts/" 2>/dev/null || true
   plutil -replace CFBundleIdentifier -string com.viramatn.demo "${APP}/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string "ViraMatn Demo" "${APP}/Contents/Info.plist"
+  plutil -replace CFBundleName -string "ViraMatn Demo" "${APP}/Contents/Info.plist"
   codesign --force --deep --sign - "${APP}"
 
   # The demo profile: Persian, a local prepared answer, and AI only when a tone is picked.
